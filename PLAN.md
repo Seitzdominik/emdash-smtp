@@ -29,7 +29,7 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 ## Stand
 
 - [x] 0.1.0: Admin-Seite, Vorlagen, Testmail, Protokoll, Rückfall auf Secrets, `/server` mit Anhängen, Tests
-- [ ] Starter umgestellt und geprüft (Formular-Mail, Anmeldelink, Testmail)
+- [x] Starter umgestellt und geprüft (Formular-Mail, Anmeldelink, Testmail; 2026-12-15)
 - [ ] Weitere Projekte mit lokaler Kopie einzeln umstellen, jeweils erst nach Freigabe (Liste nicht öffentlich)
 - [ ] emdash-commerce auf `emdash-smtp/server` und `emdash-secrets` umstellen (eigener Schritt)
 
