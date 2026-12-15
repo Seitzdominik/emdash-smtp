@@ -17,6 +17,8 @@ Erste Fassung als Paket. Ersetzt die lokale Kopie `src/plugins/smtp-mailer` in d
 - **Protokoll**: Speichern, Entfernen und Testmails mit Person und Zeit, geänderte Felder nur als Namen.
 - **`emdash-smtp/server`**: `sendMail`, `openSmtpSession`, `withSmtpSession`, `smtpStatus`, `SmtpError`;
   Anhänge, mehrere Mails über eine Verbindung, Log mit `connectMs`/`sendMs` ohne Adressen.
-- Der Hook `email:deliver` schreibt die Empfängeradresse nicht mehr ins Log.
+- Der Hook `email:deliver` schreibt die Empfängeradresse nicht mehr ins Log und darf 30 s laufen statt EmDashs
+  5 s (Proton braucht für eine Mail gelegentlich über 10 s; vorher brach der Anmeldelink ab). Jede Mail gibt
+  nach 25 s mit „Der Mailserver hat nicht rechtzeitig geantwortet“ auf.
 - Tests, darunter einer, der sicherstellt, dass weder Plugin-Routen noch EmDash (Einstellungs-API, MCP,
   Sicherung, Site-Export) das Passwort ausgeben.

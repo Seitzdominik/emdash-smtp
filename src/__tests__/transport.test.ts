@@ -111,6 +111,25 @@ describe("Sitzung", () => {
 		expect(f.sent.map((m) => m.subject)).toEqual(["1", "2", "3"]);
 	});
 
+	it("Zeitgrenze je Mail: hängender Server endet mit verständlicher Meldung, nächste Mail verbindet neu", async () => {
+		let connects = 0;
+		let hang = true;
+		const connect = async () => {
+			connects++;
+			return {
+				send: () => (hang ? new Promise<void>(() => {}) : Promise.resolve()),
+				close: () => new Promise<void>(() => {}), // auch das Schließen hängt
+			} satisfies Mailer;
+		};
+		const s = createSession(CFG, { connect, deadlineMs: 50 });
+		const t0 = Date.now();
+		await expect(s.send({ to: "a@example.com", subject: "x", text: "x" })).rejects.toMatchObject({ kind: "connection", detail: "Zeitüberschreitung nach 0 s" });
+		expect(Date.now() - t0).toBeLessThan(1500);
+		hang = false;
+		await s.send({ to: "a@example.com", subject: "y", text: "y" });
+		expect(connects).toBe(2);
+	});
+
 	it("geschlossene Sitzung nimmt nichts mehr an", async () => {
 		const s = createSession(CFG, { connect: fakeMailer().connect });
 		await s.close();

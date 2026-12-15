@@ -16,7 +16,7 @@ import { adminView, asStored, buildStored, resolveConfig, secretsView, type Env,
 import { classifySmtpError, KIND_MESSAGES } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
-import { createSession } from "./engine/transport";
+import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
 import { ADMIN_PAGES, CAPABILITIES, KV_CONFIG_KEY, PLUGIN_ID, VERSION } from "./meta";
 import { isEmail } from "./engine/config";
 
@@ -88,6 +88,9 @@ export function createPlugin(): ResolvedPlugin {
 		hooks: {
 			"email:deliver": {
 				exclusive: true,
+				// EmDash bricht Hooks sonst nach 5 s ab; eine SMTP-Mail dauert bei manchen Anbietern länger (Proton bis über 10 s).
+				// Die Sitzung selbst gibt nach DEFAULT_DEADLINE_MS (25 s) mit einer verständlichen Meldung auf.
+				timeout: HOOK_TIMEOUT_MS,
 				handler: async ({ message }, ctx) => {
 					const { stored } = await loadStored(ctx);
 					const resolved = await resolveConfig(stored, env);

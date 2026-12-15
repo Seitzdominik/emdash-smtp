@@ -41,6 +41,12 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		}
 	});
 
+	it("Hook email:deliver mit längerer Zeitgrenze als EmDashs 5 s", () => {
+		const hook = (createPlugin() as unknown as { hooks: Record<string, { timeout: number; exclusive: boolean }> }).hooks["email:deliver"]!;
+		expect(hook.exclusive).toBe(true);
+		expect(hook.timeout).toBe(30_000);
+	});
+
 	it("keine MCP-Tools, kein Einstellungsformular (settingsSchema)", () => {
 		expect(Object.keys(plugin.mcp?.tools ?? {})).toEqual([]);
 		expect(plugin.admin.settingsSchema).toBeUndefined();

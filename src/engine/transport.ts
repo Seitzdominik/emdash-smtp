@@ -117,17 +117,29 @@ export function checkMessage(m: MailMessage): { to: string[]; cc: string[] } {
 	return { to, cc };
 }
 
-export function createSession(config: SmtpConfig, options: { log?: MailLog; connect?: Connect } = {}): SmtpSession {
+/**
+ * Gesamtzeit je Mail (Verbindung, Anmeldung, Versand). Kürzer als die Zeitgrenze des Hooks email:deliver
+ * (HOOK_TIMEOUT_MS), damit der Hook mit einer verständlichen Meldung endet statt mit EmDashs HookTimeoutError.
+ */
+export const DEFAULT_DEADLINE_MS = 25_000;
+/** Zeitgrenze für den Hook email:deliver. EmDash nimmt sonst 5 s; Proton braucht gelegentlich über 10 s. */
+export const HOOK_TIMEOUT_MS = 30_000;
+
+export function createSession(config: SmtpConfig, options: { log?: MailLog; connect?: Connect; deadlineMs?: number } = {}): SmtpSession {
 	const connect = options.connect ?? connectWorkerMailer;
 	const log = options.log;
+	const deadlineMs = options.deadlineMs ?? DEFAULT_DEADLINE_MS;
 	let mailer: Promise<Mailer> | null = null;
 	let queue: Promise<unknown> = Promise.resolve();
 	let closed = false;
 
+	// Verbindung schließen, aber höchstens 1 s warten (eine hängende Verbindung soll nichts mehr aufhalten).
 	const drop = async () => {
 		const m = mailer;
 		mailer = null;
-		if (m) await m.then((x) => x.close()).catch(() => {});
+		if (!m) return;
+		const closing = m.then((x) => x.close()).catch(() => {});
+		await Promise.race([closing, new Promise((r) => setTimeout(r, 1000))]);
 	};
 
 	const send = (message: MailMessage): Promise<SendTiming> => {
@@ -137,30 +149,43 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 			const t0 = Date.now();
 			const reused = mailer !== null;
 			let t1 = t0;
+			let timer: ReturnType<typeof setTimeout> | undefined;
 			try {
-				mailer ??= connect(config);
-				const m = await mailer;
-				t1 = Date.now();
-				const replyTo = message.replyTo || config.replyTo || undefined;
-				await m.send({
-					from: { email: config.from, name: config.fromName || undefined },
-					to,
-					cc: cc.length ? cc : undefined,
-					reply: replyTo,
-					subject: message.subject,
-					text: message.text,
-					html: message.html || undefined,
-					attachments: message.attachments?.map((a) => ({
-						filename: a.filename,
-						content: typeof a.content === "string" ? a.content : base64(a.content instanceof Uint8Array ? a.content : new Uint8Array(a.content)),
-						mimeType: a.mimeType,
-					})),
+				const work = (async () => {
+					mailer ??= connect(config);
+					const m = await mailer;
+					t1 = Date.now();
+					const replyTo = message.replyTo || config.replyTo || undefined;
+					await m.send({
+						from: { email: config.from, name: config.fromName || undefined },
+						to,
+						cc: cc.length ? cc : undefined,
+						reply: replyTo,
+						subject: message.subject,
+						text: message.text,
+						html: message.html || undefined,
+						attachments: message.attachments?.map((a) => ({
+							filename: a.filename,
+							content: typeof a.content === "string" ? a.content : base64(a.content instanceof Uint8Array ? a.content : new Uint8Array(a.content)),
+							mimeType: a.mimeType,
+						})),
+					});
+				})();
+				work.catch(() => {});
+				const deadline = new Promise<never>((_, reject) => {
+					timer = setTimeout(
+						() => reject(new SmtpError("connection", `Zeitüberschreitung nach ${Math.round(deadlineMs / 1000)} s`, "Der Mailserver hat nicht rechtzeitig geantwortet. Später noch einmal versuchen; tritt das öfter auf, Server und Port prüfen.")),
+						deadlineMs,
+					);
 				});
+				await Promise.race([work, deadline]);
+				clearTimeout(timer);
 				const timing = { connectMs: reused ? 0 : t1 - t0, sendMs: Date.now() - t1, reused };
 				// Messwerte für die SMTP-Dauer (wrangler tail); keine Adressen, kein Betreff
 				log?.info("Mail per SMTP verschickt", { ...timing, recipients: to.length + cc.length, attachments: message.attachments?.length ?? 0 });
 				return timing;
 			} catch (error) {
+				clearTimeout(timer);
 				await drop();
 				const e = classifySmtpError(error);
 				log?.warn("SMTP-Versand fehlgeschlagen", { kind: e.kind, detail: e.detail, ms: Date.now() - t0, reused });
