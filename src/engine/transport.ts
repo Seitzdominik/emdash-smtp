@@ -1,0 +1,182 @@
+/**
+ * Versand über worker-mailer mit wiederverwendbarer Verbindung.
+ *
+ * Eine Sitzung baut die Verbindung beim ersten send() auf (TLS, Anmeldung) und nutzt sie für alle weiteren Mails,
+ * bis close() kommt. Mails laufen nacheinander. Schlägt eine Mail fehl, wird die Verbindung geschlossen und die
+ * nächste Mail baut neu auf. Ins Log kommen Dauer und Anzahlen, nie Adressen oder Inhalte.
+ */
+import { classifySmtpError, SmtpError } from "./errors";
+import type { SmtpConfig } from "./config";
+import { isEmail } from "./config";
+
+export interface MailAttachment {
+	filename: string;
+	/** Inhalt als Bytes oder schon als Base64 */
+	content: Uint8Array | ArrayBuffer | string;
+	mimeType?: string;
+}
+
+export interface MailMessage {
+	to: string | string[];
+	cc?: string | string[];
+	/** Antwort-Adresse; ohne Angabe die aus den Einstellungen */
+	replyTo?: string;
+	subject: string;
+	text: string;
+	html?: string;
+	attachments?: MailAttachment[];
+}
+
+export interface SendTiming {
+	/** Verbindung bis angemeldet (0, wenn wiederverwendet) */
+	connectMs: number;
+	/** Übertragung der Mail bis zur Annahme */
+	sendMs: number;
+	reused: boolean;
+}
+
+export interface MailLog {
+	info(message: string, data?: Record<string, unknown>): void;
+	warn(message: string, data?: Record<string, unknown>): void;
+}
+
+/** Das, was die Sitzung von worker-mailer braucht (in Tests ersetzbar). */
+export interface Mailer {
+	send(options: {
+		from: { email: string; name?: string };
+		to: string[];
+		cc?: string[];
+		reply?: string;
+		subject: string;
+		text?: string;
+		html?: string;
+		attachments?: { filename: string; content: string; mimeType?: string }[];
+	}): Promise<void>;
+	close(): Promise<void>;
+}
+
+export type Connect = (config: SmtpConfig) => Promise<Mailer>;
+
+export interface SmtpSession {
+	send(message: MailMessage): Promise<SendTiming>;
+	close(): Promise<void>;
+}
+
+/** Höchstens 25 MB Anhänge je Mail (die meisten Anbieter lehnen größere Mails ohnehin ab). */
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+const MAX_RECIPIENTS = 50;
+
+/** worker-mailer erst beim ersten Versand laden: so bleibt das Modul ohne Workers-Laufzeit importierbar (Tests). */
+export const connectWorkerMailer: Connect = async (cfg) => {
+	if (cfg.port === 25) throw new SmtpError("connection", null, "Port 25 ist bei Cloudflare gesperrt. Bitte 465 (SSL/TLS) oder 587 (STARTTLS) nutzen.");
+	const { WorkerMailer } = await import("worker-mailer");
+	return WorkerMailer.connect({
+		host: cfg.host,
+		port: cfg.port,
+		secure: cfg.port === 465,
+		startTls: cfg.port !== 465,
+		credentials: { username: cfg.user, password: cfg.pass },
+		authType: ["plain", "login"],
+		socketTimeoutMs: 15000,
+		responseTimeoutMs: 15000,
+	}) as unknown as Promise<Mailer>;
+};
+
+function list(v: string | string[] | undefined): string[] {
+	if (v === undefined) return [];
+	return (Array.isArray(v) ? v : [v]).map((s) => s.trim()).filter(Boolean);
+}
+
+export function base64(bytes: Uint8Array): string {
+	let bin = "";
+	for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	return btoa(bin);
+}
+
+function attachmentBytes(a: MailAttachment): number {
+	if (typeof a.content === "string") return Math.floor((a.content.replace(/\s/g, "").length * 3) / 4);
+	return a.content.byteLength;
+}
+
+/** Mail prüfen (Adressen, Kopfzeilen, Größe). Wirft SmtpError("message"). */
+export function checkMessage(m: MailMessage): { to: string[]; cc: string[] } {
+	const to = list(m.to);
+	const cc = list(m.cc);
+	if (!to.length) throw new SmtpError("message", null, "Die Mail hat keinen Empfänger.");
+	if (to.length + cc.length > MAX_RECIPIENTS) throw new SmtpError("message", null, `Höchstens ${MAX_RECIPIENTS} Empfänger je Mail.`);
+	for (const a of [...to, ...cc, ...(m.replyTo ? [m.replyTo] : [])]) {
+		if (!isEmail(a)) throw new SmtpError("message", null, "Eine Empfänger- oder Antwort-Adresse ist ungültig.");
+	}
+	if (typeof m.subject !== "string" || /[\r\n]/.test(m.subject)) throw new SmtpError("message", null, "Der Betreff darf keinen Zeilenumbruch enthalten.");
+	if (typeof m.text !== "string" && typeof m.html !== "string") throw new SmtpError("message", null, "Die Mail braucht Text oder HTML.");
+	const bytes = (m.attachments ?? []).reduce((s, a) => s + attachmentBytes(a), 0);
+	if (bytes > MAX_ATTACHMENT_BYTES) throw new SmtpError("message", null, "Die Anhänge sind zusammen größer als 25 MB.");
+	for (const a of m.attachments ?? []) {
+		if (!a.filename || /[\r\n"\\/]/.test(a.filename)) throw new SmtpError("message", null, "Ein Anhang hat einen ungültigen Dateinamen.");
+	}
+	return { to, cc };
+}
+
+export function createSession(config: SmtpConfig, options: { log?: MailLog; connect?: Connect } = {}): SmtpSession {
+	const connect = options.connect ?? connectWorkerMailer;
+	const log = options.log;
+	let mailer: Promise<Mailer> | null = null;
+	let queue: Promise<unknown> = Promise.resolve();
+	let closed = false;
+
+	const drop = async () => {
+		const m = mailer;
+		mailer = null;
+		if (m) await m.then((x) => x.close()).catch(() => {});
+	};
+
+	const send = (message: MailMessage): Promise<SendTiming> => {
+		const run = queue.then(async (): Promise<SendTiming> => {
+			if (closed) throw new SmtpError("unknown", null, "Die SMTP-Sitzung ist schon geschlossen.");
+			const { to, cc } = checkMessage(message);
+			const t0 = Date.now();
+			const reused = mailer !== null;
+			let t1 = t0;
+			try {
+				mailer ??= connect(config);
+				const m = await mailer;
+				t1 = Date.now();
+				const replyTo = message.replyTo || config.replyTo || undefined;
+				await m.send({
+					from: { email: config.from, name: config.fromName || undefined },
+					to,
+					cc: cc.length ? cc : undefined,
+					reply: replyTo,
+					subject: message.subject,
+					text: message.text,
+					html: message.html || undefined,
+					attachments: message.attachments?.map((a) => ({
+						filename: a.filename,
+						content: typeof a.content === "string" ? a.content : base64(a.content instanceof Uint8Array ? a.content : new Uint8Array(a.content)),
+						mimeType: a.mimeType,
+					})),
+				});
+				const timing = { connectMs: reused ? 0 : t1 - t0, sendMs: Date.now() - t1, reused };
+				// Messwerte für die SMTP-Dauer (wrangler tail); keine Adressen, kein Betreff
+				log?.info("Mail per SMTP verschickt", { ...timing, recipients: to.length + cc.length, attachments: message.attachments?.length ?? 0 });
+				return timing;
+			} catch (error) {
+				await drop();
+				const e = classifySmtpError(error);
+				log?.warn("SMTP-Versand fehlgeschlagen", { kind: e.kind, detail: e.detail, ms: Date.now() - t0, reused });
+				throw e;
+			}
+		});
+		queue = run.catch(() => {});
+		return run;
+	};
+
+	return {
+		send,
+		async close() {
+			closed = true;
+			await queue;
+			await drop();
+		},
+	};
+}

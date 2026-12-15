@@ -1,0 +1,97 @@
+/**
+ * SMTP-Versand für andere Plugins im Worker (Routen, Webhooks, Cron), mit Anhängen.
+ *
+ *   import { sendMail, withSmtpSession, smtpStatus } from "emdash-smtp/server";
+ *
+ *   await sendMail({ to, subject, text, html, attachments: [{ filename: "Rechnung.pdf", content: bytes, mimeType: "application/pdf" }] });
+ *
+ *   // mehrere Mails über eine Verbindung
+ *   await withSmtpSession(async (smtp) => {
+ *     await smtp.send(bestaetigung);
+ *     await smtp.send(beleg);
+ *   }, { log: ctx.log });
+ *
+ * Gleiche Zugangsdaten wie der Hook email:deliver: Eingabe im Admin, sonst die SMTP_*-Secrets. Gelesen wird über
+ * getPluginSetting() aus "emdash" (Datenbank der laufenden Anfrage oder, ohne Anfrage, die des Workers); ein
+ * PluginContext reicht dafür nicht, ctx.kv sieht nur das eigene Plugin.
+ *
+ * Fehler kommen als SmtpError mit `kind` (auth, connection, sender, recipient, message, config, unknown) und einer
+ * deutschen Meldung. Ins Log kommen Dauer und Anzahlen, nie Adressen oder Inhalte.
+ */
+import { readEnv } from "emdash-secrets";
+import { asStored, resolveConfig, type Env, type Problem, type Source, type StoredSmtp } from "./engine/config";
+import { SmtpError } from "./engine/errors";
+import { createSession, type Connect, type MailLog, type MailMessage, type SendTiming, type SmtpSession } from "./engine/transport";
+import { PLUGIN_ID, SETTING_KEY } from "./meta";
+
+export type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "./engine/transport";
+export type { Problem, Source } from "./engine/config";
+export { classifySmtpError, SmtpError, type SmtpErrorKind } from "./engine/errors";
+export { MAX_ATTACHMENT_BYTES } from "./engine/transport";
+export { PLUGIN_ID } from "./meta";
+
+export interface SmtpOptions {
+	/** Log für Dauer und Fehler (z. B. ctx.log). Ohne Angabe: console. */
+	log?: MailLog | null;
+	/** Gespeicherte Angaben direkt übergeben (Tests). Ohne Angabe aus der Plugin-Einstellung. */
+	stored?: unknown;
+	/** Umgebung (Tests). Ohne Angabe Worker-Secrets bzw. process.env. */
+	env?: Env;
+	/** Verbindung (Tests). Ohne Angabe worker-mailer. */
+	connect?: Connect;
+}
+
+const consoleLog: MailLog = {
+	info: (m, d) => console.info(`[smtp] ${m}`, d ?? ""),
+	warn: (m, d) => console.warn(`[smtp] ${m}`, d ?? ""),
+};
+
+async function loadStored(options: SmtpOptions): Promise<StoredSmtp | null> {
+	if ("stored" in options) return asStored(options.stored);
+	// Erst hier laden: so bleibt das Modul ohne EmDash-Laufzeit importierbar (Tests, Typen).
+	const { getPluginSetting } = await import("emdash");
+	return asStored(await getPluginSetting<unknown>(PLUGIN_ID, SETTING_KEY));
+}
+
+export interface SmtpStatus {
+	/** Versand möglich */
+	ready: boolean;
+	source: Source | null;
+	problem: Problem | null;
+}
+
+/** Ist SMTP eingerichtet, und woher kommen die Zugangsdaten? Baut keine Verbindung auf. */
+export async function smtpStatus(options: SmtpOptions = {}): Promise<SmtpStatus> {
+	const r = await resolveConfig(await loadStored(options), options.env ?? readEnv);
+	return { ready: Boolean(r.config), source: r.source, problem: r.problem };
+}
+
+/** Sitzung öffnen (Verbindung erst beim ersten send). Wirft SmtpError("config"), wenn nichts eingerichtet ist. */
+export async function openSmtpSession(options: SmtpOptions = {}): Promise<SmtpSession> {
+	const r = await resolveConfig(await loadStored(options), options.env ?? readEnv);
+	if (!r.config) {
+		throw new SmtpError(
+			"config",
+			r.problem,
+			r.problem
+				? "SMTP: Das Passwort im Admin lässt sich nicht lesen (EMDASH_ENCRYPTION_KEY fehlt oder wurde gewechselt). Bitte unter SMTP-Versand neu eintragen."
+				: "SMTP ist nicht eingerichtet: Zugangsdaten unter SMTP-Versand eintragen oder die Secrets SMTP_HOST, SMTP_USER, SMTP_PASS setzen.",
+		);
+	}
+	return createSession(r.config, { log: options.log === null ? undefined : (options.log ?? consoleLog), connect: options.connect });
+}
+
+/** Mehrere Mails über eine Verbindung; schließt danach immer. */
+export async function withSmtpSession<T>(task: (smtp: SmtpSession) => Promise<T>, options: SmtpOptions = {}): Promise<T> {
+	const session = await openSmtpSession(options);
+	try {
+		return await task(session);
+	} finally {
+		await session.close();
+	}
+}
+
+/** Eine Mail mit eigener Verbindung. */
+export async function sendMail(message: MailMessage, options: SmtpOptions = {}): Promise<SendTiming> {
+	return withSmtpSession((s) => s.send(message), options);
+}

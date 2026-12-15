@@ -1,0 +1,141 @@
+/**
+ * Das Passwort darf nirgends hinaus: weder über die Routen dieses Plugins noch über EmDash selbst (Admin-API für
+ * Plugin-Einstellungen, MCP, öffentliche Routen, Sicherung, Site-Export). Auch nicht verschlüsselt.
+ *
+ * Teil 1 prüft das Plugin direkt. Teil 2 prüft den Quelltext der installierten EmDash-Version an den Stellen, die
+ * Plugin-Einstellungen ausgeben könnten. Ändert EmDash dort etwas, schlägt der Test fehl und muss neu bewertet werden.
+ */
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { smtpMailer } from "../index";
+import { KV_CONFIG_KEY, PLUGIN_ID, SETTING_KEY } from "../meta";
+import { createPlugin } from "../plugin";
+import { fakeCtx, KEY, withProcessEnv } from "./helpers";
+
+const PASSWORD = "Pw-Klartext-4711!";
+type Route = { handler: (ctx: never) => Promise<unknown>; permission?: string; public?: boolean };
+const plugin = createPlugin() as unknown as {
+	routes: Record<string, Route>;
+	mcp?: { tools?: object } | undefined;
+	admin: { settingsSchema?: unknown };
+};
+
+async function call(route: string, ctx: ReturnType<typeof fakeCtx>["ctx"], input?: unknown) {
+	ctx.input = input ?? null;
+	return plugin.routes[route]!.handler(ctx as never);
+}
+
+describe("Plugin gibt das Passwort nicht aus", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY, SMTP_HOST: undefined, SMTP_USER: undefined, SMTP_PASS: undefined });
+	});
+	afterEach(() => restore());
+
+	it("keine öffentlichen Routen, alle nur mit settings:manage", () => {
+		for (const [name, r] of Object.entries(plugin.routes)) {
+			expect(r.public, name).not.toBe(true);
+			expect(r.permission, name).toBe("settings:manage");
+		}
+	});
+
+	it("keine MCP-Tools, kein Einstellungsformular (settingsSchema)", () => {
+		expect(Object.keys(plugin.mcp?.tools ?? {})).toEqual([]);
+		expect(plugin.admin.settingsSchema).toBeUndefined();
+		expect((smtpMailer() as { settingsSchema?: unknown }).settingsSchema).toBeUndefined();
+	});
+
+	it("keine Route und kein Protokoll enthält Passwort oder verschlüsselten Wert", async () => {
+		const { ctx, kv, logs } = fakeCtx();
+		const config = { host: "smtp.ionos.de", port: 465, user: "info@example.com", password: PASSWORD, from: "", fromName: "Firma", replyTo: "" };
+		const outputs: unknown[] = [];
+		outputs.push(await call("admin/state", ctx));
+		outputs.push(await call("admin/save", ctx, { config, revision: null }));
+		const sealed = (kv.get(KV_CONFIG_KEY)!.value as { password: string }).password;
+		expect(sealed).toMatch(/^v1\./);
+		expect(kv.has(`settings:${SETTING_KEY}`)).toBe(true);
+		outputs.push(await call("admin/state", ctx));
+		const rev = kv.get(KV_CONFIG_KEY)!.revision;
+		outputs.push(await call("admin/save", ctx, { config: { ...config, password: "", fromName: "Neu" }, revision: rev }));
+		// Testmail: in Node ohne cloudflare:sockets schlägt die Verbindung fehl; die Antwort zählt trotzdem
+		outputs.push(await call("admin/test", ctx, { to: "empfaenger@example.org" }));
+		outputs.push(await call("admin/remove", ctx));
+		outputs.push(await call("admin/state", ctx));
+
+		const all = JSON.stringify({ outputs, logs });
+		expect(all).not.toContain(PASSWORD);
+		expect(all).not.toContain(sealed);
+		expect(all).not.toContain(sealed.split(".")[3]!);
+		expect(all).not.toMatch(/"password":"v1\./);
+		expect(JSON.stringify(logs)).not.toContain("empfaenger@example.org");
+		expect(logs.map((l) => l.action)).toEqual(["saved", "saved", "test_failed", "removed"]);
+		expect(logs[1]!.message).toBe("Zugangsdaten geändert: Anzeigename");
+		expect(logs.every((l) => l.by === "admin@example.com")).toBe(true);
+	});
+
+	it("Admin bekommt nur den Zustand: gesetzt / nicht gesetzt / nicht lesbar", async () => {
+		const { ctx } = fakeCtx();
+		const s0 = (await call("admin/state", ctx)) as { admin: unknown };
+		expect(s0.admin).toBeNull();
+		await call("admin/save", ctx, { config: { host: "smtp.ionos.de", port: 465, user: "info@example.com", password: PASSWORD, from: "", fromName: "", replyTo: "" }, revision: null });
+		expect(((await call("admin/state", ctx)) as { admin: { password: string } }).admin.password).toBe("set");
+		process.env.EMDASH_ENCRYPTION_KEY = `${KEY}-gewechselt`;
+		const s2 = (await call("admin/state", ctx)) as { admin: { password: string }; active: { problem: string; ready: boolean } };
+		expect(s2.admin.password).toBe("unreadable");
+		expect(s2.active).toMatchObject({ problem: "password_unreadable", ready: false });
+	});
+
+	it("Rolle unter Admin: kein Zugriff, auch wenn die Berechtigung durchginge", async () => {
+		const { ctx } = fakeCtx({ role: 40 });
+		for (const route of Object.keys(plugin.routes)) {
+			expect(await call(route, ctx, {}), route).toMatchObject({ ok: false, error: "FORBIDDEN" });
+		}
+	});
+
+	it("Testmail ist begrenzt", async () => {
+		const { ctx } = fakeCtx();
+		for (let i = 0; i < 10; i++) await call("admin/test", ctx, { to: "a@example.org" });
+		expect(await call("admin/test", ctx, { to: "a@example.org" })).toMatchObject({ ok: false, error: "RATE_LIMIT" });
+	});
+});
+
+// ------------------------------------------------------------------ EmDash selbst
+
+const require = createRequire(import.meta.url);
+// Paketwurzel von emdash (package.json ist nicht exportiert): vom Haupteinstieg …/dist/index.mjs aus
+const emdashMain = require.resolve("emdash");
+const emdashSrc = join(emdashMain.slice(0, emdashMain.lastIndexOf("/dist/")), "src");
+const source = (path: string) => readFileSync(join(emdashSrc, path), "utf8");
+
+describe("EmDash gibt die Plugin-Einstellung nicht aus (installierte Version)", () => {
+	it("Admin-API /_emdash/api/admin/plugins/:id/settings liest nur Schlüssel aus dem settingsSchema", () => {
+		const src = source("api/handlers/plugin-settings.ts");
+		expect(src).toMatch(/const keys = Object\.keys\(schema\);/);
+		expect(src).toMatch(/optionsRepo\.getMany\(keys\.map/);
+		// Ohne settingsSchema hat smtp-mailer keine Schlüssel → leere Antwort
+		expect(plugin.admin.settingsSchema).toBeUndefined();
+	});
+
+	it("MCP-Server liest keine Plugin-Einstellungen und keine Optionen-Tabelle", () => {
+		const src = source("mcp/server.ts");
+		expect(src).not.toMatch(/getPluginSetting|OptionsRepository|plugin-settings|getByPrefix/);
+	});
+
+	it("Sicherungen nehmen nur site:* und feste emdash:*-Schlüssel mit", () => {
+		const src = source("api/handlers/backup.ts");
+		expect(src).toMatch(/const BACKUP_OPTION_PREFIXES = \["site:"\];/);
+	});
+
+	it("Site-Export schließt Plugin-Optionen aus", async () => {
+		const { classifySetting } = (await import(/* @vite-ignore */ join(emdashSrc, "transfer/format/settings.ts"))) as { classifySetting: (n: string) => string };
+		expect(classifySetting(`plugin:${PLUGIN_ID}:settings:${SETTING_KEY}`)).toBe("excluded");
+	});
+
+	it("öffentliche Routen von EmDash lesen keine Plugin-Einstellungen", () => {
+		// Einzige Stelle mit Plugin-Einstellungen in den Astro-Routen ist die Admin-API (requirePerm plugins:manage)
+		const src = source("astro/routes/api/admin/plugins/[id]/settings.ts");
+		expect(src).toMatch(/requirePerm\(user, "plugins:manage"\)/);
+	});
+});

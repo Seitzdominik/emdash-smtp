@@ -1,0 +1,14 @@
+# emdash-smtp
+
+SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (natives Plugin, Plugin-ID `smtp-mailer`).
+
+- Anbieter für alle EmDash-Mails (Formulare, Anmeldelinks, Einladungen) über den Hook `email:deliver`.
+- Zugangsdaten im Admin (Seite „SMTP-Versand“, nur Admins), Passwort verschlüsselt mit
+  [`emdash-secrets`](https://github.com/Seitzdominik/emdash-secrets); sonst die Secrets `SMTP_*`.
+- Vorlagen für Proton, IONOS, Strato, Gmail. Testmail mit verständlicher Fehlermeldung und gemessener Dauer.
+- Protokoll jeder Änderung (wer, wann, welche Felder; nie das Passwort).
+- `emdash-smtp/server`: `sendMail()` und `withSmtpSession()` mit Anhängen für andere Plugins (z. B. Rechnungen).
+
+TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
+
+Lizenz: GPL-2.0-or-later
