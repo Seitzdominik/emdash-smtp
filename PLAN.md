@@ -33,6 +33,13 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 - [ ] Weitere Projekte mit lokaler Kopie einzeln umstellen, jeweils erst nach Freigabe (Liste nicht öffentlich)
 - [ ] emdash-commerce auf `emdash-smtp/server` und `emdash-secrets` umstellen (eigener Schritt)
 
+## Bekannt (nicht in diesem Plugin)
+
+- EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert
+  (`packages/core/src/plugins/email.ts`, `[email:deliver] Provider … failed to send email to "<adresse>"`) und wenn
+  ein `email:beforeSend`-Hook eine Mail abbricht (`[email] Email to "<adresse>" cancelled …`). emdash-smtp selbst
+  loggt keine Adressen. Issue an emdash-cms ist entworfen (2026-12-17), Abschicken übernimmt Dominik.
+
 ## Später
 
 - OAuth (XOAUTH2) für Microsoft 365 und Google, falls Kund:innen das brauchen.
