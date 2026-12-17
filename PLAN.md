@@ -32,6 +32,244 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 - [x] Starter umgestellt und geprüft (Formular-Mail, Anmeldelink, Testmail; 2026-12-15)
 - [ ] Weitere Projekte mit lokaler Kopie einzeln umstellen, jeweils erst nach Freigabe (Liste nicht öffentlich)
 - [ ] emdash-commerce auf `emdash-smtp/server` und `emdash-secrets` umstellen (eigener Schritt)
+- [ ] 0.2 E-Mail-Vorlagen: geplant, Umsetzung nach Commerce 0.6 (siehe unten)
+
+## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Umsetzung nach Commerce 0.6)
+
+Ziel: Alle Mails der Seite (Commerce, Kurse, EmDash selbst) in einem festen, getesteten Layout aus Design System
+und Firmendaten. Texte pflegt man im Admin aus Bausteinen, ohne HTML und ohne Drag-and-Drop. Dazu kommen eigene
+Mails pro Produkt, die zeitgesteuert verschickt werden.
+
+### Geprüft in EmDash 1.7.0 (Grundlage der Vorschläge)
+
+- **Registrierung ohne Plugin-zu-Plugin-API:** Die `options` aus `astro.config` gelangen als JSON in das Bundle
+  (`virtual-modules.ts`: `createPlugin(JSON.stringify(descriptor.options))`). Reine Daten wie IDs, Standardtexte,
+  Platzhalter und Pflichtbausteine kommen also ohne Datenbank und ohne Laufzeitabhängigkeit an.
+  `getPluginSetting(pluginId, key)` liest zwar auch fremde Einstellungen. Die Plugins müssten ihre Liste aber bei
+  jedem Update selbst in die Datenbank schreiben, und dafür gibt es keinen Start-Hook (`plugin:activate` läuft nur
+  beim Einschalten).
+- **EmDash-eigene Mails** (Anmeldelink, Einladung, Registrierung, Wiederherstellung, Domainwechsel) laufen mit
+  `source: "system"` und überspringen `email:beforeSend` absichtlich, weil die Tokens keinem Hook sichtbar
+  werden sollen. `email:deliver` erreichen sie trotzdem, und diesen Hook stellt emdash-smtp selbst. Erkennbar
+  sind sie am Linkpfad: `/_emdash/api/auth/magic-link/verify`, `…/admin/invite/accept`, `…/admin/signup`.
+- **Feld-Widgets:** `fieldWidgets` im Descriptor (Typ `json`), React aus dem Admin-Eintrag. So bauen Commerce
+  („Freischaltungen“, „Preisoptionen“) und Kurse („Gliederung“) ihre Produktfelder.
+- **Design System** (`emdash-design-system/server`): `readDesignTokens()` liefert Farbrollen hell/dunkel,
+  Schriften und Rundungen. `getLogo("default" | "dark" | "print")` liefert die Logos.
+- **Firmendaten** (`emdash-firmendaten/server`): `readFirmendaten()` mit `get()`; `text()` löst `{undt.*}` auf.
+- **Cron:** `ctx.cron.schedule(name, { schedule })` und der Hook `cron` (mit eigener Zeitgrenze), wie in Commerce.
+- **MCP:** Plugins deklarieren Werkzeuge über `mcp.tools` und eine Route, wie in den Firmendaten.
+
+### Aufteilung
+
+| Teil | emdash-smtp | Commerce / Kurse |
+|---|---|---|
+| Layout, Rendern, Textversion | ✔ | – |
+| Bausteinformat, Editor, Platzhalter- und Pflichtprüfung | ✔ (Admin-Seite und Feld-Widget) | liefert Platzhalter und Pflichtbausteine je Mail |
+| Standardtexte (Du/Sie) | Systemmails | eigene Mails, als Manifest |
+| Vorschau, Testmail, Versionen, Zurücksetzen | ✔ | Beispieldaten im Manifest |
+| Versand, Sitzung, Log ohne Adressen | ✔ (`sendTemplate`) | ruft auf und speichert die zurückgegebene Version |
+| Produktfeld „E-Mails“ | Widget, Prüfung, Rendern | Feld in der Produktsammlung, Inhalt beim Versand mitgeben |
+| Auslöser (Kauf, Kursfortschritt, Abo, Inaktivität) | – | ✔ erkennen und einplanen |
+| Warteschlange, Cron-Versand, genau einmal | ✔ zentral | ruft `scheduleMail` auf |
+| Abbruch bei Erstattung, Widerruf, Kündigung | führt aus (`cancelMails`) | ✔ löst aus |
+| Werbung: Abmeldelink, Widerspruchsliste | ✔ zentral für alle Plugins | Hinweis im Checkout (§ 7 Abs. 3 UWG) |
+| Bestellbestätigung mit Rechtstexten und Rechnung | Layout | ✔ eigener Ablauf, nie zeitgesteuert |
+
+### Bausteine
+
+- **Mail** = Betreff, Vorschautext, Liste von Bausteinen. Gespeichert als eigenes JSON mit Text-Spans (ähnlich
+  Portable Text, aber nur mit den Feldern, die die Prüfung kennt).
+- **Bausteine:** Text (Absatz mit fett und Link, Liste), Bild (Medienbibliothek, Alt-Text Pflicht), Button,
+  Hinweisbox (Info, Erfolg, Warnung), nummerierte Schritte, Video-Link mit Vorschaubild (Bild mit Play-Symbol,
+  verlinkt; kein eingebettetes Video, das zeigt kein Mailprogramm), Trennlinie.
+- **Pflichtbausteine** (z. B. `login-link`, `order-summary`, `withdrawal-waiver`, `invoice-link`): Das Manifest
+  legt sie fest, sie werden automatisch eingefügt und sind gesperrt. Man kann sie verschieben, aber weder ändern
+  noch löschen. Beim Speichern muss jeder genau einmal vorkommen. Den Inhalt rendert emdash-smtp aus Daten, die der
+  Absender mitgibt (z. B. Positionen als Liste, nicht als fertiger Text).
+- **Textversion** wird aus den Bausteinen erzeugt, nicht aus dem HTML. Links stehen ausgeschrieben, Schritte
+  nummeriert, Buttons als „Label: URL“.
+- **Links:** nur `https:` und `mailto:` oder ein Platzhalter, der zu einer erlaubten URL wird. Alles wird
+  escaped, Werte aus Platzhaltern immer als Text.
+
+### Platzhalter
+
+- Schreibweise `{gruppe.feld}` wie `{undt.*}` in den Firmendaten. Gruppen: `kunde.*`, `bestellung.*`,
+  `produkt.*`, `kurs.*` (Kurse), `undt.*` (Liste aus den Firmendaten), `seite.*` (Name, URL).
+- Je Mail erlaubt sind die Platzhalter aus dem Manifest plus `undt.*` und `seite.*`. Im Editor fügt man sie per
+  Klick ein (Liste mit Beschreibung und Beispielwert).
+- Beim Speichern lehnt der Server unbekannte Platzhalter ab und nennt Baustein und Stelle. Admin und MCP nutzen
+  dieselbe Prüfung.
+- Fehlt beim Versand ein Wert, wird `sendTemplate` abgelehnt, wenn der Platzhalter im Manifest Pflicht ist. Sonst
+  bleibt die Stelle leer, und das Log meldet den Namen des Platzhalters ohne Wert.
+
+### Layout (fest, getestet)
+
+- Eigener Renderer ohne Abhängigkeit (kein MJML, das im Worker zu groß wäre). Tabellenlayout, Breite 600 px,
+  Inline-Styles, Button in Outlook als VML (`<!--[if mso]>`), versteckter Vorschautext.
+- **Dunkelmodus:** `color-scheme` und Medienabfrage für Apple Mail und Outlook.com, dazu das dunkle Logo aus
+  dem Design System. Gmail invertiert selbst; Farben so wählen, dass beides lesbar bleibt.
+- **Aus dem Design System:** Logo, Markenfarbe (Button, Akzente; Textfarbe auf dem Button automatisch mit
+  Kontrastprüfung ≥ 4,5:1) und Schriftname mit Ersatzschriften (Arial, Helvetica, sans-serif).
+  Webfonts nur dort, wo das Mailprogramm sie lädt.
+- **Fußzeile aus den Firmendaten:** Firma mit Rechtsform, Anschrift, Vertretung, Register und USt-IdNr. je nach
+  Rechtsform (dieselben Regeln wie im Impressum), Kontakt. Bei Werbung kommen Abmeldelink und Hinweis dazu.
+- **Schalter (nur diese):** Logo links oder mittig, Hintergrund hell oder getönt (aus der Markenfarbe).
+- **Größe:** unter 100 KB, damit Gmail die Mail nicht abschneidet (Test).
+- **Prüfung:** Snapshot- und Strukturtests (kein Flex/Grid, kein externes CSS, alle Bilder mit Alt-Text und
+  absoluter URL). Dazu einmal je Layoutversion eine Sichtprüfung auf echten Programmen: Outlook klassisch
+  (Windows), neues Outlook bzw. Outlook im Web, Gmail Web/Android/iOS, Apple Mail macOS/iOS, jeweils hell und
+  dunkel. Screenshots kommen in `docs/`. `layoutVersion` steht in jeder gesendeten Mail.
+
+### Registrierung
+
+- Commerce und Kurse exportieren ein Manifest als reine Daten (`emdash-commerce/emails`,
+  `emdash-kurse/emails`). Im Projekt sieht das so aus:
+  `smtpMailer({ templates: [...commerceEmails, ...kurseEmails] })`.
+- **Manifest je Mail:**
+  - `id` (`<plugin>.<name>`, nie umbenennen)
+  - Titel, Beschreibung, Zielgruppe (Kund:in oder Betreiber:in)
+  - Platzhalter mit Beschreibung, Beispielwert und Pflicht
+  - Pflichtbausteine
+  - Standardtexte `du` und `sie`
+  - `manifestVersion`
+  - bei Produktmails die erlaubten Auslöser
+- **Zentrale Liste „E-Mails“** auf der Admin-Seite von emdash-smtp: alle Mails nach Plugin gruppiert, Status
+  „Standard“ oder „angepasst“. Mails aus einer neueren `manifestVersion` werden markiert, wenn die Anpassung
+  älter ist.
+- **Versand:** `sendTemplate(id, { to, vars, blocks?, extras?, attachments? })` aus `emdash-smtp/server`. Die
+  Funktion gibt `{ templateId, version, layoutVersion }` zurück, und der Absender speichert das an der Bestellung.
+  Fehlt das Manifest (Projekt nicht umgestellt), geht der mitgegebene `fallback` (heutige Mail) raus, und das Log
+  warnt.
+
+### Bearbeiten, Versionen, Anrede
+
+- Eine Vorschau mit Beispieldaten erscheint in einem `iframe` mit `sandbox` und `srcdoc`, die Textversion
+  daneben.
+- Die Testmail nutzt dieselben Regeln wie in 0.1, also höchstens 10 pro Stunde. Der Betreff bekommt „[Test]“.
+- Jedes Speichern legt eine Version an (Nummer, Person, Zeit, geänderte Teile). Die letzten 50 Versionen bleiben
+  erhalten und lassen sich wiederherstellen. „Auf Standard zurücksetzen“ legt eine neue Version mit dem
+  Standardtext an.
+- Jede gesendete Mail trägt Vorlagen- und Layoutversion: als Rückgabe an den Absender und im eigenen Protokoll
+  (Zeit, ID, Version, Ergebnis, ohne Adresse, 90 Tage).
+- **Du/Sie:** ein Schalter für die ganze Seite. Die Manifeste liefern beide Formen. Anpassungen gelten je Form;
+  beim Umschalten zeigt die Seite, welche angepassten Mails es nur in der anderen Form gibt.
+
+### Produktbezug (Bestellbestätigung)
+
+- Das Produktfeld „E-Mails“ (Widget von emdash-smtp, Feld in der Sammlung von Commerce) hat zwei Teile.
+  - **„Zusatz in der Bestellbestätigung“:** dieselben Bausteine, Platzhalter `kunde.*`, `bestellung.*`,
+    `produkt.*`, `undt.*`. Bei mehreren Produkten folgen die Zusätze in der Reihenfolge des Warenkorbs.
+  - **Optional eine komplette eigene Bestellbestätigung:** Sie gilt nur, wenn die Bestellung genau dieses eine
+    Produkt enthält. Sonst kommen der Standard und die Zusätze. Die Pflichtbausteine (Bestellübersicht,
+    Widerrufsverzicht, Rechnung) bleiben gesperrt.
+- Geprüft wird beim Speichern des Produkts. Commerce ruft dafür `validateBlocks()` aus `emdash-smtp/server` in
+  `content:beforeSave` auf, nach denselben Regeln wie im Admin.
+
+### Eigene Mails pro Produkt (Ergänzung 12)
+
+- Sie stehen im selben Feld-Widget „E-Mails“ im Produkt-Editor, mit demselben Baustein-Editor, Vorschau und
+  Testmail. Jede Mail hat:
+  - eine stabile ID
+  - einen Titel
+  - einen Auslöser und eine Verzögerung (sofort oder X Tage)
+  - die Art „Info zum Produkt“ oder „Werbung“
+  - Betreff, Vorschautext und Bausteine
+- **Auslöser** (aus dem Manifest des Plugins, das ihn kennt):
+  - Commerce: nach Kauf
+  - Abrechnungskern ab Commerce 0.6: Abo vor Verlängerung, nach Kündigung, Zahlung fehlgeschlagen
+  - Kurse: Kurs gestartet, Modul abgeschlossen, Kurs abgeschlossen
+  - Commerce/Kurse: Inaktivität (X Tage ohne Anmeldung)
+- **Einplanen:** Commerce oder Kurse erkennt das Ereignis und ruft
+  `scheduleMail({ key, productId, mailId, customerId, to, vars, sendAt, cancelGroups })` auf.
+  - `key = <productId>:<mailId>:<customerId>` ist eindeutig: genau einmal pro Kunde und Mail, auch bei doppeltem
+    Ereignis oder erneutem Cron-Lauf.
+  - Die Bausteine werden erst beim Versand gelesen; Änderungen am Text wirken also auch auf schon geplante Mails.
+  - Die Variablen werden beim Einplanen festgehalten.
+- **Versand:** eigener Cron von emdash-smtp (alle 5 Minuten, Zeitgrenze wie in Commerce). Je Lauf verschickt er
+  höchstens N Mails über eine SMTP-Sitzung.
+  - Der Status geht von `geplant` über `wird gesendet` zu `versendet`, `abgebrochen` oder `fehlgeschlagen`.
+  - Bei einem Fehler versucht der Cron es dreimal mit wachsendem Abstand, danach steht der Eintrag auf
+    `fehlgeschlagen`.
+  - Ein Eintrag, der beim Abbruch eines Laufs in `wird gesendet` hängt, wird nicht wiederholt, sondern zur
+    Prüfung markiert. Lieber eine Mail zu wenig als zwei.
+- **Abbruch:** `cancelMails({ group })`, z. B. `order:<id>` oder `subscription:<id>`. Commerce ruft das bei
+  Erstattung, Widerruf und Kündigung auf, nicht emdash-smtp. Abgebrochene Einträge bleiben in der Übersicht
+  sichtbar.
+- **Übersicht „Geplant / Versendet“** im Admin von emdash-smtp: Filter nach Produkt, Mail und Status, einzelne
+  Einträge abbrechen. Die Adresse sehen nur Admins. Im Log steht nie eine Adresse.
+- **Datensparsamkeit:** Nach dem Versand wird die Adresse im Eintrag nach 90 Tagen gelöscht. ID, Version und Zeit
+  bleiben.
+
+### Werbung (§ 7 Abs. 3 UWG)
+
+- Jede Produktmail ist markiert: **„Info zum Produkt“** oder **„Werbung“**. Der Editor erklärt den Unterschied
+  in einem Satz.
+- **Werbung** bekommt automatisch:
+  - Abmeldelink und Hinweis „Du kannst dieser Nutzung jederzeit widersprechen, ohne dass dafür andere als die
+    Übermittlungskosten nach den Basistarifen entstehen.“ (Sie-Form entsprechend)
+  - die Kopfzeilen `List-Unsubscribe` und `List-Unsubscribe-Post` (Ein-Klick-Abmeldung, RFC 8058)
+- **Widerspruchsliste** zentral in emdash-smtp für alle Plugins, gespeichert als SHA-256 der kleingeschriebenen
+  Adresse.
+  - An Adressen auf der Liste geht keine Werbemail; die Mail wird mit dem Status `widersprochen` übersprungen.
+  - „Info zum Produkt“ und Bestellmails gehen weiter raus.
+- **Abmelde-Route:** die erste öffentliche Route des Plugins. Sie nimmt einen signierten Link (HMAC aus
+  `EMDASH_ENCRYPTION_KEY`, eigener Zweck in emdash-secrets), gibt nichts zurück außer „abgemeldet“ und ist
+  rate-limitiert. Der Ausgabeschutz-Test aus 0.1 wird darum erweitert: Diese eine Route ist öffentlich, sonst
+  keine.
+- **Commerce:** Der Hinweis auf das Widerspruchsrecht steht beim Kauf im Checkout; die Bestandskundenausnahme
+  verlangt ihn bei der Erhebung der Adresse. Werbemails nur für eigene, ähnliche Produkte; der Editor weist
+  darauf hin. Die Texte prüft Dominik rechtlich, der Plan liefert nur die Technik.
+- Die Bestellbestätigung mit Rechtstexten und Rechnung bleibt ein eigener Ablauf in Commerce. Sie ist nie
+  zeitgesteuert und nie Werbung.
+
+### EmDash-eigene Mails
+
+- In `email:deliver` bei `source === "system"` die Art am Linkpfad erkennen und mit eigener Vorlage
+  (`emdash.login-link`, `emdash.invite`, `emdash.signup`) und gesperrtem Link-Baustein neu rendern.
+- Unbekannte Systemmail: Den Text von EmDash ins Layout einbetten (Absätze, Link als Button). Ist auch das nicht
+  sicher möglich, geht die Mail unverändert raus.
+- Der Token bleibt im Hook. Er wird weder gespeichert noch geloggt; die Vorschau nutzt einen Beispiellink.
+- Canary-Test gegen den EmDash-Quelltext (Linkpfade, `SYSTEM_SOURCE`), wie der Ausgabeschutz-Test in 0.1. Ein
+  EmDash-Update, das die Pfade ändert, fällt so im Test auf, nicht erst bei Kund:innen.
+
+### MCP
+
+- Werkzeuge:
+  - `emails_list`
+  - `emails_get`
+  - `emails_update` (mit Revision)
+  - `emails_reset`
+  - `emails_preview` (Betreff, Vorschautext, Textversion und Warnungen; HTML nur auf Wunsch)
+  - `emails_test`
+  - `product_emails_get` und `product_emails_update` (Zusatz und eigene Produktmails; schreibt das Produktfeld
+    über die Content-API, Fähigkeit `content:write`)
+  - `scheduled_list`
+- Alle Prüfungen laufen serverseitig in denselben Funktionen wie im Admin.
+- `emails_test` schickt nur an die Adresse der angemeldeten Person (kein Versand an beliebige Adressen durch eine
+  KI). Es gilt dasselbe Stundenlimit.
+
+### Reihenfolge (Vorschlag)
+
+1. **0.2.0** Layout, Renderer, Textversion, Manifeste, `sendTemplate`, Du/Sie, Tests und Sichtprüfung.
+   Commerce stellt auf `sendTemplate` um (die Texte sind noch der Standard).
+2. **0.2.1** Editor auf der Admin-Seite: Liste „E-Mails“, Bausteine, Platzhalter, Pflichtbausteine, Vorschau,
+   Testmail, Versionen, Zurücksetzen.
+3. **0.2.2** Feld-Widget „E-Mails“ am Produkt (Zusatz, eigene Bestellbestätigung) und EmDash-eigene Mails.
+4. **0.2.3** MCP-Werkzeuge.
+5. **0.3.0** Eigene Produktmails mit Auslösern, Warteschlange, Cron, Abbruch, Übersicht, Werbung mit Abmeldung
+   und Widerspruchsliste. Auslöser in Commerce und Kurse; Abo-Auslöser erst mit dem Abrechnungskern.
+
+### Offene Entscheidungen (Dominik)
+
+- Registrierung über `options` in `astro.config` (empfohlen) statt über `getPluginSetting`?
+- Bausteine als eigenes JSON (empfohlen: einfacher zu prüfen, gleicher Editor in Admin-Seite und Feld-Widget)
+  statt Portable Text mit EmDashs Editor?
+- Texte auch für Redakteur:innen (Rolle ≥ 40) bearbeitbar, Layout, Absender und Widerspruchsliste nur für
+  Admins?
+- Sichtprüfung von Hand auf eigenen Geräten oder ein Monat bei einem Testdienst (Litmus, Email on Acid; kostet
+  Geld)?
+- Warteschlange zentral in emdash-smtp (empfohlen) statt je Plugin?
 
 ## Bekannt (nicht in diesem Plugin)
 
@@ -43,4 +281,7 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 ## Später
 
 - OAuth (XOAUTH2) für Microsoft 365 und Google, falls Kund:innen das brauchen.
-- Mail-Warteschlange mit Wiederholung für den Hook (bisher wiederholt nur Commerce selbst per Cron).
+- Mail-Warteschlange mit Wiederholung für den Hook (bisher wiederholt nur Commerce selbst per Cron). Mit der
+  Warteschlange aus 0.3 naheliegend.
+- Folgemails nach X Tagen ohne Produktbezug (Onboarding nach Registrierung, Serien über mehrere Mails) auf
+  Basis der Warteschlange aus 0.3.
