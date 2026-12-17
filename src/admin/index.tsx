@@ -14,6 +14,7 @@ import type { AdminState } from "../plugin";
 import { PLUGIN_ID } from "../meta";
 import { ADMIN_CSS } from "./styles";
 import { MailsCard } from "./mails";
+import { MailsPage } from "./editor/page";
 
 const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
 
@@ -492,4 +493,4 @@ function LogCard({ log }: { log: AuditEntry[] }) {
 	);
 }
 
-export const pages = { "/": SmtpPage };
+export const pages = { "/": SmtpPage, "/mails": MailsPage };

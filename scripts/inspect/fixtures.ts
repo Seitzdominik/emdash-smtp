@@ -2,7 +2,7 @@
  * Prüfmails für die Sichtprüfung. Neutrale Musterdaten, keine echten Firmen.
  * Logos liegen öffentlich im Repo (docs/inspect), weil der Testdienst Bilder per https laden muss.
  */
-import { neutralBrand, readableOn, type MailBrand } from "../../src/templates/brand";
+import { darkBrandFrom, neutralBrand, readableOn, type MailBrand } from "../../src/templates/brand";
 import { previewTemplate, renderTemplate } from "../../src/templates/api";
 import { SAMPLE_ID } from "../../src/templates/sample";
 import type { MailManifest, TemplateSettings } from "../../src/templates/types";
@@ -22,7 +22,7 @@ function brand(opts: { brand: string; logo: boolean }): MailBrand {
 	const b = neutralBrand("Muster Akademie", "https://muster-akademie.example");
 	b.colors = {
 		light: { ...b.colors.light, brand: opts.brand, onBrand: readableOn(opts.brand, "#ffffff") },
-		dark: { ...b.colors.dark },
+		dark: { ...b.colors.dark, brand: darkBrandFrom(opts.brand, b.colors.dark.surface), onBrand: readableOn(darkBrandFrom(opts.brand, b.colors.dark.surface), "#ffffff") },
 	};
 	b.font = { family: "Inter", stack: "'Inter', Arial, Helvetica, sans-serif" };
 	b.footer = FOOTER;

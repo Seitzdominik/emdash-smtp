@@ -34,10 +34,11 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 	});
 	afterEach(() => restore());
 
-	it("keine öffentlichen Routen, alle nur mit settings:manage", () => {
+	it("keine öffentlichen Routen; admin/* nur mit settings:manage, mails/* mit content:edit_any", () => {
 		for (const [name, r] of Object.entries(plugin.routes)) {
 			expect(r.public, name).not.toBe(true);
-			expect(r.permission, name).toBe("settings:manage");
+			expect(r.permission, name).toBe(name.startsWith("admin/") ? "settings:manage" : "content:edit_any");
+			expect(name.startsWith("admin/") || name.startsWith("mails/"), name).toBe(true);
 		}
 	});
 
@@ -93,8 +94,15 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		expect(s2.active).toMatchObject({ problem: "password_unreadable", ready: false });
 	});
 
-	it("Rolle unter Admin: kein Zugriff, auch wenn die Berechtigung durchginge", async () => {
+	it("Rolle unter Admin: kein Zugriff auf admin/*, auch wenn die Berechtigung durchginge", async () => {
 		const { ctx } = fakeCtx({ role: 40 });
+		for (const route of Object.keys(plugin.routes).filter((r) => r.startsWith("admin/"))) {
+			expect(await call(route, ctx, {}), route).toMatchObject({ ok: false, error: "FORBIDDEN" });
+		}
+	});
+
+	it("Rolle unter Redakteur:in: kein Zugriff auf mails/*", async () => {
+		const { ctx } = fakeCtx({ role: 30 });
 		for (const route of Object.keys(plugin.routes)) {
 			expect(await call(route, ctx, {}), route).toMatchObject({ ok: false, error: "FORBIDDEN" });
 		}

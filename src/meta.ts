@@ -5,13 +5,16 @@
  * unter Einstellungen → E-Mail die ID des gewählten Anbieters; mit derselben ID bleibt die Auswahl erhalten.
  */
 export const PLUGIN_ID = "smtp-mailer";
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 
 /** Nur der E-Mail-Transport. Speicher (Protokoll) braucht keine Capability. */
 export const CAPABILITIES = ["hooks.email-transport:register"] as const;
 
 /** Admin-Seiten: im Descriptor (adminPages) und im Plugin (admin.pages) gleich, sonst fehlt die Seitenleiste. */
-export const ADMIN_PAGES = [{ path: "/", label: "SMTP-Versand", icon: "envelope-simple" }] as const;
+export const ADMIN_PAGES = [
+	{ path: "/", label: "SMTP-Versand", icon: "envelope-simple" },
+	{ path: "/mails", label: "E-Mails", icon: "envelope-open" },
+] as const;
 
 /**
  * Zugangsdaten aus dem Admin: Plugin-Einstellung „smtp“ (ctx.kv "settings:smtp"). Bewusst nicht im

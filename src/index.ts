@@ -34,7 +34,7 @@ export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
 		adminPages: ADMIN_PAGES.map((p) => ({ ...p })),
 		format: "native",
 		capabilities: [...CAPABILITIES],
-		storage: { log: { indexes: ["at", "action"] } },
+		storage: { log: { indexes: ["at", "action"] }, versions: { indexes: ["key", "version", ["key", "version"]] } },
 		// EmDash übergibt options als JSON an createPlugin() (nur reine Daten)
 		options: { templates: JSON.parse(JSON.stringify(options.templates ?? [])) },
 	} as PluginDescriptor;

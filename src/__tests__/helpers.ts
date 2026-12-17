@@ -7,8 +7,41 @@ export function memoryEnv(values: Record<string, string | undefined>) {
 	return async (name: string) => values[name] || undefined;
 }
 
+/** Speicher mit where/orderBy/limit wie EmDashs Plugin-Storage (nur was die Tests brauchen) */
+export function memoryCollection<T extends Record<string, unknown>>() {
+	const rows = new Map<string, T>();
+	return {
+		rows,
+		async put(id: string, data: T) {
+			rows.set(id, data);
+		},
+		async get(id: string) {
+			return rows.get(id) ?? null;
+		},
+		async delete(id: string) {
+			return rows.delete(id);
+		},
+		async deleteMany(ids: string[]) {
+			let n = 0;
+			for (const id of ids) if (rows.delete(id)) n++;
+			return n;
+		},
+		async query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number }) {
+			let items = [...rows].map(([id, data]) => ({ id, data }));
+			for (const [k, v] of Object.entries(o.where ?? {})) items = items.filter((i) => i.data[k] === v);
+			for (const [k, dir] of Object.entries(o.orderBy ?? {})) items.sort((a, b) => ((a.data[k] as number) > (b.data[k] as number) ? 1 : -1) * (dir === "desc" ? -1 : 1));
+			const limit = Math.min(o.limit ?? 50, 100);
+			return { items: items.slice(0, limit), hasMore: items.length > limit };
+		},
+		async count(where?: Record<string, unknown>) {
+			return (await this.query({ where, limit: 100 })).items.length;
+		},
+	};
+}
+
 export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 	const kv = new Map<string, { value: unknown; revision: string }>();
+	const versions = memoryCollection<Record<string, unknown>>();
 	let rev = 0;
 	const logs: AuditEntry[] = [];
 	const lines: Array<{ level: string; message: string; data?: unknown }> = [];
@@ -58,9 +91,10 @@ export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 					return { items: [...logs].reverse().slice(0, o.limit).map((data, i) => ({ id: String(i), data })) };
 				},
 			},
+			versions,
 		},
 	};
-	return { ctx, kv, logs, lines };
+	return { ctx, kv, logs, lines, versions };
 }
 
 /** Prozess-Umgebung für die Dauer eines Tests setzen. */

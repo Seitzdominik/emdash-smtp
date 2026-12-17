@@ -34,9 +34,11 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 - [ ] emdash-commerce auf `emdash-smtp/server` und `emdash-secrets` umstellen (eigener Schritt)
 - [x] 0.2.0: Layout `layout-1`, Bausteine, Prüfung, Manifeste über `smtpMailer({ templates })`, `sendTemplate`,
   Karte „E-Mail-Layout“ mit Vorschau und Testmail; im Starter geprüft (2026-12-17)
-- [ ] Commerce stellt `sendCommerceMail` auf `sendTemplate` um (Commerce-Session)
-- [ ] Sichtprüfung mit Testdienst (ein Monat, vorher Dunkelmodus-Abdeckung prüfen)
-- [ ] 0.2.1 Editor
+- [x] Commerce stellt auf `sendTemplate` um (Commerce 0.7.1)
+- [x] Sichtprüfung mit Mailgun Inspect (18 Programme, hell und dunkel; 2026-12-17): Outlook-Fixes als `layout-2`,
+  Skript `scripts/inspect`. Offen: Outlook für Windows färbt die Button-Schrift im Dunkelmodus um.
+- [x] 0.2.1 Editor: Seite „E-Mails“ (ab Rolle 40), Versionen (50), Zurücksetzen, Vorschau, Testmail an sich selbst;
+  im Starter geprüft (2026-12-17)
 
 ## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Start nach dem Tag von Commerce 0.6)
 

@@ -1,0 +1,395 @@
+/**
+ * Bausteine bearbeiten: Liste mit Ziehen zum Sortieren (Griff), Knöpfen hoch/runter (Tastatur), Bedingung je
+ * Baustein. Pflichtbausteine sind gesperrt: verschieben ja, ändern und löschen nein.
+ */
+import * as React from "react";
+import type { Block, NoticeTone, Span } from "../../templates/types";
+import { PlainField, RichText } from "./richtext";
+import { MediaPicker } from "./media";
+
+export interface Variable {
+	name: string;
+	beschreibung: string;
+	beispiel: unknown;
+	optional: boolean;
+	kind: "text" | "bool" | "textlist" | "items";
+}
+
+export interface RequiredInfo {
+	name: string;
+	titel: string;
+	beschreibung: string;
+}
+
+export interface BlockIssue {
+	at: string;
+	message: string;
+}
+
+type EditorType = "text" | "list" | "image" | "button" | "notice" | "steps" | "video" | "divider";
+
+export const BLOCK_LABELS: Record<EditorType | "required" | "items", string> = {
+	text: "Text",
+	list: "Liste",
+	image: "Bild",
+	button: "Button",
+	notice: "Hinweisbox",
+	steps: "Schritte",
+	video: "Video-Link",
+	divider: "Trennlinie",
+	required: "Pflichtbaustein",
+	items: "Positionen",
+};
+
+export function newBlock(type: EditorType): Block {
+	switch (type) {
+		case "text":
+			return { type, content: [{ text: "" }] };
+		case "list":
+			return { type, items: [[{ text: "" }]] };
+		case "image":
+			return { type, src: "", alt: "" };
+		case "button":
+			return { type, label: "", url: "https://" };
+		case "notice":
+			return { type, tone: "info", content: [{ text: "" }] };
+		case "steps":
+			return { type, items: [{ title: "", content: [{ text: "" }] }] };
+		case "video":
+			return { type, url: "https://", thumbnail: "", title: "" };
+		case "divider":
+			return { type };
+	}
+}
+
+/** Bedingungen: Gruppen, die fehlen dürfen, und Ja/Nein- und Text-Variablen */
+function conditionOptions(vars: Variable[]): { value: string; label: string }[] {
+	const out: { value: string; label: string }[] = [];
+	const seen = new Set<string>();
+	for (const v of vars) {
+		if (v.name.startsWith("seite.")) continue;
+		const group = v.name.split(".")[0]!;
+		if (v.optional && !seen.has(group)) {
+			seen.add(group);
+			out.push({ value: group, label: `${group} (vorhanden)` });
+		}
+		if (v.kind !== "items" && !seen.has(v.name)) {
+			seen.add(v.name);
+			out.push({ value: v.name, label: `${v.beschreibung} (${v.name})` });
+		}
+	}
+	return out;
+}
+
+function Condition({ block, vars, onChange }: { block: Block; vars: Variable[]; onChange: (b: Block) => void }) {
+	const options = React.useMemo(() => conditionOptions(vars), [vars]);
+	const when = block.when ?? "";
+	const negated = when.startsWith("!");
+	const name = negated ? when.slice(1) : when;
+	const set = (n: string, neg: boolean) => {
+		const next = { ...block } as Block;
+		if (!n) delete next.when;
+		else next.when = neg ? `!${n}` : n;
+		onChange(next);
+	};
+	return (
+		<div className="sm-row sm-cond">
+			<span className="sm-sub">Anzeigen:</span>
+			<select className="sm-input sm-input--sm" value={name ? (negated ? "not" : "if") : "always"} aria-label="Bedingung" onChange={(e) => (e.target.value === "always" ? set("", false) : set(name || options[0]?.value || "", e.target.value === "not"))}>
+				<option value="always">immer</option>
+				<option value="if">nur wenn gesetzt</option>
+				<option value="not">nur wenn nicht gesetzt</option>
+			</select>
+			{name && (
+				<select className="sm-input sm-input--sm" value={name} aria-label="Variable der Bedingung" onChange={(e) => set(e.target.value, negated)}>
+					{!options.some((o) => o.value === name) && <option value={name}>{name}</option>}
+					{options.map((o) => (
+						<option key={o.value} value={o.value}>
+							{o.label}
+						</option>
+					))}
+				</select>
+			)}
+		</div>
+	);
+}
+
+function issuesFor(issues: BlockIssue[], prefix: string): BlockIssue[] {
+	return issues.filter((i) => i.at === prefix || i.at.startsWith(`${prefix}.`) || i.at.startsWith(`${prefix}[`));
+}
+
+function Field({ label, children, issues }: { label: string; children: React.ReactNode; issues?: BlockIssue[] }) {
+	return (
+		<label className="sm-field">
+			<span className="sm-field-label">{label}</span>
+			{children}
+			{issues?.map((i, n) => (
+				<small key={n} className="sm-err">
+					{i.message}
+				</small>
+			))}
+		</label>
+	);
+}
+
+function SpanList({ items, onChange, label }: { items: Span[][]; onChange: (v: Span[][]) => void; label: string }) {
+	return (
+		<div className="sm-stack">
+			{items.map((it, i) => (
+				<div key={i} className="sm-row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+					<span className="sm-sub" style={{ paddingTop: 34 }}>
+						•
+					</span>
+					<div style={{ flex: 1, minWidth: 0 }}>
+						<RichText singleLine ariaLabel={`${label} ${i + 1}`} value={it} onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))} />
+					</div>
+					<button type="button" className="sm-icon-btn" style={{ marginTop: 34 }} title="Punkt entfernen" disabled={items.length < 2} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+						✕
+					</button>
+				</div>
+			))}
+			<button type="button" className="sm-btn sm-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange([...items, [{ text: "" }]])}>
+				+ Punkt
+			</button>
+		</div>
+	);
+}
+
+function BlockFields({ block, onChange, issues, prefix, vars }: { block: Block; onChange: (b: Block) => void; issues: BlockIssue[]; prefix: string; vars: Variable[] }) {
+	const at = (f: string) => issuesFor(issues, `${prefix}.${f}`);
+	switch (block.type) {
+		case "text":
+			return <RichText ariaLabel="Text" value={block.content} invalid={at("content").length > 0} onChange={(content) => onChange({ ...block, content })} />;
+		case "notice":
+			return (
+				<>
+					<div className="sm-row">
+						{(["info", "success", "warning"] as NoticeTone[]).map((t) => (
+							<button key={t} type="button" className="sm-btn sm-btn--chip" aria-pressed={block.tone === t} onClick={() => onChange({ ...block, tone: t })}>
+								{t === "info" ? "Info" : t === "success" ? "Erfolg" : "Warnung"}
+							</button>
+						))}
+					</div>
+					<RichText ariaLabel="Hinweis" value={block.content} invalid={at("content").length > 0} onChange={(content) => onChange({ ...block, content })} />
+				</>
+			);
+		case "list":
+			if (block.from) {
+				const lists = vars.filter((v) => v.kind === "textlist");
+				return (
+					<Field label="Liste aus Daten">
+						<select className="sm-input" value={block.from} onChange={(e) => onChange({ ...block, from: e.target.value })}>
+							{lists.map((v) => (
+								<option key={v.name} value={v.name}>
+									{v.beschreibung} ({v.name})
+								</option>
+							))}
+						</select>
+					</Field>
+				);
+			}
+			return <SpanList label="Punkt" items={block.items ?? [[{ text: "" }]]} onChange={(items) => onChange({ ...block, items })} />;
+		case "image":
+			return (
+				<div className="sm-grid">
+					<Field label="Bildadresse (https)" issues={at("src")}>
+						<div className="sm-row" style={{ flexWrap: "nowrap" }}>
+							<PlainField value={block.src} invalid={at("src").length > 0} onChange={(src) => onChange({ ...block, src })} placeholder="https://…" />
+							<MediaPicker onPick={(m) => onChange({ ...block, src: m.url, alt: block.alt || m.alt || "", width: block.width ?? (m.width ? Math.min(m.width, 536) : undefined) })} />
+						</div>
+					</Field>
+					<Field label="Alternativtext (Pflicht)" issues={at("alt")}>
+						<PlainField value={block.alt} invalid={at("alt").length > 0} onChange={(alt) => onChange({ ...block, alt })} placeholder="Was zeigt das Bild?" />
+					</Field>
+					<Field label="Link (optional)" issues={at("link")}>
+						<PlainField value={block.link ?? ""} invalid={at("link").length > 0} onChange={(link) => onChange(link ? { ...block, link } : (({ link: _, ...rest }) => rest)(block))} placeholder="https://…" />
+					</Field>
+					<Field label="Breite in Pixel (höchstens 536)" issues={at("width")}>
+						<input className="sm-input" type="number" min={40} max={536} value={block.width ?? ""} onChange={(e) => onChange(e.target.value ? { ...block, width: Number(e.target.value) } : (({ width: _, ...rest }) => rest)(block))} />
+					</Field>
+				</div>
+			);
+		case "button":
+			return (
+				<div className="sm-grid">
+					<Field label="Beschriftung" issues={at("label")}>
+						<PlainField value={block.label} invalid={at("label").length > 0} onChange={(label) => onChange({ ...block, label })} />
+					</Field>
+					<Field label="Link" issues={at("url")}>
+						<PlainField value={block.url} invalid={at("url").length > 0} onChange={(url) => onChange({ ...block, url })} placeholder="https://… oder {platzhalter}" />
+					</Field>
+				</div>
+			);
+		case "steps":
+			return (
+				<div className="sm-stack">
+					{block.items.map((s, i) => (
+						<div key={i} className="sm-step">
+							<span className="sm-step-n">{i + 1}</span>
+							<div className="sm-stack" style={{ flex: 1, minWidth: 0 }}>
+								<PlainField ariaLabel={`Schritt ${i + 1}: Titel`} value={s.title} placeholder="Titel" invalid={at(`items[${i}].title`).length > 0} onChange={(title) => onChange({ ...block, items: block.items.map((x, j) => (j === i ? { ...x, title } : x)) })} />
+								<RichText ariaLabel={`Schritt ${i + 1}: Text`} value={s.content} onChange={(content) => onChange({ ...block, items: block.items.map((x, j) => (j === i ? { ...x, content } : x)) })} />
+							</div>
+							<button type="button" className="sm-icon-btn" title="Schritt entfernen" disabled={block.items.length < 2} onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}>
+								✕
+							</button>
+						</div>
+					))}
+					<button type="button" className="sm-btn sm-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...block, items: [...block.items, { title: "", content: [{ text: "" }] }] })}>
+						+ Schritt
+					</button>
+				</div>
+			);
+		case "video":
+			return (
+				<div className="sm-grid">
+					<Field label="Titel" issues={at("title")}>
+						<PlainField value={block.title} invalid={at("title").length > 0} onChange={(title) => onChange({ ...block, title })} />
+					</Field>
+					<Field label="Link zum Video" issues={at("url")}>
+						<PlainField value={block.url} invalid={at("url").length > 0} onChange={(url) => onChange({ ...block, url })} placeholder="https://…" />
+					</Field>
+					<Field label="Vorschaubild (https)" issues={at("thumbnail")}>
+						<div className="sm-row" style={{ flexWrap: "nowrap" }}>
+							<PlainField value={block.thumbnail} invalid={at("thumbnail").length > 0} onChange={(thumbnail) => onChange({ ...block, thumbnail })} placeholder="https://…" />
+							<MediaPicker onPick={(m) => onChange({ ...block, thumbnail: m.url })} />
+						</div>
+					</Field>
+					<p className="sm-sub">Mailprogramme spielen keine Videos ab. Die Mail zeigt das Vorschaubild mit Link.</p>
+				</div>
+			);
+		case "divider":
+			return <p className="sm-sub">Trennlinie</p>;
+		default:
+			return null;
+	}
+}
+
+/** Diese Fehler zeigt das jeweilige Feld selbst */
+const FIELD_SUFFIXES = ["src", "alt", "link", "width", "label", "url", "title", "thumbnail"];
+
+export function BlockList(props: {
+	blocks: Block[];
+	onChange: (b: Block[]) => void;
+	issues: BlockIssue[];
+	vars: Variable[];
+	required: RequiredInfo[];
+	types: EditorType[];
+}) {
+	const { blocks, onChange } = props;
+	const [drag, setDrag] = React.useState<number | null>(null);
+	const [over, setOver] = React.useState<number | null>(null);
+	const [adding, setAdding] = React.useState<number | null>(null);
+
+	const move = (from: number, to: number) => {
+		if (to < 0 || to >= blocks.length || from === to) return;
+		const next = [...blocks];
+		const [b] = next.splice(from, 1);
+		next.splice(to, 0, b!);
+		onChange(next);
+	};
+	const update = (i: number, b: Block) => onChange(blocks.map((x, j) => (j === i ? b : x)));
+	const remove = (i: number) => onChange(blocks.filter((_, j) => j !== i));
+	const insert = (i: number, t: EditorType) => {
+		const next = [...blocks];
+		next.splice(i, 0, newBlock(t));
+		onChange(next);
+		setAdding(null);
+	};
+
+	// Als Funktion aufrufen, nicht als <Komponente/>: sonst baut React die Knöpfe bei jeder Eingabe neu auf
+	const addMenu = (at: number) =>
+		adding === at ? (
+			<div className="sm-add-menu" role="menu">
+				{props.types.map((t) => (
+					<button key={t} type="button" role="menuitem" className="sm-btn sm-btn--sm" onClick={() => insert(at, t)}>
+						{BLOCK_LABELS[t]}
+					</button>
+				))}
+				<button type="button" className="sm-btn sm-btn--sm" onClick={() => setAdding(null)}>
+					Abbrechen
+				</button>
+			</div>
+		) : (
+			<button type="button" className="sm-add" onClick={() => setAdding(at)} aria-label="Baustein hier einfügen">
+				+ Baustein
+			</button>
+		);
+
+	return (
+		<div className="sm-blocks">
+			{addMenu(0)}
+			{blocks.map((b, i) => {
+				const prefix = `bloecke[${i}]`;
+				const own = issuesFor(props.issues, prefix);
+				const locked = b.type === "required" || b.type === "items";
+				const req = b.type === "required" ? props.required.find((r) => r.name === b.id) : null;
+				return (
+					<React.Fragment key={i}>
+						<div
+							className="sm-block"
+							data-locked={locked || undefined}
+							data-over={over === i && drag !== null && drag !== i ? (drag < i ? "after" : "before") : undefined}
+							data-invalid={own.length > 0 || undefined}
+							onDragOver={(e) => {
+								if (drag === null) return;
+								e.preventDefault();
+								setOver(i);
+							}}
+							onDrop={(e) => {
+								e.preventDefault();
+								if (drag !== null) move(drag, i);
+								setDrag(null);
+								setOver(null);
+							}}
+						>
+							<div className="sm-block-head">
+								<span
+									className="sm-grip"
+									draggable
+									title="Ziehen zum Verschieben"
+									aria-hidden="true"
+									onDragStart={(e) => {
+										setDrag(i);
+										e.dataTransfer.effectAllowed = "move";
+										e.dataTransfer.setData("text/plain", String(i));
+									}}
+									onDragEnd={() => {
+										setDrag(null);
+										setOver(null);
+									}}
+								>
+									⠿
+								</span>
+								<strong>{req ? req.titel : BLOCK_LABELS[b.type]}</strong>
+								{locked && <span className="sm-badge">gesperrt</span>}
+								<span style={{ flex: 1 }} />
+								<button type="button" className="sm-icon-btn" title="Nach oben" aria-label={`${BLOCK_LABELS[b.type]} nach oben`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+									↑
+								</button>
+								<button type="button" className="sm-icon-btn" title="Nach unten" aria-label={`${BLOCK_LABELS[b.type]} nach unten`} disabled={i === blocks.length - 1} onClick={() => move(i, i + 1)}>
+									↓
+								</button>
+								{!locked && (
+									<button type="button" className="sm-icon-btn sm-danger" title="Baustein löschen" aria-label={`${BLOCK_LABELS[b.type]} löschen`} onClick={() => remove(i)}>
+										✕
+									</button>
+								)}
+							</div>
+							{req ? <p className="sm-sub">{req.beschreibung} Der Inhalt kommt beim Versand aus den Daten und lässt sich nicht ändern.</p> : locked ? <p className="sm-sub">Inhalt aus den Daten.</p> : <BlockFields block={b} prefix={prefix} issues={props.issues} vars={props.vars} onChange={(x) => update(i, x)} />}
+							{!locked && <Condition block={b} vars={props.vars} onChange={(x) => update(i, x)} />}
+							{own
+								.filter((x) => !FIELD_SUFFIXES.some((f) => x.at === `${prefix}.${f}`))
+								.map((x, n) => (
+									<small key={n} className="sm-err">
+										{x.message}
+									</small>
+								))}
+						</div>
+						{addMenu(i + 1)}
+					</React.Fragment>
+				);
+			})}
+		</div>
+	);
+}

@@ -10,6 +10,8 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
 - `emdash-smtp/server`: `sendMail()` und `withSmtpSession()` mit Anhängen für andere Plugins (z. B. Rechnungen).
 - Mail-Vorlagen (ab 0.2): ein festes Layout aus Design System und Firmendaten für alle Plugins, Bausteine als
   JSON, Du/Sie, Textversion, `sendTemplate()`. Plugins melden ihre Mails als Manifest an.
+- Seite „E-Mails“ (ab 0.2.1, auch für Redakteur:innen): Texte anpassen mit Live-Vorschau, Platzhaltern,
+  Testmail an sich selbst, Versionen und „Auf Standard zurücksetzen“.
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
 

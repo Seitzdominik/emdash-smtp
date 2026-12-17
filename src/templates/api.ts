@@ -1,8 +1,9 @@
 /**
  * Vorlagen rendern und verschicken (Kern für `emdash-smtp/server` und die Admin-Routen).
  *
- * 0.2.0: Inhalt ist der Standardtext aus dem Manifest in der eingestellten Anrede. Eigene Fassungen aus dem
- * Editor kommen mit 0.2.1; die Rückgabe trägt deshalb schon `templateVersion`.
+ * Inhalt: die eigene Fassung aus dem Editor (0.2.1, Plugin-Einstellung `mail:<id>`) in der eingestellten Anrede,
+ * sonst der Standardtext aus dem Manifest. Passt die eigene Fassung nicht mehr zum Manifest (z. B. nach einem
+ * Update mit neuem Pflichtbaustein), geht der Standardtext raus und das Log nennt den Grund ohne Werte.
  */
 import { SmtpError } from "../engine/errors";
 import type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "../engine/transport";
@@ -10,7 +11,8 @@ import { loadBrand, type MailBrand } from "./brand";
 import { getManifest, asTemplateSettings, TEMPLATE_SETTING_KEY } from "./registry";
 import { renderMail, type RenderedMail } from "./render";
 import { SAMPLE_ID } from "./sample";
-import type { Anrede, Block, MailManifest, TemplateSettings } from "./types";
+import { asOverrides, customContent, MAIL_SETTING_PREFIX, standardContent } from "./custom";
+import type { Anrede, Block, MailContent, MailManifest, TemplateSettings } from "./types";
 import { validateBlocks, validateContent } from "./validate";
 import { checkVars, exampleVars } from "./vars";
 
@@ -25,12 +27,16 @@ export interface TemplateContext {
 	origin?: string | null;
 	/** Anrede erzwingen (Vorschau beider Formen); sonst aus den Einstellungen */
 	anrede?: Anrede;
+	/** Eigene Fassungen (MailOverrides, Routen und Tests); sonst aus der Plugin-Einstellung `mail:<id>` */
+	overrides?: unknown;
+	/** Entwurf aus dem Editor (Vorschau, Testmail); hat Vorrang vor allem anderen */
+	draft?: MailContent;
 	log?: MailLog | null;
 }
 
 export interface TemplateMeta {
 	templateId: string;
-	/** "standard" = Standardtext aus dem Manifest (ab 0.2.1 sonst die Versionsnummer der eigenen Fassung) */
+	/** "standard" = Standardtext aus dem Manifest, sonst die Versionsnummer der eigenen Fassung ("entwurf" in der Vorschau) */
 	templateVersion: string;
 	manifestVersion: string;
 	layoutVersion: string;
@@ -50,14 +56,32 @@ async function loadSettings(ctx: TemplateContext): Promise<TemplateSettings> {
 	}
 }
 
-/** Manifest, Einstellungen und Marke für eine Mail */
+async function loadOverrides(id: string, ctx: TemplateContext): Promise<unknown> {
+	if ("overrides" in ctx) return ctx.overrides;
+	try {
+		const { getPluginSetting } = await import("emdash");
+		const { PLUGIN_ID } = await import("../meta");
+		return await getPluginSetting<unknown>(PLUGIN_ID, `${MAIL_SETTING_PREFIX}${id}`);
+	} catch {
+		return null;
+	}
+}
+
+/** Manifest, Einstellungen, Marke und Inhalt (Entwurf, eigene Fassung oder Standard) für eine Mail */
 async function prepare(id: string, ctx: TemplateContext) {
 	const manifest = ctx.manifest ?? getManifest(id);
 	if (!manifest || manifest.id !== id) throw new SmtpError("template", `Vorlage ${id} ist nicht registriert`, `Die Mail-Vorlage ${id} ist nicht registriert (smtpMailer({ templates }) in astro.config).`);
-	const [settings, brand] = await Promise.all([loadSettings(ctx), ctx.brand ?? loadBrand({ origin: ctx.origin, log: ctx.log ?? null })]);
-	const anrede = ctx.anrede ?? settings.anrede;
-	const content = manifest.standard[anrede] ?? manifest.standard.du;
-	return { manifest, settings, brand, anrede, content };
+	const [settings, brand, overrides] = await Promise.all([loadSettings(ctx), ctx.brand ?? loadBrand({ origin: ctx.origin, log: ctx.log ?? null }), ctx.draft ? null : loadOverrides(id, ctx)]);
+	const wanted = ctx.anrede ?? settings.anrede;
+	const anrede: Anrede = wanted === "sie" && !manifest.standard.sie ? "du" : wanted;
+	if (ctx.draft) return { manifest, settings, brand, anrede, content: ctx.draft, templateVersion: "entwurf" };
+	const custom = customContent(asOverrides(overrides), anrede);
+	if (custom?.content) {
+		const issues = validateContent(custom.content, manifest, { undtKeys: brand.undtKeys });
+		if (!issues.length) return { manifest, settings, brand, anrede, content: custom.content, templateVersion: String(custom.version) };
+		ctx.log?.warn("Eigene Fassung passt nicht zur Vorlage, Standardtext verschickt", { templateId: id, version: custom.version, issue: `${issues[0]!.at}: ${issues[0]!.message}` });
+	}
+	return { manifest, settings, brand, anrede, content: standardContent(manifest, anrede), templateVersion: "standard" };
 }
 
 /**
@@ -65,7 +89,7 @@ async function prepare(id: string, ctx: TemplateContext) {
  * zum Manifest passen (Meldung nennt Namen, nie Werte).
  */
 export async function renderTemplate(id: string, vars: unknown, ctx: TemplateContext & { extras?: Block[][] } = {}): Promise<RenderedTemplate> {
-	const { manifest, settings, brand, anrede, content } = await prepare(id, ctx);
+	const { manifest, settings, brand, anrede, content, templateVersion } = await prepare(id, ctx);
 	const problems = checkVars(manifest, vars);
 	if (problems.length) throw new SmtpError("template", problems.slice(0, 5).join("; "), `Die Variablen passen nicht zur Vorlage ${id}: ${problems.slice(0, 5).join("; ")}`);
 	const issues = validateContent(content, manifest, { undtKeys: brand.undtKeys });
@@ -77,7 +101,7 @@ export async function renderTemplate(id: string, vars: unknown, ctx: TemplateCon
 	});
 	const vs = { ...(vars as Record<string, unknown>), seite: { name: brand.siteName, url: brand.origin ?? "", ...((vars as { seite?: object }).seite ?? {}) } };
 	const rendered = renderMail({ manifest, content, vars: vs, brand, settings, anrede, extras });
-	return { ...rendered, templateId: id, templateVersion: "standard", manifestVersion: manifest.version, layoutVersion: rendered.layoutVersion, anrede };
+	return { ...rendered, templateId: id, templateVersion, manifestVersion: manifest.version, layoutVersion: rendered.layoutVersion, anrede };
 }
 
 /** Vorschau mit Beispieldaten aus dem Manifest */

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.1 (2026-12-17)
+
+Mail-Vorlagen, Teil 2: Texte im Admin bearbeiten.
+
+- Neue Seite **E-Mails** (Redakteur:innen und Admins, Rolle ab 40): alle registrierten Mails mit Status
+  (Standard, angepasst, Vorlage neu, Fehler). Editor mit Betreff, Vorschautext und Bausteinen: Text mit Fett,
+  Link (Strg/Cmd+B, +K) und Platzhaltern als Chips, Liste, Bild (auch aus der Mediathek), Button, Hinweis,
+  Schritte, Video-Link, Trennlinie. Sortieren per Ziehen oder Pfeiltasten, Bedingung je Baustein.
+  Pflichtbausteine sind gesperrt, lassen sich aber verschieben.
+- **Live-Vorschau** mit Beispieldaten (Desktop, Handy, Dunkelmodus, Textfassung), Postfach-Zeile mit Betreff und
+  Vorschautext, Größe in KB. **Testmail an mich** (nur an die Adresse des eigenen Kontos, zählt zur Grenze von 10
+  pro Stunde, Betreff mit „[Test]“).
+- **Versionen**: jede Speicherung, jedes Zurücksetzen und Wiederherstellen ist eine Version (die letzten 50 je
+  Mail und Anrede) mit Zeit, Person und Änderung („Betreff, 1 Baustein geändert“). Version in den Editor laden
+  oder direkt wiederherstellen. **Auf Standard zurücksetzen** jederzeit. Alles im Protokoll.
+- Du- und Sie-Form getrennt; der Editor zeigt, wenn die andere Form ebenfalls angepasst ist.
+- `sendTemplate()` nutzt die gespeicherte Fassung und meldet ihre Version in `templateVersion` (sonst
+  `"standard"`). Passt eine Fassung nicht mehr zur Vorlage (z. B. neuer Pflichtbaustein im Manifest), geht der
+  Standardtext raus und das Log warnt; die Liste zeigt die Mail als „Fehler“.
+- **Layout `layout-2`** nach Sichtprüfung in 18 Mailprogrammen (Mailgun Inspect): Abstände zwischen Bausteinen
+  per Zellen-Padding (Outlook für Windows ignorierte `margin`), Listen als Tabelle (Outlook setzte die Punkte
+  neben den Textbereich), Outlook bekommt nur den VML-Button (vorher heller Kasten im Dunkelmodus), Logo-Wechsel
+  im Dunkelmodus auch in Outlook.com. Ohne eigene Dunkel-Markenfarbe wird die helle genutzt statt Blau.
+- Prüfskript `scripts/inspect` (Mailgun Inspect, Schlüssel aus dem macOS-Schlüsselbund, nicht im Repo).
+- Bekannt: Outlook für Windows färbt im Dunkelmodus die Button-Schrift selbst um; lesbar, aber kontrastärmer.
+
 ## 0.2.0 (2026-12-17)
 
 Mail-Vorlagen, Teil 1: festes Layout und Versand aus Vorlagen. Texte bearbeiten kommt mit 0.2.1.

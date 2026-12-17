@@ -176,6 +176,18 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
 - Anrede, Logo-Position und Hintergrund stellen Admins auf derselben Seite ein. Vorschau und Testmail nutzen
   die Beispielwerte aus dem Manifest.
 
+### Texte anpassen (ab 0.2.1)
+
+Die Seite **E-Mails** im Admin (Rolle Redakteur:in oder Admin) listet alle registrierten Mails. Eine angepasste
+Fassung liegt als Plugin-Einstellung `mail:<id>` (Du und Sie getrennt); `sendTemplate()` nimmt sie automatisch.
+Das aufrufende Plugin muss nichts ändern. `templateVersion` ist dann die Versionsnummer der Fassung (`"7"`),
+sonst `"standard"`.
+
+Ändert ein Plugin sein Manifest (neue `version`), bleiben angepasste Fassungen gültig, solange sie zur neuen
+Vorlage passen. Kommt ein Pflichtbaustein dazu, geht bis zur Anpassung der Standardtext raus; die Seite zeigt
+die Mail als „Fehler“ mit Grund. Pflichtbausteine also nur mit neuem Manifest-Stand einführen und die
+Redaktion darauf hinweisen.
+
 ## Datenschutz
 
 In die Datenschutzerklärung gehört der Mail-Anbieter (SMTP-Server) als Empfänger der Daten, die per Mail

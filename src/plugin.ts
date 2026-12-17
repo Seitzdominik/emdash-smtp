@@ -4,54 +4,35 @@
  * - Hook `email:deliver` (exklusiv): Unter Einstellungen → E-Mail „smtp-mailer“ als Anbieter wählen.
  * - Zugangsdaten aus dem Admin (Seite „SMTP-Versand“, Passwort verschlüsselt mit emdash-secrets) oder, wenn dort
  *   nichts eingetragen ist, aus den Secrets SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_FROM_NAME.
- * - Routen nur für Administratoren (settings:manage und Rolle ≥ 50). Keine öffentlichen Routen, keine MCP-Tools.
+ * - Routen admin/* nur für Administratoren (settings:manage und Rolle ≥ 50), mails/* für Redakteur:innen
+ *   (content:edit_any und Rolle ≥ 40). Keine öffentlichen Routen.
  *   Keine Antwort enthält das Passwort, auch nicht verschlüsselt (Test: src/__tests__/exposure.test.ts).
  * - Protokoll (Speicher „log“): Änderungen an den Zugangsdaten und Testmails, ohne Passwort und ohne Empfänger.
  */
 import { definePlugin } from "emdash";
-import type { PluginContext, ResolvedPlugin, RouteContext } from "emdash";
-import { readEnv } from "emdash-secrets";
-import { audit, recent, savedMessage, type AuditStore } from "./engine/audit";
-import { adminView, asStored, buildStored, resolveConfig, secretsView, type Env, type StoredSmtp } from "./engine/config";
+import type { PluginContext, ResolvedPlugin } from "emdash";
+import { audit, recent, savedMessage } from "./engine/audit";
+import { adminView, buildStored, resolveConfig, secretsView } from "./engine/config";
 import { classifySmtpError, KIND_MESSAGES } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
 import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
 import { ADMIN_PAGES, CAPABILITIES, KV_CONFIG_KEY, PLUGIN_ID, VERSION } from "./meta";
 import { isEmail } from "./engine/config";
+import { ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
+import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
 import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import type { Anrede, MailManifest, TemplateSettings } from "./templates/types";
 
-/** Rollenstufe Administrator in EmDash (@emdash-cms/auth Role.ADMIN). */
-const ROLE_ADMIN = 50;
-/** EmDash prüft die Berechtigung vor dem Aufruf; settings:manage ist Administratoren vorbehalten. */
-const PERMISSION = "settings:manage";
+export const STORAGE = {
+	log: { indexes: ["at", "action"] },
+	versions: { indexes: ["key", "version", ["key", "version"]] },
+} as const;
 
-export const STORAGE = { log: { indexes: ["at", "action"] } } as const;
-
-const env: Env = readEnv;
-
-const ADMIN_ONLY = { ok: false, error: "FORBIDDEN", message: "Das ist Administrator:innen vorbehalten." } as const;
-
-function isAdmin(ctx: RouteContext): boolean {
-	return (ctx.user?.role ?? 0) >= ROLE_ADMIN;
-}
-
-function by(ctx: RouteContext): string | null {
-	return ctx.user?.email || ctx.user?.id || null;
-}
-
-function logStore(ctx: PluginContext): AuditStore {
-	return (ctx.storage as unknown as { log: AuditStore }).log;
-}
-
-async function loadStored(ctx: PluginContext): Promise<{ stored: StoredSmtp | null; revision: string | null }> {
-	const v = await ctx.kv.getVersioned<unknown>(KV_CONFIG_KEY);
-	return { stored: asStored(v?.value), revision: v?.revision ?? null };
-}
+const PERMISSION = PERMISSION_ADMIN;
 
 /** Zustand für die Admin-Seite. Enthält nie das Passwort, nur dessen Zustand. */
 export async function adminState(ctx: PluginContext) {
@@ -165,6 +146,15 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			},
 		},
 		routes: {
+			// Seite „E-Mails“ (Redakteur:innen und Admins)
+			"mails/list": { permission: PERMISSION_EDITOR, handler: editorRoute((ctx) => mailsList(ctx)) },
+			"mails/get": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mailGet(ctx, i.id, i.anrede)) },
+			"mails/save": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailSave) },
+			"mails/reset": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailReset) },
+			"mails/version": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailVersion) },
+			"mails/restore": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailRestore) },
+			"mails/preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailPreview) },
+			"mails/test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailTest) },
 			"admin/templates": {
 				permission: PERMISSION,
 				handler: async (ctx) => (isAdmin(ctx) ? templatesState(ctx) : ADMIN_ONLY),

@@ -122,6 +122,13 @@ export function mix(a: string, b: string, t: number): string {
 	return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Markenfarbe für den Dunkelmodus aus der hellen ableiten: Kontrast zur dunklen Fläche mindestens 3:1 */
+export function darkBrandFrom(lightBrand: string, darkSurface: string): string {
+	let c = lightBrand;
+	for (let i = 0; i < 8 && contrast(c, darkSurface) < 3; i++) c = mix(c, "#ffffff", 0.2);
+	return c;
+}
+
 function palette(source: Partial<Record<keyof Palette, unknown>> | undefined, fallback: Palette): Palette {
 	const p = {} as Palette;
 	for (const key of Object.keys(fallback) as (keyof Palette)[]) p[key] = normalizeHex(source?.[key], fallback[key]);
@@ -224,7 +231,12 @@ export async function loadBrand(opts: LoadBrandOptions = {}): Promise<MailBrand>
 	try {
 		const ds = await import("emdash-design-system/server");
 		const [tokens, logos] = await Promise.all([ds.readDesignTokens(undefined, { origin: origin ?? undefined }), ds.getLogos(undefined, { origin: origin ?? undefined })]);
-		brand.colors = { light: palette(tokens.colors.light, NEUTRAL_LIGHT), dark: palette(tokens.colors.dark, NEUTRAL_DARK) };
+		const light = palette(tokens.colors.light, NEUTRAL_LIGHT);
+		const darkSource = { ...(tokens.colors.dark as Partial<Record<keyof Palette, unknown>> | undefined) };
+		// Ohne eigene Dunkel-Markenfarbe die helle nehmen (statt des neutralen Blaus) und nur so weit aufhellen,
+		// dass sie auf dunklem Grund erkennbar bleibt
+		if (!darkSource.brand || darkSource.brand === NEUTRAL_DARK.brand) darkSource.brand = darkBrandFrom(light.brand, normalizeHex(darkSource.surface, NEUTRAL_DARK.surface));
+		brand.colors = { light, dark: palette(darkSource, NEUTRAL_DARK) };
 		const family = tokens.fonts.body.family;
 		brand.font = { family, stack: family ? `'${family.replace(/'/g, "")}', ${FONT_FALLBACK}` : FONT_FALLBACK };
 		brand.fontCss = origin ? ds.fontFaceCss({ fonts: tokens.fonts }) : "";

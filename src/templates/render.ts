@@ -11,7 +11,7 @@ import type { Anrede, Block, MailContent, MailManifest, NoticeTone, Span, Templa
 import { conditionHolds, fill, getPath, type ValueSource } from "./vars";
 
 /** Steigt bei jeder Änderung am Layout (dann neue Sichtprüfung im Testdienst). */
-export const LAYOUT_VERSION = "layout-1";
+export const LAYOUT_VERSION = "layout-2";
 
 const WIDTH = 600;
 const PAD = 32;
@@ -106,17 +106,29 @@ function spansText(ctx: Ctx, spans: Span[]): string {
 
 const P = (ctx: Ctx) => `margin:0 0 16px 0;font-family:${ctx.font};font-size:16px;line-height:1.55;color:${ctx.c.text}`;
 
+/**
+ * Abstand um einen Baustein. Outlook (Windows) ignoriert margin an Tabellen; deshalb Padding an einer
+ * umschließenden Zelle (layout-2).
+ */
+function gap(html: string, bottom: number, top = 0): string {
+	return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="padding:${top}px 0 ${bottom}px 0">${html}</td></tr></table>`;
+}
+
 function button(ctx: Ctx, label: string, href: string): string {
 	const l = escapeHtml(label);
 	const h = escapeHtml(href);
 	const width = Math.max(160, Math.min(INNER, Math.round(label.length * 9.5 + 56)));
 	const r = ctx.brand.radius.button;
 	const arc = Math.round((Math.min(r, 22) / 44) * 100);
-	return (
-		`<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 24px 0"><tr><td align="center" bgcolor="${ctx.c.brand}" class="em-btn" style="border-radius:${r}px;background:${ctx.c.brand}">` +
+	// Outlook (Windows) bekommt nur den VML-Button: Eine Zelle mit Hintergrund dahinter färbt Outlook im
+	// Dunkelmodus um (heller Kasten um den Button, layout-1). Alle anderen bekommen die HTML-Fassung.
+	return gap(
 		`<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${h}" style="height:46px;v-text-anchor:middle;width:${width}px" arcsize="${arc}%" stroke="f" fillcolor="${ctx.c.brand}"><w:anchorlock/><center style="color:${ctx.c.onBrand};font-family:Arial,sans-serif;font-size:16px;font-weight:bold">${l}</center></v:roundrect><![endif]-->` +
-		`<!--[if !mso]><!--><a href="${h}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${ctx.c.onBrand};text-decoration:none;border-radius:${r}px;background:${ctx.c.brand}">${l}</a><!--<![endif]-->` +
-		`</td></tr></table>`
+			`<!--[if !mso]><!--><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="${ctx.c.brand}" class="em-btn" style="border-radius:${r}px;background:${ctx.c.brand}">` +
+			`<a href="${h}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${ctx.c.onBrand};text-decoration:none;border-radius:${r}px;background:${ctx.c.brand}">${l}</a>` +
+			`</td></tr></table><!--<![endif]-->`,
+		24,
+		8,
 	);
 }
 
@@ -129,7 +141,12 @@ function blockHtml(ctx: Ctx, b: Block): string {
 				? (getPath(ctx.src.vars, b.from) as unknown[] | undefined ?? []).filter((x): x is string => typeof x === "string").map((x) => escapeHtml(x))
 				: (b.items ?? []).map((i) => spansHtml(ctx, i));
 			if (!items.length) return "";
-			return `<ul class="em-text" style="margin:0 0 16px 0;padding:0 0 0 22px;font-family:${ctx.font};font-size:16px;line-height:1.55;color:${ctx.c.text}">${items.map((i) => `<li style="margin:0 0 6px 0">${i}</li>`).join("")}</ul>`;
+			// Als Tabelle statt <ul>: Outlook (Windows) setzt die Punkte sonst links neben den Textbereich (layout-1)
+			const cell = `font-family:${ctx.font};font-size:16px;line-height:1.55;color:${ctx.c.text}`;
+			return gap(
+				`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${items.map((i) => `<tr><td valign="top" width="20" class="em-text" style="${cell};padding:0 0 6px 2px;width:20px">&bull;</td><td valign="top" class="em-text" style="${cell};padding:0 0 6px 0">${i}</td></tr>`).join("")}</table>`,
+				10,
+			);
 		}
 		case "image": {
 			const src = safeUrl(fill(b.src, ctx.src));
@@ -137,7 +154,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 			const width = Math.min(b.width ?? INNER, INNER);
 			const img = `<img src="${escapeHtml(src)}" width="${width}" alt="${escapeHtml(oneLine(fill(b.alt, ctx.src)))}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;border-radius:${ctx.brand.radius.card / 2}px">`;
 			const href = b.link ? safeUrl(fill(b.link, ctx.src)) : null;
-			return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0"><tr><td>${href ? `<a href="${escapeHtml(href)}">${img}</a>` : img}</td></tr></table>`;
+			return gap(href ? `<a href="${escapeHtml(href)}">${img}</a>` : img, 20);
 		}
 		case "button": {
 			const href = safeUrl(fill(b.url, ctx.src));
@@ -146,7 +163,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 		case "notice": {
 			const tone = toneColor(ctx, b.tone);
 			const bg = mix(tone, ctx.c.surface, 0.9);
-			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0"><tr><td class="em-notice em-notice-${b.tone} em-text" style="background:${bg};border-left:4px solid ${tone};border-radius:${Math.min(ctx.brand.radius.card, 8)}px;padding:14px 16px;font-family:${ctx.font};font-size:15px;line-height:1.5;color:${ctx.c.text}">${spansHtml(ctx, b.content)}</td></tr></table>`;
+			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="em-notice em-notice-${b.tone} em-text" style="background:${bg};border-left:4px solid ${tone};border-radius:${Math.min(ctx.brand.radius.card, 8)}px;padding:14px 16px;font-family:${ctx.font};font-size:15px;line-height:1.5;color:${ctx.c.text}">${spansHtml(ctx, b.content)}</td></tr></table>`, 16);
 		}
 		case "steps": {
 			const rows = b.items
@@ -156,7 +173,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 						`<td valign="top" class="em-text" style="padding:3px 0 14px 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}"><strong>${escapeHtml(oneLine(fill(s.title, ctx.src)))}</strong><br>${spansHtml(ctx, s.content)}</td></tr>`,
 				)
 				.join("");
-			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 8px 0">${rows}</table>`;
+			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${rows}</table>`, 8);
 		}
 		case "video": {
 			const href = safeUrl(fill(b.url, ctx.src));
@@ -166,10 +183,10 @@ function blockHtml(ctx: Ctx, b: Block): string {
 			const img = thumb
 				? `<a href="${escapeHtml(href)}"><img src="${escapeHtml(thumb)}" width="${INNER}" alt="${escapeHtml(`Video: ${title}`)}" style="display:block;width:100%;max-width:${INNER}px;height:auto;border:0;border-radius:${ctx.brand.radius.card / 2}px"></a>`
 				: "";
-			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0"><tr><td>${img}</td></tr><tr><td class="em-text" style="padding:10px 0 0 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}">&#9654;&nbsp;<a href="${escapeHtml(href)}" class="em-link" style="color:${ctx.link};text-decoration:underline;font-weight:600">${escapeHtml(title)}</a></td></tr></table>`;
+			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td>${img}</td></tr><tr><td class="em-text" style="padding:10px 0 0 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}">&#9654;&nbsp;<a href="${escapeHtml(href)}" class="em-link" style="color:${ctx.link};text-decoration:underline;font-weight:600">${escapeHtml(title)}</a></td></tr></table>`, 20);
 		}
 		case "divider":
-			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 24px 0"><tr><td class="em-border" style="border-top:1px solid ${ctx.c.border};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>`;
+			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="em-border" style="border-top:1px solid ${ctx.c.border};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>`, 24, 8);
 		case "items": {
 			const list = (getPath(ctx.src.vars, b.from) as unknown[] | undefined) ?? [];
 			const cell = `font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:10px 0;border-bottom:1px solid ${ctx.c.border}`;
@@ -188,7 +205,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 					return `<tr><td class="em-text" style="font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 0;${w}">${escapeHtml(fill(t.label, ctx.src))}</td><td align="right" class="em-text" style="font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 16px;white-space:nowrap;${w}">${escapeHtml(value).replace(/\n/g, "<br>")}</td></tr>`;
 				})
 				.join("");
-			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0">${rows}${totals}</table>`;
+			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${rows}${totals}</table>`, 20);
 		}
 		case "required":
 			return "";
@@ -293,7 +310,8 @@ function darkCss(brand: MailBrand, outerDark: string): string {
 		`@media (prefers-color-scheme: dark){${rules.join("")}${logo}}` +
 		// Outlook.com (Web) setzt im Dunkelmodus data-ogsc / data-ogsb
 		`[data-ogsc] .em-text{color:${d.text} !important}[data-ogsc] .em-muted{color:${d.muted} !important}[data-ogsc] .em-link{color:${link} !important}` +
-		`[data-ogsb] .em-outer{background:${outerDark} !important}[data-ogsb] .em-card{background:${d.surface} !important}`
+		`[data-ogsb] .em-outer{background:${outerDark} !important}[data-ogsb] .em-card{background:${d.surface} !important}` +
+		(brand.logoDark ? `[data-ogsc] .em-logo-light{display:none !important}[data-ogsc] .em-logo-dark{display:block !important;max-height:none !important;overflow:visible !important}` : "")
 	);
 }
 
