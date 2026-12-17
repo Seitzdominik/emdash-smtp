@@ -1,0 +1,112 @@
+/**
+ * Warteschlange für Produktmails (ab 0.3.0).
+ *
+ * Einträge liegen im Speicher „queue“ von emdash-smtp. Andere Plugins (Commerce, Kurse) planen über
+ * `scheduleMail()` aus `emdash-smtp/server` ein; dort gibt es keinen Kontext von emdash-smtp, darum öffnet
+ * `foreignStores()` denselben Speicher über EmDashs PluginStorageRepository (gleiche Tabelle, gleiche Indizes).
+ */
+import type { Anrede } from "../templates/types";
+import type { ProductMail } from "../templates/product";
+import { PLUGIN_ID, STORAGE } from "../meta";
+
+export type QueueStatus =
+	| "geplant"
+	| "sendet"
+	| "versendet"
+	| "abgebrochen"
+	| "fehlgeschlagen"
+	| "widersprochen"
+	| "ohne_freigabe"
+	| "pruefen";
+
+export const FINAL_STATUSES: ReadonlySet<QueueStatus> = new Set(["versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_freigabe", "pruefen"]);
+
+export interface QueueEntry {
+	key: string;
+	productId: string;
+	/** Sammlung des Produkts (für das Lesen der aktuellen Texte beim Versand), z. B. "produkte" */
+	collection: string | null;
+	/** Feld mit dem Wert „E-Mails“, Standard "emails" */
+	field: string;
+	mailId: string;
+	trigger: string;
+	customerId: string;
+	/** Empfänger; nach 90 Tagen im Endstatus gelöscht */
+	to: string | null;
+	anrede: Anrede | null;
+	vars: Record<string, unknown>;
+	produkt: { titel: string; url?: string };
+	/** Stand der Mail beim Einplanen (falls das Produkt beim Versand nicht lesbar ist) */
+	snapshot: Pick<ProductMail, "titel" | "du" | "sie">;
+	/** geplanter Versand (ISO); bei Wiederholung der nächste Versuch */
+	sendAt: string;
+	plannedAt: string;
+	groups: string[];
+	status: QueueStatus;
+	attempts: number;
+	claimedAt: string | null;
+	sentAt: string | null;
+	/** Fehlerart (ohne Werte, ohne Adresse) */
+	error: string | null;
+	note: string | null;
+	art: "info" | "werbung" | null;
+	templateVersion: string | null;
+	layoutVersion: string | null;
+	createdAt: string;
+	updatedAt: string;
+	/** Ab wann die Adresse gelöscht wird (gesetzt mit dem Endstatus) */
+	purgeAt: string | null;
+}
+
+export interface GroupLink {
+	group: string;
+	key: string;
+}
+
+export const QUEUE_INDEXES = STORAGE.queue.indexes;
+export const GROUP_INDEXES = STORAGE.queueGroups.indexes;
+export const OPTOUT_INDEXES = STORAGE.optout.indexes;
+
+/** Ausschnitt aus EmDashs StorageCollection, den die Warteschlange nutzt */
+export interface Collection<T> {
+	get(id: string): Promise<T | null>;
+	put(id: string, data: T): Promise<void>;
+	delete(id: string): Promise<boolean>;
+	compareAndSet(id: string, expected: string | null, data: T): Promise<{ applied: boolean; revision?: string }>;
+	updateIf(id: string, args: { where: Record<string, unknown>; set?: Partial<T> }): Promise<{ applied: boolean; data?: T }>;
+	query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number; cursor?: string }): Promise<{ items: Array<{ id: string; data: T }>; hasMore?: boolean; cursor?: string }>;
+	count(where?: Record<string, unknown>): Promise<number>;
+}
+
+export interface QueueStores {
+	queue: Collection<QueueEntry>;
+	groups: Collection<GroupLink>;
+	optout: Collection<{ at: string; source: string }>;
+}
+
+/** Speicher aus dem Plugin-Kontext von emdash-smtp */
+export function storesOf(storage: Record<string, unknown>): QueueStores {
+	return { queue: storage.queue as Collection<QueueEntry>, groups: storage.queueGroups as Collection<GroupLink>, optout: storage.optout as Collection<{ at: string; source: string }> };
+}
+
+let foreign: Promise<QueueStores> | null = null;
+
+/** Speicher von emdash-smtp aus einem anderen Plugin heraus (gleicher Worker, gleiche Datenbank) */
+export function foreignStores(): Promise<QueueStores> {
+	foreign ??= (async () => {
+		const [{ PluginStorageRepository }, { getDb }] = await Promise.all([import("emdash"), import("emdash/runtime")]);
+		const db = await getDb();
+		const repo = <T>(name: string, indexes: readonly (string | readonly string[])[]) =>
+			new PluginStorageRepository<T>(db as never, PLUGIN_ID, name, indexes as Array<string | string[]>) as unknown as Collection<T>;
+		return { queue: repo<QueueEntry>("queue", QUEUE_INDEXES), groups: repo<GroupLink>("queueGroups", GROUP_INDEXES), optout: repo<{ at: string; source: string }>("optout", OPTOUT_INDEXES) };
+	})().catch((e) => {
+		foreign = null;
+		throw e;
+	});
+	return foreign;
+}
+
+/** Nur für Tests */
+export function setForeignStores(s: QueueStores | null) {
+	foreign = s ? Promise.resolve(s) : null;
+}

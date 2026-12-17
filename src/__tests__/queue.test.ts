@@ -1,0 +1,365 @@
+/** Produktmails, Warteschlange, Freigabe und Werbung (0.3.0). */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { MailMessage } from "../engine/transport";
+import { createPlugin } from "../plugin";
+import { cancelMails, scheduleMail, scheduleProductMails, type ScheduleMailInput } from "../queue/api";
+import { kvApprovalKey } from "../queue/approval";
+import { addressHash, unsubscribeToken, verifyUnsubscribeToken } from "../queue/optout";
+import { runQueue, type RunDeps } from "../queue/run";
+import { storesOf, type QueueEntry } from "../queue/store";
+import { productMailHash, validateProductEmails, type ProductMail } from "../templates/product";
+import { registerTriggers } from "../templates/registry";
+import { DEFAULT_TEMPLATE_SETTINGS, type MailTrigger } from "../templates/types";
+import { BRAND } from "./fixtures";
+import { fakeCtx, KEY, withProcessEnv } from "./helpers";
+
+const TRIGGER: MailTrigger = {
+	id: "commerce.purchase",
+	plugin: "commerce",
+	titel: "Nach dem Kauf",
+	variablen: [
+		{ name: "kunde.vorname", beschreibung: "Vorname", beispiel: "Kim", optional: true },
+		{ name: "bestellung.nummer", beschreibung: "Bestellnummer", beispiel: "2026-00042" },
+	],
+};
+
+const MAIL: ProductMail = {
+	id: "pm_abc12345",
+	titel: "Tipps nach 3 Tagen",
+	ausloeser: "commerce.purchase",
+	tage: 3,
+	aktiv: true,
+	du: { betreff: "Tipps zu {produkt.titel}", vorschau: "", bloecke: [{ type: "text", content: [{ text: "Hallo {kunde.vorname}, viel Freude mit {produkt.titel}!" }] }] },
+};
+
+const TO = "kundin@example.org";
+const NOW = new Date("2026-12-17T10:00:00Z");
+const SECRET = KEY;
+
+function setup() {
+	const f = fakeCtx();
+	const stores = storesOf(f.ctx.storage as unknown as Record<string, unknown>);
+	const approve = async (art: "info" | "werbung", mail = MAIL) => f.ctx.kv.set(kvApprovalKey(mail.id), { art, hash: await productMailHash(mail), by: "admin@example.com", at: NOW.toISOString() });
+	const input = (over: Partial<ScheduleMailInput> = {}): ScheduleMailInput => ({
+		productId: "p1",
+		mail: MAIL,
+		customerId: "c1",
+		to: TO,
+		vars: { kunde: { vorname: "Kim" }, bestellung: { nummer: "2026-00042" } },
+		produkt: { titel: "Kurs A" },
+		sendAt: NOW,
+		cancelGroups: ["order:o1"],
+		...over,
+	});
+	const sent: MailMessage[] = [];
+	let fail = 0;
+	let clock = NOW;
+	const deps = (over: Partial<RunDeps> = {}): RunDeps => ({
+		stores,
+		kv: f.ctx.kv,
+		log: f.ctx.log,
+		content: null,
+		brand: async () => BRAND,
+		settings: async () => ({ ...DEFAULT_TEMPLATE_SETTINGS }),
+		sender: async () => async (m) => {
+			if (fail > 0) {
+				fail--;
+				throw Object.assign(new Error("connection reset"), { code: "ECONNRESET" });
+			}
+			sent.push(m);
+		},
+		now: () => clock,
+		secret: SECRET,
+		...over,
+	});
+	return {
+		...f,
+		stores,
+		approve,
+		input,
+		sent,
+		deps,
+		failNext: (n: number) => (fail = n),
+		at: (d: Date) => (clock = d),
+		opts: { stores, kv: f.ctx.kv, log: f.ctx.log, now: NOW },
+	};
+}
+
+describe("Produktmails im Feld", () => {
+	beforeEach(() => registerTriggers([TRIGGER]));
+	afterEach(() => registerTriggers([]));
+
+	it("gültige Mail, unbekannter Auslöser, unbekannter Platzhalter, doppelte ID", () => {
+		expect(validateProductEmails({ v: 1, mails: [MAIL] }, null)).toEqual([]);
+		expect(validateProductEmails({ v: 1, mails: [{ ...MAIL, ausloeser: "kurse.start" }] }, null)[0]!.at).toBe("mails[0].ausloeser");
+		const bad = { ...MAIL, du: { ...MAIL.du!, betreff: "{abo.nummer}" } };
+		expect(validateProductEmails({ v: 1, mails: [bad] }, null)[0]!.at).toBe("mails[0].du.betreff");
+		expect(validateProductEmails({ v: 1, mails: [MAIL, MAIL] }, null).some((i) => i.message === "ID doppelt.")).toBe(true);
+	});
+
+	it("Auslöser dürfen produkt.*, seite.*, undt.* nicht selbst anmelden", () => {
+		const rejected = registerTriggers([{ ...TRIGGER, variablen: [{ name: "produkt.titel", beschreibung: "x" }] }]);
+		expect(rejected[0]!.issues[0]!.at).toBe("variablen.produkt.titel");
+	});
+});
+
+describe("Einplanen", () => {
+	beforeEach(() => registerTriggers([TRIGGER]));
+
+	it("ohne Freigabe nicht eingeplant, mit Freigabe genau einmal", async () => {
+		const s = setup();
+		expect((await scheduleMail(s.input(), s.opts)).status).toBe("ohne_freigabe");
+		expect(s.queue.rows.size).toBe(0);
+		await s.approve("info");
+		expect(await scheduleMail(s.input(), s.opts)).toMatchObject({ status: "geplant", key: "p1:pm_abc12345:c1" });
+		expect((await scheduleMail(s.input(), s.opts)).status).toBe("vorhanden");
+		expect(s.queue.rows.size).toBe(1);
+		expect(s.queueGroups.rows.size).toBe(1);
+	});
+
+	it("Info-Freigabe gilt nur für den freigegebenen Text; Werbung bleibt bei Änderungen gültig", async () => {
+		const s = setup();
+		await s.approve("info");
+		const changed = { ...MAIL, du: { ...MAIL.du!, betreff: "Jetzt 20 % Rabatt auf {produkt.titel}" } };
+		expect((await scheduleMail(s.input({ mail: changed }), s.opts)).status).toBe("ohne_freigabe");
+		await s.approve("werbung");
+		expect((await scheduleMail(s.input({ mail: changed }), s.opts)).status).toBe("geplant");
+	});
+
+	it("scheduleProductMails: Verzögerung je Mail, nur passender Auslöser und aktive Mails", async () => {
+		const s = setup();
+		await s.approve("info");
+		const other = { ...MAIL, id: "pm_other999", ausloeser: "commerce.purchase", aktiv: false };
+		const res = await scheduleProductMails({ trigger: "commerce.purchase", products: [{ productId: "p1", emails: { v: 1, mails: [MAIL, other] }, produkt: { titel: "Kurs A" } }], customerId: "c1", to: TO, vars: { bestellung: { nummer: "1" } }, at: NOW }, s.opts);
+		expect(res).toEqual([{ status: "geplant", key: "p1:pm_abc12345:c1", sendAt: "2026-12-20T10:00:00.000Z" }]);
+	});
+
+	it("ungültige Adresse oder fehlende Variablen: nicht eingeplant, Log ohne Adresse", async () => {
+		const s = setup();
+		await s.approve("info");
+		expect((await scheduleMail(s.input({ to: "kein-mail" }), s.opts)).status).toBe("ungueltig");
+		expect((await scheduleMail(s.input({ vars: {} }), s.opts)).status).toBe("ungueltig");
+		expect(JSON.stringify(s.lines)).not.toContain(TO);
+	});
+
+	it("cancelMails bricht nur geplante Einträge der Gruppe ab", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		await scheduleMail(s.input({ customerId: "c2", cancelGroups: ["order:o2"] }), s.opts);
+		expect(await cancelMails({ group: "order:o1" }, s.opts)).toBe(1);
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).status).toBe("abgebrochen");
+		expect((s.queue.rows.get("p1:pm_abc12345:c2") as unknown as QueueEntry).status).toBe("geplant");
+		expect(await cancelMails({ group: "order:o1" }, s.opts)).toBe(0);
+	});
+});
+
+describe("Versandlauf", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		registerTriggers([TRIGGER]);
+		restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY });
+	});
+	afterEach(() => restore());
+
+	it("sendet fällige Mails, später fällige bleiben; Status, Version und keine Adresse im Log", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		await scheduleMail(s.input({ customerId: "c2", sendAt: new Date(NOW.getTime() + 86_400_000) }), s.opts);
+		const r = await runQueue(s.deps());
+		expect(r.versendet).toBe(1);
+		expect(s.sent[0]!.subject).toBe("Tipps zu Kurs A");
+		expect(s.sent[0]!.headers).toBeUndefined();
+		const e = s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry;
+		expect(e.status).toBe("versendet");
+		expect(e.templateVersion).toMatch(/^produkt:[0-9a-f]{10}$/);
+		expect((s.queue.rows.get("p1:pm_abc12345:c2") as unknown as QueueEntry).status).toBe("geplant");
+		expect(JSON.stringify(s.lines)).not.toContain(TO);
+		// zweiter Lauf sendet nichts doppelt
+		expect((await runQueue(s.deps())).versendet).toBe(0);
+		expect(s.sent).toHaveLength(1);
+	});
+
+	it("Werbung: Abmeldelink in Fußzeile und Text, List-Unsubscribe-Kopfzeilen; Widerspruch verhindert Versand", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		await scheduleMail(s.input(), s.opts);
+		await scheduleMail(s.input({ customerId: "c2", to: "nein@example.org" }), s.opts);
+		await s.stores.optout.put(await addressHash("NEIN@example.org"), { at: NOW.toISOString(), source: "link" });
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(1);
+		const m = s.sent[0]!;
+		expect(m.headers!["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+		expect(m.headers!["List-Unsubscribe"]).toMatch(/^<https:\/\/shop\.example\/_emdash\/api\/plugins\/smtp-mailer\/unsubscribe\?t=[0-9a-f]{64}\./);
+		expect(m.html).toContain("Übermittlungskosten nach den Basistarifen");
+		expect(m.text).toContain("Keine Werbung mehr erhalten: https://");
+		expect(m.headers!["List-Unsubscribe"]).not.toContain("kundin");
+		expect((s.queue.rows.get("p1:pm_abc12345:c2") as unknown as QueueEntry).status).toBe("widersprochen");
+	});
+
+	it("Info-Mail geht auch an Adressen mit Widerspruch", async () => {
+		const s = setup();
+		await s.approve("info");
+		await s.stores.optout.put(await addressHash(TO), { at: NOW.toISOString(), source: "link" });
+		await scheduleMail(s.input(), s.opts);
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(1);
+		expect(s.sent[0]!.html).not.toContain("Basistarifen");
+	});
+
+	it("drei Versuche mit wachsendem Abstand, dann fehlgeschlagen", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		s.failNext(3);
+		expect((await runQueue(s.deps())).wiederholung).toBe(1);
+		const e1 = s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry;
+		expect(e1).toMatchObject({ status: "geplant", attempts: 1, sendAt: "2026-12-17T10:15:00.000Z" });
+		s.at(new Date("2026-12-17T10:15:00Z"));
+		await runQueue(s.deps());
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).sendAt).toBe("2026-12-17T12:15:00.000Z");
+		s.at(new Date("2026-12-17T12:15:00Z"));
+		expect((await runQueue(s.deps())).fehlgeschlagen).toBe(1);
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry)).toMatchObject({ status: "fehlgeschlagen", attempts: 3 });
+	});
+
+	it("hängender Eintrag wird zur Prüfung markiert, nicht erneut gesendet", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		await s.queue.updateIf("p1:pm_abc12345:c1", { where: {}, set: { status: "sendet", claimedAt: "2026-12-17T09:00:00.000Z" } });
+		const r = await runQueue(s.deps());
+		expect(r.pruefen).toBe(1);
+		expect(s.sent).toHaveLength(0);
+	});
+
+	it("aktuelle Texte vom Produkt; entfernte oder ausgeschaltete Mail wird abgebrochen", async () => {
+		const s = setup();
+		const fresh = { ...MAIL, du: { ...MAIL.du!, betreff: "Neu: {produkt.titel}" } };
+		await s.approve("werbung", fresh);
+		await scheduleMail(s.input({ collection: "produkte" }), s.opts);
+		await scheduleMail(s.input({ collection: "produkte", productId: "p2" }), s.opts);
+		const products: Record<string, unknown> = { p1: { data: { emails: { v: 1, mails: [fresh] } } }, p2: { data: { emails: { v: 1, mails: [] } } } };
+		await runQueue(s.deps({ content: { get: async (_c, id) => (products[id] as never) ?? null } }));
+		expect(s.sent.map((m) => m.subject)).toEqual(["Neu: Kurs A"]);
+		expect((s.queue.rows.get("p2:pm_abc12345:c1") as unknown as QueueEntry)).toMatchObject({ status: "abgebrochen", note: "Mail am Produkt entfernt" });
+	});
+
+	it("ohne SMTP-Zugang bleibt alles geplant", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		expect((await runQueue(s.deps({ sender: async () => null }))).ohneZugang).toBe(true);
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).status).toBe("geplant");
+	});
+
+	it("Adresse und Variablen werden 90 Tage nach dem Endstatus gelöscht", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		await runQueue(s.deps());
+		s.at(new Date("2027-03-17T10:00:00Z"));
+		expect((await runQueue(s.deps())).geloeschteAdressen).toBe(1);
+		const e = s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry;
+		expect(e).toMatchObject({ to: null, vars: {}, status: "versendet" });
+		expect(e.templateVersion).toBeTruthy();
+	});
+});
+
+describe("Abmeldung", () => {
+	let restore: () => void;
+	beforeEach(() => (restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY })));
+	afterEach(() => restore());
+	const plugin = createPlugin() as unknown as { routes: Record<string, { handler: (c: never) => Promise<{ status: number; body: { value: string } }> }> };
+
+	it("Token: nur Hash, Signatur wird geprüft", async () => {
+		const t = await unsubscribeToken(TO);
+		expect(t).not.toContain("kundin");
+		expect(await verifyUnsubscribeToken(t)).toBe(await addressHash(TO));
+		expect(await verifyUnsubscribeToken(t.slice(0, -2) + "xx")).toBeNull();
+		expect(await verifyUnsubscribeToken(`${"0".repeat(64)}.${t.split(".")[1]}`)).toBeNull();
+	});
+
+	it("Link trägt ein, Antwort ohne Daten; ungültiger Link 400; Grenze 429", async () => {
+		const { ctx, optout } = fakeCtx({ role: 0 });
+		const call = async (url: string, method = "GET") => {
+			Object.assign(ctx, { request: { url, method }, requestMeta: { ip: "203.0.113.9" }, input: "" });
+			return plugin.routes.unsubscribe!.handler(ctx as never);
+		};
+		const t = await unsubscribeToken(TO);
+		const ok = await call(`https://www.example.com/_emdash/api/plugins/smtp-mailer/unsubscribe?t=${t}`, "POST");
+		expect(ok.status).toBe(200);
+		expect(ok.body.value).toContain("Abgemeldet");
+		expect(ok.body.value).not.toContain("kundin");
+		expect(optout.rows.has(await addressHash(TO))).toBe(true);
+		expect((await call("https://www.example.com/x?t=kaputt")).status).toBe(400);
+		for (let i = 0; i < 30; i++) await call("https://www.example.com/x?t=kaputt");
+		expect((await call(`https://www.example.com/x?t=${t}`)).status).toBe(429);
+	});
+});
+
+describe("Routen der Produktmails", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		registerTriggers([TRIGGER]);
+		restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY });
+	});
+	afterEach(() => restore());
+	const plugin = createPlugin() as unknown as { routes: Record<string, { handler: (c: never) => Promise<Record<string, unknown>> }> };
+	const call = (route: string, ctx: ReturnType<typeof fakeCtx>["ctx"], input: unknown) => {
+		ctx.input = input as never;
+		return plugin.routes[route]!.handler(ctx as never);
+	};
+
+	it("Freigabe nur für Admins; Stand für Redakteur:innen lesbar; Protokoll", async () => {
+		const f = fakeCtx({ role: 40 });
+		expect(await call("admin/productmail-approve", f.ctx, { mail: MAIL, art: "werbung" })).toMatchObject({ ok: false, error: "FORBIDDEN" });
+		f.ctx.user.role = 50;
+		expect(await call("admin/productmail-approve", f.ctx, { mail: MAIL, art: "werbung" })).toMatchObject({ ok: true, state: { state: "freigegeben", art: "werbung" } });
+		f.ctx.user.role = 40;
+		const st = (await call("mails/productmail-states", f.ctx, { mails: [MAIL] })) as { states: Record<string, unknown>; isAdmin: boolean; triggers: { id: string; variablen: { name: string }[] }[] };
+		expect(st.isAdmin).toBe(false);
+		expect(st.states[MAIL.id]).toMatchObject({ state: "freigegeben", art: "werbung" });
+		expect(st.triggers[0]!.variablen.map((v) => v.name)).toContain("produkt.titel");
+		expect(f.logs.map((l) => l.action)).toContain("mail_approved");
+	});
+
+	it("Vorschau als Werbung mit Abmeldehinweis; MCP-Vorschau ohne HTML", async () => {
+		const f = fakeCtx({ role: 40 });
+		const p = (await call("mails/productmail-preview", f.ctx, { mail: MAIL, alsWerbung: true })) as { ok: boolean; html: string; subject: string };
+		expect(p.ok).toBe(true);
+		expect(p.subject).toBe("Tipps zu Onlinekurs Grundlagen");
+		expect(p.html).toContain("Keine Werbung mehr erhalten");
+		const m = await call("mcp/productmail-preview", f.ctx, { mail: MAIL });
+		expect(m).toMatchObject({ ok: true });
+		expect(m).not.toHaveProperty("html");
+	});
+
+	it("Übersicht: Adressen nur für Admins, nie über MCP; Abbrechen protokolliert", async () => {
+		const f = fakeCtx({ role: 50 });
+		const stores = storesOf(f.ctx.storage as unknown as Record<string, unknown>);
+		await f.ctx.kv.set(kvApprovalKey(MAIL.id), { art: "info", hash: await productMailHash(MAIL), by: "a", at: NOW.toISOString() });
+		await scheduleMail({ productId: "p1", mail: MAIL, customerId: "c1", to: TO, vars: { bestellung: { nummer: "1" } }, produkt: { titel: "Kurs A" }, sendAt: NOW }, { stores, kv: f.ctx.kv, log: f.ctx.log, now: NOW });
+		const admin = (await call("mails/queue", f.ctx, {})) as { items: { to?: string }[]; counts: Record<string, number> };
+		expect(admin.items[0]!.to).toBe(TO);
+		expect(admin.counts.geplant).toBe(1);
+		expect(JSON.stringify(await call("mcp/scheduled", f.ctx, {}))).not.toContain(TO);
+		f.ctx.user.role = 40;
+		expect(JSON.stringify(await call("mails/queue", f.ctx, {}))).not.toContain(TO);
+		expect(await call("mails/queue-cancel", f.ctx, { key: "p1:pm_abc12345:c1" })).toMatchObject({ ok: true });
+		expect(await call("mails/queue-cancel", f.ctx, { key: "p1:pm_abc12345:c1" })).toMatchObject({ ok: false, error: "CONFLICT" });
+		expect(f.logs.map((l) => l.action)).toContain("queue_cancelled");
+	});
+
+	it("Widerspruchsliste nur für Admins, speichert nur den Prüfwert", async () => {
+		const f = fakeCtx({ role: 40 });
+		expect(await call("admin/optout-change", f.ctx, { address: TO, action: "add" })).toMatchObject({ ok: false, error: "FORBIDDEN" });
+		f.ctx.user.role = 50;
+		expect(await call("admin/optout-change", f.ctx, { address: TO, action: "add" })).toMatchObject({ ok: true, listed: true, changed: true });
+		expect(await call("admin/optout-change", f.ctx, { address: "Kundin@Example.org ", action: "check" })).toMatchObject({ listed: true });
+		expect(JSON.stringify([...f.optout.rows])).not.toContain("kundin");
+		expect(await call("admin/optout", f.ctx, {})).toMatchObject({ ok: true, count: 1 });
+		expect(await call("admin/optout-change", f.ctx, { address: TO, action: "remove" })).toMatchObject({ listed: false, changed: true });
+	});
+});

@@ -41,6 +41,11 @@ background:var(--sm-bg);color:var(--sm-text);font:inherit;font-weight:500;cursor
 .sm-badge--ok{color:var(--sm-ok);background:color-mix(in srgb,var(--sm-ok) 12%,transparent)}
 .sm-badge--warn{color:var(--sm-warn);background:color-mix(in srgb,var(--sm-warn) 12%,transparent)}
 .sm-badge--error{color:var(--sm-danger);background:color-mix(in srgb,var(--sm-danger) 12%,transparent)}
+.sm-table-wrap{overflow-x:auto}
+.sm-table{width:100%;border-collapse:collapse;font-size:14px}
+.sm-table th{text-align:left;font-weight:600;color:var(--sm-sub);font-size:12px;padding:6px 10px;border-bottom:1px solid var(--sm-line)}
+.sm-table td{padding:8px 10px;border-bottom:1px solid var(--sm-line);vertical-align:top}
+.sm-badge--info{color:var(--sm-brand);background:color-mix(in srgb,var(--sm-brand) 12%,transparent)}
 .sm-notice{padding:10px 12px;border-radius:var(--sm-r);background:var(--sm-fill);font-size:13px;display:flex;flex-direction:column;gap:4px}
 .sm-notice--ok{background:color-mix(in srgb,var(--sm-ok) 11%,transparent)}
 .sm-notice--warn{background:color-mix(in srgb,var(--sm-warn) 13%,transparent)}

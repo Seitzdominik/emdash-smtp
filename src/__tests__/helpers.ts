@@ -7,18 +7,42 @@ export function memoryEnv(values: Record<string, string | undefined>) {
 	return async (name: string) => values[name] || undefined;
 }
 
-/** Speicher mit where/orderBy/limit wie EmDashs Plugin-Storage (nur was die Tests brauchen) */
+/** Bedingung wie EmDashs Storage: Gleichheit, { lte, lt, gte, gt }, { in }; null erfüllt keinen Vergleich */
+function matches(data: Record<string, unknown>, where: Record<string, unknown> = {}): boolean {
+	for (const [k, cond] of Object.entries(where)) {
+		const v = data[k];
+		if (cond && typeof cond === "object" && !Array.isArray(cond)) {
+			const c = cond as { lte?: unknown; lt?: unknown; gte?: unknown; gt?: unknown; in?: unknown[] };
+			if (c.in) {
+				if (!c.in.includes(v)) return false;
+				continue;
+			}
+			if (v === null || v === undefined) return false;
+			if (c.lte !== undefined && !((v as never) <= (c.lte as never))) return false;
+			if (c.lt !== undefined && !((v as never) < (c.lt as never))) return false;
+			if (c.gte !== undefined && !((v as never) >= (c.gte as never))) return false;
+			if (c.gt !== undefined && !((v as never) > (c.gt as never))) return false;
+		} else if (v !== cond) return false;
+	}
+	return true;
+}
+
+/** Speicher mit where/orderBy/limit, compareAndSet und updateIf wie EmDashs Plugin-Storage (nur was die Tests brauchen) */
 export function memoryCollection<T extends Record<string, unknown>>() {
 	const rows = new Map<string, T>();
+	const revs = new Map<string, string>();
+	let rev = 0;
 	return {
 		rows,
 		async put(id: string, data: T) {
 			rows.set(id, data);
+			revs.set(id, String(++rev));
 		},
 		async get(id: string) {
 			return rows.get(id) ?? null;
 		},
 		async delete(id: string) {
+			revs.delete(id);
 			return rows.delete(id);
 		},
 		async deleteMany(ids: string[]) {
@@ -26,15 +50,32 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 			for (const id of ids) if (rows.delete(id)) n++;
 			return n;
 		},
-		async query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number }) {
-			let items = [...rows].map(([id, data]) => ({ id, data }));
-			for (const [k, v] of Object.entries(o.where ?? {})) items = items.filter((i) => i.data[k] === v);
+		async compareAndSet(id: string, expected: string | null, data: T) {
+			if ((revs.get(id) ?? null) !== expected) return { applied: false };
+			rows.set(id, structuredClone(data));
+			const revision = String(++rev);
+			revs.set(id, revision);
+			return { applied: true, revision };
+		},
+		async updateIf(id: string, args: { where: Record<string, unknown>; set?: Partial<T> }) {
+			const cur = rows.get(id);
+			if (!cur || !matches(cur, args.where)) return { applied: false };
+			const next = { ...cur, ...structuredClone(args.set ?? {}) } as T;
+			rows.set(id, next);
+			revs.set(id, String(++rev));
+			return { applied: true, data: next };
+		},
+		async query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number; cursor?: string }) {
+			let items = [...rows].map(([id, data]) => ({ id, data })).filter((i) => matches(i.data, o.where));
 			for (const [k, dir] of Object.entries(o.orderBy ?? {})) items.sort((a, b) => ((a.data[k] as number) > (b.data[k] as number) ? 1 : -1) * (dir === "desc" ? -1 : 1));
+			const start = o.cursor ? Number(o.cursor) : 0;
 			const limit = Math.min(o.limit ?? 50, 100);
-			return { items: items.slice(0, limit), hasMore: items.length > limit };
+			const page = items.slice(start, start + limit);
+			const hasMore = items.length > start + limit;
+			return { items: page, hasMore, cursor: hasMore ? String(start + limit) : undefined };
 		},
 		async count(where?: Record<string, unknown>) {
-			return (await this.query({ where, limit: 100 })).items.length;
+			return [...rows.values()].filter((d) => matches(d, where)).length;
 		},
 	};
 }
@@ -42,6 +83,9 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 	const kv = new Map<string, { value: unknown; revision: string }>();
 	const versions = memoryCollection<Record<string, unknown>>();
+	const queue = memoryCollection<Record<string, unknown>>();
+	const queueGroups = memoryCollection<Record<string, unknown>>();
+	const optout = memoryCollection<Record<string, unknown>>();
 	let rev = 0;
 	const logs: AuditEntry[] = [];
 	const lines: Array<{ level: string; message: string; data?: unknown }> = [];
@@ -92,9 +136,12 @@ export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 				},
 			},
 			versions,
+			queue,
+			queueGroups,
+			optout,
 		},
 	};
-	return { ctx, kv, logs, lines, versions };
+	return { ctx, kv, logs, lines, versions, queue, queueGroups, optout };
 }
 
 /** Prozess-Umgebung für die Dauer eines Tests setzen. */

@@ -298,6 +298,20 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
   - Litmus: keine öffentlichen Preise mehr, berichtet ab etwa 500 $ im Monat
 - **Warteschlange** zentral in emdash-smtp, nicht je Plugin.
 
+### Stand 0.3.0 (17.12.2026)
+
+- Umgesetzt in emdash-smtp: Auslöser-Registrierung, Feld `mails[]`, Freigabe Info/Werbung, Warteschlange mit
+  Cron, Abbruch per Gruppe, Abmeldelink (signiert, Ein-Klick), Widerspruchsliste, Seite „Geplante Mails“, MCP.
+- Geprüft in einer Kopie des Starters mit Test-Auslöser: Cron eingerichtet, Mail nach Gmail zugestellt
+  (Posteingang, aktueller Text der veröffentlichten Version), Ein-Klick-Abmeldung und Link eingetragen, nur
+  Prüfwert gespeichert, manipulierter Link 400.
+- Offen:
+  - Auslöser und `scheduleProductMails`/`cancelMails` in Commerce (und Kurse) einbauen, Sache der Commerce-Session.
+  - Rechtliche Prüfung der Hinweistexte und des Ablaufs (siehe EINBAU, Datenschutz). GET auf den Abmeldelink
+    meldet sofort ab, weil Plugins keine HTML-Seite ausliefern dürfen; Link-Scanner mancher Mailprogramme
+    könnten so abmelden (Folge: weniger Werbung, nicht mehr).
+  - Tag v0.3.0 erst nach Dominiks Freigabe.
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert

@@ -227,14 +227,102 @@ Plugin einschaltet (**Plugins → SMTP-Versand aufklappen → Agent access**). D
 prüfen wie der Admin; Testmails gehen nur an die Adresse des Kontos, dessen Token genutzt wird. Ablauf für
 Agenten: `emails_get` → Inhalt ändern → `emails_preview` mit `content` → `emails_update` mit `revision`.
 
+## 8. Eigene Produktmails (ab 0.3.0)
+
+Im Produktfeld „E-Mails“ gibt es den Bereich **Eigene Mails**: je Produkt bis zu 10 Mails mit Auslöser (z. B.
+„Nach dem Kauf“), Verzögerung in Tagen (0 bis 365), Du/Sie-Texten und Schalter „Aktiv“. emdash-smtp plant sie in
+einer eigenen Warteschlange ein und verschickt sie per Cron (alle 5 Minuten).
+
+**Freigabe.** Eine Mail wird erst eingeplant, wenn ein Admin sie freigegeben hat, und zwar als
+
+- **Info zum Produkt**: Hinweise, die zur Nutzung nötig sind (Zugang, Anleitung, Termine). Die Freigabe gilt
+  für genau diesen Text; nach einer Änderung muss ein Admin erneut freigeben.
+- **Werbung**: alles, was zu weiteren Käufen anregen soll. Bekommt automatisch den Widerspruchshinweis und einen
+  Abmeldelink in Fußzeile und Textfassung sowie `List-Unsubscribe` (Ein-Klick nach RFC 8058). Geht nicht an
+  Adressen auf der Widerspruchsliste. Die Freigabe bleibt bei Textänderungen bestehen.
+
+Redakteur:innen schreiben die Texte, sehen den Freigabestand und können Vorschau und Testmail (an sich selbst)
+nutzen. Gesendet wird immer der Text der **veröffentlichten** Version des Produkts; ist die Mail dort entfernt
+oder ausgeschaltet, wird der Eintrag abgebrochen. Entwürfe werden nicht verschickt.
+
+**Auslöser anmelden** (Plugins wie Shop oder Kurse, reine Daten):
+
+```js
+smtpMailer({
+  templates: [...commerceEmails],
+  triggers: [
+    {
+      id: "commerce.purchase",          // <plugin>.<name>
+      plugin: "commerce",
+      titel: "Nach dem Kauf",
+      beschreibung: "Nach einer bezahlten Bestellung",
+      variablen: [
+        { name: "kunde.vorname", beschreibung: "Vorname", beispiel: "Kim", optional: true },
+        { name: "bestellung.nummer", beschreibung: "Bestellnummer", beispiel: "2026-00042" },
+      ],
+    },
+  ],
+})
+```
+
+`produkt.titel`, `produkt.url`, `seite.*`, `undt.*` kommen von emdash-smtp und dürfen nicht angemeldet werden.
+
+**Einplanen und abbrechen** (im auslösenden Plugin, z. B. nach Zahlungseingang):
+
+```ts
+import { cancelMails, scheduleProductMails } from "emdash-smtp/server";
+
+await scheduleProductMails({
+  trigger: "commerce.purchase",
+  collection: "produkte",                 // aktueller Text beim Versand
+  products: items.map((i) => ({ productId: i.productId, emails: i.product.emails, produkt: { titel: i.title, url } })),
+  customerId: order.customerId,
+  to: order.email,
+  anrede,                                 // optional, sonst Einstellung
+  vars: { kunde: { vorname }, bestellung: { nummer } },
+  at: paidAt,                              // Verzögerung zählt ab hier
+  cancelGroups: [`order:${order.id}`],
+});
+
+// z. B. bei Widerruf oder Erstattung: alle noch geplanten Mails der Bestellung abbrechen
+await cancelMails({ group: `order:${order.id}`, reason: "Widerruf" });
+```
+
+Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<productId>:<mailId>:<customerId>`).
+Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe` oder `ungueltig`. Die Funktionen schreiben
+direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
+
+**Versand.** Fehlversuche werden nach 15 Minuten und 2 Stunden wiederholt, danach `fehlgeschlagen`. Ein Eintrag,
+der länger als 15 Minuten „wird gesendet“ zeigt (z. B. Abbruch mitten im Versand), wird nicht erneut gesendet,
+sondern auf `pruefen` gesetzt. Empfängeradresse und Platzhalterwerte werden 90 Tage nach dem Endstatus gelöscht;
+Status, Zeitpunkte und Textversion bleiben.
+
+**Übersicht.** Admin-Seite **Geplante Mails**: Status, Mail, Produkt, Zeitpunkt, Abbrechen. Adressen sehen nur
+Admins. Dort auch die **Widerspruchsliste** (prüfen, eintragen, entfernen). Gespeichert wird nur ein Prüfwert der
+Adresse (SHA-256), nicht die Adresse.
+
+**Abmeldelink.** Einzige öffentliche Route: `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=…` (GET und POST).
+Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel aus `EMDASH_ENCRYPTION_KEY`).
+Ein Wechsel des Schlüssels macht alte Links ungültig. Antwort als Klartext ohne Daten, höchstens 30 Aufrufe je
+IP in 10 Minuten.
+
+**MCP**: zusätzlich `scheduled_list` (ohne Adressen) und `product_mail_preview`.
+
 ## Datenschutz
 
 In die Datenschutzerklärung gehört der Mail-Anbieter (SMTP-Server) als Empfänger der Daten, die per Mail
 verschickt werden (Formulare, Anmeldelinks, Bestellungen). AVV mit dem Anbieter abschließen.
 
+Ab 0.3.0 mit eigenen Produktmails zusätzlich: Speicherung von Adresse und Platzhalterwerten bis zum Versand und
+90 Tage danach; bei Werbung an Bestandskund:innen (§ 7 Abs. 3 UWG) der Hinweis auf das Widerspruchsrecht schon
+bei der Erhebung der Adresse (Bestellformular). Die Texte in den Mails stellt emdash-smtp bereit; ob sie für den
+Einzelfall reichen, ist rechtlich zu prüfen.
+
 ## Sicherheit
 
-- Routen nur für Administrator:innen, keine öffentlichen Routen, keine MCP-Tools.
+- Einstellungs-Routen nur für Administrator:innen, Text-Routen ab Redakteur:in. Einzige öffentliche Route ist
+  der Abmeldelink (signiert, begrenzt, ohne Daten in der Antwort). MCP-Werkzeuge nur für Texte und Übersicht,
+  nie mit Adressen.
 - Das Passwort steht in keiner Antwort, auch nicht verschlüsselt. EmDash gibt die Plugin-Einstellung weder über
   die Einstellungs-API noch über MCP, Sicherungen oder den Site-Export aus. Ein Test im Paket prüft das an der
   installierten EmDash-Version.

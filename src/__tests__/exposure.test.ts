@@ -34,8 +34,12 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 	});
 	afterEach(() => restore());
 
-	it("keine öffentlichen Routen; admin/* nur mit settings:manage, mails/* mit content:edit_any", () => {
+	it("nur die Abmeldung ist öffentlich; admin/* nur mit settings:manage, mails/* mit content:edit_any", () => {
+		const pub = Object.entries(plugin.routes).filter(([, r]) => r.public);
+		expect(pub.map(([n]) => n)).toEqual(["unsubscribe"]);
+		expect((pub[0]![1] as { response?: string }).response).toBe("raw");
 		for (const [name, r] of Object.entries(plugin.routes)) {
+			if (name === "unsubscribe") continue;
 			expect(r.public, name).not.toBe(true);
 			expect(r.permission, name).toBe(name.startsWith("admin/") ? "settings:manage" : "content:edit_any");
 			expect(name.startsWith("admin/") || name.startsWith("mails/") || name.startsWith("mcp/"), name).toBe(true);
@@ -109,6 +113,7 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 	it("Rolle unter Redakteur:in: kein Zugriff auf mails/*", async () => {
 		const { ctx } = fakeCtx({ role: 30 });
 		for (const route of Object.keys(plugin.routes)) {
+			if (route === "unsubscribe") continue;
 			expect(await call(route, ctx, {}), route).toMatchObject({ ok: false, error: "FORBIDDEN" });
 		}
 	});

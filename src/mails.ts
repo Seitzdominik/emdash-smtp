@@ -96,7 +96,7 @@ export async function mailsList(ctx: RouteContext) {
 
 export type MailsList = Awaited<ReturnType<typeof mailsList>>;
 
-function catalogEntry(v: MailVariable): { name: string; beschreibung: string; beispiel: unknown; optional: boolean; kind: "text" | "bool" | "textlist" | "items"; felder?: { name: string; beschreibung: string; beispiel: unknown }[] } {
+export function catalogEntry(v: MailVariable): { name: string; beschreibung: string; beispiel: unknown; optional: boolean; kind: "text" | "bool" | "textlist" | "items"; felder?: { name: string; beschreibung: string; beispiel: unknown }[] } {
 	const kind = v.felder ? "items" : Array.isArray(v.beispiel) ? "textlist" : typeof v.beispiel === "boolean" ? "bool" : "text";
 	return { name: v.name, beschreibung: v.beschreibung, beispiel: v.beispiel ?? null, optional: Boolean(v.optional), kind, felder: v.felder?.map((f) => ({ name: f.name, beschreibung: f.beschreibung, beispiel: f.beispiel ?? null })) };
 }

@@ -17,22 +17,57 @@ import { classifySmtpError, KIND_MESSAGES } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
 import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
-import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, KV_CONFIG_KEY, PLUGIN_ID, VERSION } from "./meta";
+import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, KV_CONFIG_KEY, PLUGIN_ID, STORAGE, VERSION } from "./meta";
 import { isEmail } from "./engine/config";
-import { ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
+import { activeConfig, ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
 import { systemMessage } from "./systemmail";
-import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview } from "./mcp";
+import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
+import { UNSUBSCRIBE_ROUTE } from "./queue/optout";
+import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, queueCancel, queueList, unsubscribe } from "./queue/routes";
+import { runQueue, type RunDeps } from "./queue/run";
+import { storesOf } from "./queue/store";
+import { loadBrand } from "./templates/brand";
 import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
-import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, rejectedManifests } from "./templates/registry";
+import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, registerTriggers, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import type { Anrede, MailManifest, TemplateSettings } from "./templates/types";
 
-export const STORAGE = {
-	log: { indexes: ["at", "action"] },
-	versions: { indexes: ["key", "version", ["key", "version"]] },
-} as const;
+export { STORAGE };
+
+/** Cron für die Warteschlange: alle 5 Minuten */
+export const QUEUE_CRON = "versand";
+export const QUEUE_SCHEDULE = "*/5 * * * *";
+const KV_CRON = "queue:cron";
+const CRON_TIMEOUT_MS = 60_000;
+
+async function ensureCron(ctx: PluginContext) {
+	if (!ctx.cron || (await ctx.kv.get<string>(KV_CRON)) === QUEUE_SCHEDULE) return;
+	await ctx.cron.schedule(QUEUE_CRON, { schedule: QUEUE_SCHEDULE });
+	await ctx.kv.set(KV_CRON, QUEUE_SCHEDULE);
+}
+
+export function queueDeps(ctx: PluginContext): RunDeps {
+	return {
+		stores: storesOf(ctx.storage as unknown as Record<string, unknown>),
+		kv: ctx.kv,
+		log: ctx.log,
+		content: (ctx as unknown as { content?: RunDeps["content"] }).content ?? null,
+		brand: () => loadBrand({ origin: ctx.site?.url ?? null, log: ctx.log }),
+		settings: async () => asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS)),
+		sender: async () => {
+			const active = await activeConfig(ctx);
+			if (!active.config) return null;
+			// Eine Sitzung je Lauf; wird nach dem Lauf im Cron-Hook geschlossen
+			const session = createSession(active.config, { log: ctx.log });
+			openSessions.add(session);
+			return (m) => session.send(m);
+		},
+	};
+}
+
+const openSessions = new Set<{ close(): Promise<void> }>();
 
 const PERMISSION = PERMISSION_ADMIN;
 
@@ -108,11 +143,15 @@ function anredeOf(value: unknown): Anrede | undefined {
 export interface PluginOptions {
 	/** Mail-Manifeste anderer Plugins (aus astro.config: smtpMailer({ templates })) */
 	templates?: unknown;
+	/** Auslöser für Produktmails (ab 0.3.0, aus astro.config: smtpMailer({ triggers })) */
+	triggers?: unknown;
 }
 
 export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 	const rejected = registerManifests(options.templates);
 	if (rejected.length) console.warn(`[smtp] ${rejected.length} Mail-Vorlage(n) nicht geladen: ${rejected.map((r) => r.id).join(", ")}`);
+	const badTriggers = registerTriggers(options.triggers);
+	if (badTriggers.length) console.warn(`[smtp] ${badTriggers.length} Auslöser nicht geladen: ${badTriggers.map((r) => r.id).join(", ")}`);
 	return definePlugin({
 		id: PLUGIN_ID,
 		version: VERSION,
@@ -126,12 +165,32 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			fieldWidgets: FIELD_WIDGETS.map((w) => ({ ...w, fieldTypes: [...w.fieldTypes] })),
 		},
 		hooks: {
+			"plugin:activate": {
+				handler: async (_event, ctx) => {
+					await ensureCron(ctx);
+				},
+			},
+			cron: {
+				// Ein Lauf mit mehreren SMTP-Mails dauert länger als EmDashs 5 s
+				timeout: CRON_TIMEOUT_MS,
+				handler: async (event, ctx) => {
+					if ((event as { name?: string }).name !== QUEUE_CRON) return;
+					try {
+						await runQueue(queueDeps(ctx), { budgetMs: CRON_TIMEOUT_MS - 15_000 });
+					} finally {
+						for (const s of openSessions) await s.close().catch(() => {});
+						openSessions.clear();
+					}
+				},
+			},
 			"email:deliver": {
 				exclusive: true,
 				// EmDash bricht Hooks sonst nach 5 s ab; eine SMTP-Mail dauert bei manchen Anbietern länger (Proton bis über 10 s).
 				// Die Sitzung selbst gibt nach DEFAULT_DEADLINE_MS (25 s) mit einer verständlichen Meldung auf.
 				timeout: HOOK_TIMEOUT_MS,
 				handler: async ({ message: original, source }, ctx) => {
+					// Cron nachholen, falls plugin:activate bei einem Update nicht lief (Marker in kv, danach ein kv-Lesen)
+					await ensureCron(ctx).catch((e) => ctx.log.warn("Cron für geplante Mails nicht eingerichtet", { error: e instanceof Error ? e.message : String(e) }));
 					const { stored } = await loadStored(ctx);
 					const resolved = await resolveConfig(stored, env);
 					if (!resolved.config) {
@@ -166,6 +225,20 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			"mails/product-info": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productInfo) },
 			"mails/product-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productPreview) },
 			"mails/product-test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productTest) },
+			// Produktmails und Warteschlange (ab 0.3.0)
+			"mails/queue": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => (await ensureCron(ctx), queueList(ctx, i))) },
+			"mails/queue-cancel": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(queueCancel) },
+			"mails/productmail-states": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => (await ensureCron(ctx), productMailStates(ctx, i))) },
+			"mails/productmail-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(productMailPreview) },
+			"mails/productmail-test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(productMailTest) },
+			"admin/productmail-approve": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => productMailApprove(ctx, (ctx.input ?? {}) as Record<string, unknown>) },
+			"admin/productmail-revoke": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => productMailRevoke(ctx, (ctx.input ?? {}) as Record<string, unknown>) },
+			"admin/optout": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => optoutState(ctx) },
+			"admin/optout-change": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => optoutChange(ctx, (ctx.input ?? {}) as Record<string, unknown>) },
+			// Einzige öffentliche Route: Abmeldung von Werbung (signierter Link, Rate-Limit, Klartext ohne Daten)
+			[UNSUBSCRIBE_ROUTE]: { public: true, methods: ["GET", "POST"], request: { body: "text", maxBytes: 512 }, response: "raw", handler: unsubscribe },
+			"mcp/scheduled": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => mcpScheduled(await queueList(ctx, i))) },
+			"mcp/productmail-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => mcpWithoutHtml(await productMailPreview(ctx, i))) },
 			// Nur für MCP: Vorschauen ohne HTML, Prüfung des Produktfelds
 			"mcp/preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpPreview(ctx, i as Record<string, unknown>)) },
 			"mcp/product-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpProductPreview(ctx, i as Record<string, unknown>)) },

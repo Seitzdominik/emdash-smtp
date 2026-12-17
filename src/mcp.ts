@@ -96,6 +96,25 @@ export const MCP_TOOLS = {
 		input: z.object({ emails, anrede, titel: z.string().max(200).optional(), mitWeiteren: z.boolean().optional() }),
 		destructive: false,
 	},
+	// Ab 0.3.0: eigene Mails der Produkte
+	scheduled_list: {
+		description:
+			"Geplante und versendete Produktmails (Warteschlange): Status, Produkt, Mail, Zeitpunkt, Fehler. Ohne Empfängeradressen. Filter: status (geplant, versendet, abgebrochen, fehlgeschlagen, widersprochen, pruefen), productId, mailId; cursor für weitere Einträge.",
+		route: "mcp/scheduled",
+		input: z.object({
+			status: z.enum(["geplant", "sendet", "versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_freigabe", "pruefen"]).optional(),
+			productId: z.string().max(200).optional(),
+			mailId: z.string().max(40).optional(),
+			cursor: z.string().max(200).optional(),
+			limit: z.number().int().min(1).max(100).optional(),
+		}),
+	},
+	product_mail_preview: {
+		description:
+			"Vorschau einer eigenen Produktmail (Feld emails.mails[] am Produkt) mit Beispieldaten: Betreff, Text, Freigabestand. Werbung zeigt den Abmeldehinweis. Freigeben kann nur ein Admin im Admin-Bereich.",
+		route: "mcp/productmail-preview",
+		input: z.object({ mail: z.record(z.string(), z.unknown()), anrede, titel: z.string().max(200).optional() }),
+	},
 } as const;
 
 /** HTML aus Vorschauen weglassen: für Agenten genügen Betreff, Text und Größe */
@@ -118,4 +137,14 @@ export async function mcpProductCheck(ctx: RouteContext, input: Record<string, u
 	const brand = await brandFor(ctx);
 	const issues = validateProductEmails(input.emails, tpl ? getManifest(tpl) : null, { undtKeys: brand.undtKeys });
 	return { ok: issues.length === 0, issues };
+}
+
+/** Warteschlange für Agenten: nie mit Adressen, auch nicht für Admin-Tokens */
+export function mcpScheduled<T extends { ok: boolean; items?: { to?: unknown }[] }>(r: T) {
+	if (!r.ok || !r.items) return r;
+	return { ...r, items: r.items.map(({ to: _to, ...rest }) => rest) };
+}
+
+export function mcpWithoutHtml<T extends { ok: boolean }>(r: T) {
+	return withoutHtml(r);
 }

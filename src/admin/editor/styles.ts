@@ -4,6 +4,11 @@ export const EDITOR_CSS = `
 .sm-stack{display:flex;flex-direction:column;gap:12px}
 .sm-link-btn{background:none;border:0;padding:0;color:var(--sm-brand);font:inherit;cursor:pointer;align-self:flex-start}
 .sm-link-btn:hover{text-decoration:underline}
+.sm-pm{display:grid;gap:10px}
+.sm-pm-item{border:1px solid var(--sm-line);border-radius:10px;padding:10px 12px;display:grid;gap:10px}
+.sm-pm-item .sm-link-btn{color:inherit;text-align:left}
+.sm-pm-edit{display:grid;gap:12px;padding-top:6px;border-top:1px solid var(--sm-line)}
+.sm-pm select,.sm-pm input[type=number]{min-height:36px}
 .sm-field-label{font-weight:500;font-size:13px}
 .sm-input--sm{min-height:30px;padding:3px 8px;font-size:13px;width:auto}
 textarea.sm-input{resize:vertical;min-height:60px}

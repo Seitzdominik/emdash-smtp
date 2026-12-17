@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 (2026-12-17)
+
+Eigene Produktmails mit Warteschlange.
+
+- **Eigene Mails im Produktfeld** „E-Mails“: bis zu 10 je Produkt mit Auslöser, Verzögerung (0–365 Tage),
+  Du/Sie-Texten, Schalter „Aktiv“, Vorschau und Testmail. Format additiv (`mails[]`), bestehende Werte bleiben
+  gültig.
+- **Auslöser** melden Plugins über `smtpMailer({ triggers })` an (`MailTrigger`).
+- **Freigabe durch Admins** als „Info zum Produkt“ (an den Text gebunden) oder „Werbung“. Ohne Freigabe wird
+  nichts eingeplant.
+- **Werbung**: Widerspruchshinweis und Abmeldelink in Fußzeile und Textfassung, `List-Unsubscribe` und
+  `List-Unsubscribe-Post` (Ein-Klick). Widerspruchsliste nur als Prüfwert. Öffentliche Route `unsubscribe`
+  (signiert, begrenzt, Klartext ohne Daten).
+- **Warteschlange und Cron** (`versand`, alle 5 Minuten): genau einmal je Produkt, Mail und Kund:in; aktueller
+  Text der veröffentlichten Produktversion beim Versand; Wiederholung nach 15 min und 2 h; hängende Einträge
+  auf „Prüfen“ statt doppelt senden; Adressen und Werte 90 Tage nach Endstatus gelöscht.
+- **API** in `emdash-smtp/server`: `scheduleProductMails`, `scheduleMail`, `cancelMails` (Gruppen wie
+  `order:<id>`); funktionieren ohne Plugin-Kontext.
+- **Admin-Seite „Geplante Mails“** mit Statusfilter, Abbrechen und Widerspruchsliste (Adressen nur für Admins).
+- **MCP**: `scheduled_list` (ohne Adressen), `product_mail_preview`.
+- Capability `content:read` (aktuelle Texte am Produkt). Neue Speicher `queue`, `queueGroups`, `optout`.
+- Kopfzeilen beim Versand nur aus einer festen Liste (`List-Unsubscribe`, `List-Unsubscribe-Post`).
+
 ## 0.2.3 (2026-12-17)
 
 MCP-Werkzeuge für Mail-Texte.

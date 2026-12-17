@@ -38,8 +38,8 @@ describe("Paket", () => {
 		expect(src).not.toMatch(/from "astro/);
 	});
 
-	it("nur der E-Mail-Transport als Capability", () => {
-		expect([...CAPABILITIES]).toEqual(["hooks.email-transport:register"]);
+	it("nur E-Mail-Transport und Lesen von Inhalten (Produktmails, ab 0.3.0) als Capability", () => {
+		expect([...CAPABILITIES]).toEqual(["hooks.email-transport:register", "content:read"]);
 	});
 
 	it("emdash-secrets per Tag eingebunden (kein lokaler Pfad im Release)", () => {

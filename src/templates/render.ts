@@ -27,6 +27,8 @@ export interface RenderInput {
 	/** Zusätzliche Bausteine am Ende (z. B. Zusätze der Produkte), schon geprüft */
 	/** Zusätze nach dem Inhalt; mit `vars` gelten für diesen Zusatz eigene Werte (z. B. `produkt.*`) */
 	extras?: Array<Block[] | ExtraGroup>;
+	/** Werbung (ab 0.3.0): Hinweis auf das Widerspruchsrecht und Abmeldelink in der Fußzeile */
+	unsubscribe?: { text: string; linkText: string; url: string };
 }
 
 export interface RenderedMail {
@@ -342,7 +344,12 @@ export function renderMail(input: RenderInput): RenderedMail {
 	const align = settings.logo === "center" ? "center" : "left";
 
 	const body = groups.flatMap((g) => g.blocks.map((b) => blockHtml(g.ctx, b))).join("");
-	const footer = brand.footer.map((l) => escapeHtml(l)).join("<br>");
+	const unsubUrl = input.unsubscribe ? safeUrl(input.unsubscribe.url) : null;
+	const unsubHtml =
+		input.unsubscribe && unsubUrl
+			? `${escapeHtml(input.unsubscribe.text)} <a href="${escapeHtml(unsubUrl)}" class="em-link" style="color:${c.muted};text-decoration:underline">${escapeHtml(input.unsubscribe.linkText)}</a>`
+			: "";
+	const footer = [brand.footer.map((l) => escapeHtml(l)).join("<br>"), unsubHtml].filter(Boolean).join("<br><br>");
 	// Vorschautext auffüllen, damit Postfächer keinen Text aus der Mail dahinter zeigen
 	const filler = "&#8199;&#847;&zwnj;&nbsp;".repeat(40);
 
@@ -365,7 +372,8 @@ export function renderMail(input: RenderInput): RenderedMail {
 		`</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
 
 	const textParts = groups.flatMap((g) => g.blocks.map((b) => blockText(g.ctx, b))).filter((t) => t.trim());
-	const text = [...textParts, brand.footer.length ? `--\n${brand.footer.join("\n")}` : ""].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
+	const unsubText = input.unsubscribe && unsubUrl ? `${input.unsubscribe.text}\n${input.unsubscribe.linkText}: ${unsubUrl}` : "";
+	const text = [...textParts, brand.footer.length ? `--\n${brand.footer.join("\n")}` : "", unsubText].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
 
 	return { subject, preheader, html, text, layoutVersion: LAYOUT_VERSION };
 }

@@ -43,6 +43,16 @@ export {
 	type ProductMailInput,
 } from "./templates/product";
 export { SYSTEM_MANIFESTS } from "./templates/system";
+// Produktmails und Warteschlange (ab 0.3.0)
+export {
+	cancelMails,
+	scheduleMail,
+	scheduleProductMails,
+	type ScheduleMailInput,
+	type ScheduleProductMailsInput,
+	type ScheduleResult,
+} from "./queue/api";
+export { MAX_DELAY_DAYS, MAX_PRODUCT_MAILS, productMailManifest, type ProductMail } from "./templates/product";
 export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";
 export { exampleVars, checkVars } from "./templates/vars";
 import { asProductEmails, validateProductEmails as validateProductEmailsWith } from "./templates/product";

@@ -5,10 +5,11 @@
  * unter Einstellungen → E-Mail die ID des gewählten Anbieters; mit derselben ID bleibt die Auswahl erhalten.
  */
 export const PLUGIN_ID = "smtp-mailer";
-export const VERSION = "0.2.3";
+export const VERSION = "0.3.0";
 
 /** Nur der E-Mail-Transport. Speicher (Protokoll) braucht keine Capability. */
-export const CAPABILITIES = ["hooks.email-transport:register"] as const;
+/** content:read ab 0.3.0: Der Versandlauf liest beim Senden die aktuellen Texte der Produktmail am Produkt. */
+export const CAPABILITIES = ["hooks.email-transport:register", "content:read"] as const;
 
 /** Admin-Seiten: im Descriptor (adminPages) und im Plugin (admin.pages) gleich, sonst fehlt die Seitenleiste. */
 /** Feld-Widgets (im Schema: widget "smtp-mailer:emails") */
@@ -17,6 +18,7 @@ export const FIELD_WIDGETS = [{ name: "emails", label: "E-Mails (Bestellbestäti
 export const ADMIN_PAGES = [
 	{ path: "/", label: "SMTP-Versand", icon: "envelope-simple" },
 	{ path: "/mails", label: "E-Mails", icon: "envelope-open" },
+	{ path: "/geplant", label: "Geplante Mails", icon: "clock" },
 ] as const;
 
 /**
@@ -30,3 +32,15 @@ export const KV_CONFIG_KEY = `settings:${SETTING_KEY}`;
 /** emdash-secrets: eigenes Salt und eigener Zweck (nicht die Werte von Commerce). */
 export const CRYPTO_SALT = "emdash-smtp";
 export const CRYPTO_PURPOSE = "smtp:password";
+
+/**
+ * Speicher des Plugins (Descriptor und Plugin gleich). queue/queueGroups/optout ab 0.3.0; queue/store.ts öffnet
+ * sie mit denselben Indizes auch aus anderen Plugins.
+ */
+export const STORAGE = {
+	log: { indexes: ["at", "action"] },
+	versions: { indexes: ["key", "version", ["key", "version"]] },
+	queue: { indexes: ["status", "sendAt", "productId", "mailId", "purgeAt", "createdAt", "claimedAt", ["status", "sendAt"]] },
+	queueGroups: { indexes: ["group"] },
+	optout: { indexes: ["at"] },
+} as const;

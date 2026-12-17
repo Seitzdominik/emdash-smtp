@@ -16,6 +16,7 @@ import { ADMIN_CSS } from "./styles";
 import { MailsCard } from "./mails";
 import { MailsPage } from "./editor/page";
 import { ProductEmailsField } from "./editor/product-field";
+import { QueuePage } from "./queue";
 
 const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
 
@@ -494,7 +495,7 @@ function LogCard({ log }: { log: AuditEntry[] }) {
 	);
 }
 
-export const pages = { "/": SmtpPage, "/mails": MailsPage };
+export const pages = { "/": SmtpPage, "/mails": MailsPage, "/geplant": QueuePage };
 
 /** Feld-Widgets: im Schema `widget: "smtp-mailer:emails"` (Typ json), Option `template` = ID der Bestellbestätigung */
 export const fields = { emails: ProductEmailsField };

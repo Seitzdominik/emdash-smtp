@@ -30,7 +30,9 @@ describe("Produktfeld prüfen", () => {
 		const missing: ProductEmails = { ...own, eigene: { aktiv: true, du: { ...ORDER.standard.du, bloecke: [{ type: "text", content: [{ text: "Nur Text" }] }] } } };
 		expect(validateProductEmails(missing).map((i) => i.message).join(" ")).toContain("Bestellübersicht");
 		expect(validateProductEmails({ foo: 1 })[0]!.message).toContain("Unbekanntes Format");
-		expect(validateProductEmails({ v: 1, template: "gibt.es-nicht" })[0]!.at).toBe("template");
+		expect(validateProductEmails({ ...zusatz("Text"), template: "gibt.es-nicht" })[0]!.at).toBe("template");
+		// ohne Zusatz und eigene Bestellbestätigung ist die Vorlage egal (z. B. nur eigene Mails)
+		expect(validateProductEmails({ v: 1, template: "gibt.es-nicht" })).toEqual([]);
 	});
 });
 

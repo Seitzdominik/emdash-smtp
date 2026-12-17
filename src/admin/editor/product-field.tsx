@@ -4,7 +4,7 @@
  *
  * Im Schema des Shops: Feld vom Typ json mit `widget: "smtp-mailer:emails"` und `options: { template:
  * "commerce.order-confirmation" }`. Gespeichert wird das Format aus templates/product.ts; der Shop prüft es beim
- * Speichern mit validateProductEmails().
+ * Speichern mit validateProductEmails(). Ab 0.3.0 zusätzlich „Eigene Mails“ (product-mails.tsx).
  */
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import * as React from "react";
@@ -15,6 +15,7 @@ import type { Anrede, Block, MailContent } from "../../templates/types";
 import { ADMIN_CSS } from "../styles";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
+import { ProductMails } from "./product-mails";
 import { EDITOR_CSS } from "./styles";
 
 const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
@@ -52,8 +53,9 @@ function compact(v: ProductEmails): ProductEmails | null {
 	const zusatz = Object.fromEntries(Object.entries(v.zusatz ?? {}).filter(([, b]) => b && b.length));
 	const hasZusatz = Object.keys(zusatz).length > 0;
 	const hasEigene = Boolean(v.eigene && (v.eigene.aktiv || v.eigene.du || v.eigene.sie));
-	if (!hasZusatz && !hasEigene) return null;
-	return { v: 1, template: v.template, ...(hasZusatz ? { zusatz } : {}), ...(hasEigene ? { eigene: v.eigene } : {}), updatedAt: new Date().toISOString() };
+	const hasMails = Boolean(v.mails && v.mails.length);
+	if (!hasZusatz && !hasEigene && !hasMails) return null;
+	return { v: 1, template: v.template, ...(hasZusatz ? { zusatz } : {}), ...(hasEigene ? { eigene: v.eigene } : {}), ...(hasMails ? { mails: v.mails } : {}), updatedAt: new Date().toISOString() };
 }
 
 function strip(issues: BlockIssue[], prefix: string): BlockIssue[] {
@@ -135,7 +137,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 				<style>{ADMIN_CSS + EDITOR_CSS}</style>
 				<div className="sm-card">
 					{header}
-					{compact(data) ? <p className="sm-sub">Eigene Texte hinterlegt.</p> : <p className="sm-sub">Keine eigenen Texte: Es gilt die normale Bestellbestätigung.</p>}
+					{compact(data) ? <p className="sm-sub">Eigene Texte hinterlegt{data.mails?.length ? ` · ${data.mails.length} eigene ${data.mails.length === 1 ? "Mail" : "Mails"}` : ""}.</p> : <p className="sm-sub">Keine eigenen Texte: Es gilt die normale Bestellbestätigung.</p>}
 				</div>
 			</div>
 		);
@@ -152,7 +154,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 	};
 	const zIssues = strip(issues, `zusatz.${anrede}.`);
 	const oIssues = strip(issues, `eigene.${anrede}.`);
-	const otherIssues = issues.filter((i) => !i.at.startsWith(`zusatz.${anrede}.`) && !i.at.startsWith(`eigene.${anrede}.`));
+	const otherIssues = issues.filter((i) => !i.at.startsWith(`zusatz.${anrede}.`) && !i.at.startsWith(`eigene.${anrede}.`) && !i.at.startsWith("mails["));
 
 	const test = async () => {
 		setBusy(true);
@@ -209,8 +211,10 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 						</>
 					)}
 
+					<ProductMails mails={data.mails ?? []} onChange={(mails) => update({ ...data, mails })} issues={issues.filter((i) => i.at.startsWith("mails["))} anrede={anrede} formen={info.mail.formen} />
+
 					<details className="sm-details">
-						<summary>Platzhalter</summary>
+						<summary>Platzhalter (Bestellbestätigung)</summary>
 						<div className="sm-ph-list">
 							{vars
 								.filter((v) => v.kind !== "items" && v.kind !== "textlist")

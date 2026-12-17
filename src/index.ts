@@ -9,10 +9,10 @@
  * Einbau siehe EINBAU.md.
  */
 import type { PluginDescriptor } from "emdash";
-import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, PLUGIN_ID, VERSION } from "./meta";
-import type { MailManifest } from "./templates/types";
+import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, PLUGIN_ID, STORAGE, VERSION } from "./meta";
+import type { MailManifest, MailTrigger } from "./templates/types";
 
-export type { MailManifest, MailContent, Block, Span } from "./templates/types";
+export type { MailManifest, MailContent, MailTrigger, Block, Span } from "./templates/types";
 
 export interface SmtpMailerOptions {
 	/**
@@ -21,6 +21,12 @@ export interface SmtpMailerOptions {
 	 *   smtpMailer({ templates: [...commerceEmails] })
 	 */
 	templates?: readonly MailManifest[];
+	/**
+	 * Auslöser für Produktmails (ab 0.3.0), z. B.
+	 *   import { commerceTriggers } from "emdash-commerce/emails";
+	 *   smtpMailer({ templates: [...commerceEmails], triggers: [...commerceTriggers] })
+	 */
+	triggers?: readonly MailTrigger[];
 }
 
 export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
@@ -35,9 +41,9 @@ export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
 		fieldWidgets: FIELD_WIDGETS.map((w) => ({ ...w, fieldTypes: [...w.fieldTypes] })),
 		format: "native",
 		capabilities: [...CAPABILITIES],
-		storage: { log: { indexes: ["at", "action"] }, versions: { indexes: ["key", "version", ["key", "version"]] } },
+		storage: JSON.parse(JSON.stringify(STORAGE)),
 		// EmDash übergibt options als JSON an createPlugin() (nur reine Daten)
-		options: { templates: JSON.parse(JSON.stringify(options.templates ?? [])) },
+		options: { templates: JSON.parse(JSON.stringify(options.templates ?? [])), triggers: JSON.parse(JSON.stringify(options.triggers ?? [])) },
 	} as PluginDescriptor;
 }
 

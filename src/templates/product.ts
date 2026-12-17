@@ -10,9 +10,14 @@
  *   { v: 1, template: "commerce.order-confirmation",
  *     zusatz?:  { du?: Block[], sie?: Block[] },
  *     eigene?:  { aktiv: boolean, du?: MailContent, sie?: MailContent },
+ *     mails?:   ProductMail[]   (ab 0.3.0: eigene Mails mit Auslöser und Verzögerung)
  *     updatedAt?: string }
+ *
+ * Ob eine Produktmail „Werbung“ oder „Info zum Produkt“ ist, steht nicht im Feld (das dürfen Redakteur:innen
+ * ändern), sondern als Freigabe eines Admins in emdash-smtp (siehe queue/approval.ts).
  */
-import type { Anrede, Block, MailContent, MailManifest, MailVariable } from "./types";
+import { getTrigger } from "./registry";
+import type { Anrede, Block, MailContent, MailManifest, MailTrigger, MailVariable } from "./types";
 import { validateBlocks, validateContent, type Issue, type ValidateOptions } from "./validate";
 
 export const PRODUCT_FIELD_WIDGET = "emails";
@@ -28,7 +33,83 @@ export interface ProductEmails {
 	template?: string;
 	zusatz?: Partial<Record<Anrede, Block[]>>;
 	eigene?: { aktiv: boolean } & Partial<Record<Anrede, MailContent>>;
+	/** Eigene Mails dieses Produkts (ab 0.3.0) */
+	mails?: ProductMail[];
 	updatedAt?: string;
+}
+
+/** Eigene Mail eines Produkts, ausgelöst durch ein Ereignis (Kauf, Kursstart …) nach X Tagen */
+export interface ProductMail {
+	/** Stabil, z. B. `pm_k3x9q2m1`; nie ändern, sonst gilt sie als neue Mail (neue Freigabe, neu einplanbar) */
+	id: string;
+	titel: string;
+	/** ID eines angemeldeten Auslösers, z. B. `commerce.purchase` */
+	ausloeser: string;
+	/** Verzögerung in Tagen ab dem Ereignis (0 = sofort) */
+	tage: number;
+	aktiv: boolean;
+	du?: MailContent;
+	sie?: MailContent;
+}
+
+export const PRODUCT_MAIL_ID = /^pm_[a-z0-9]{6,32}$/;
+export const MAX_PRODUCT_MAILS = 10;
+export const MAX_DELAY_DAYS = 365;
+
+/** Vorlage, gegen die eine Produktmail geprüft und gerendert wird: Variablen des Auslösers plus produkt.* */
+export function productMailManifest(trigger: MailTrigger): MailManifest {
+	const hallo = (a: Anrede) => ({ type: "text" as const, content: [{ text: a === "du" ? "Hallo," : "Guten Tag," }] });
+	const text = (a: Anrede) => ({ type: "text" as const, content: [{ text: a === "du" ? "hier ist eine Nachricht zu deinem Produkt {produkt.titel}." : "hier ist eine Nachricht zu Ihrem Produkt {produkt.titel}." }] });
+	return {
+		id: `produktmail.${trigger.id.replace(/\./g, "-")}`,
+		plugin: trigger.plugin,
+		version: "produktmail-1",
+		titel: `Produktmail: ${trigger.titel}`,
+		beschreibung: trigger.beschreibung ?? trigger.titel,
+		empfaenger: "kunde",
+		variablen: [...trigger.variablen, ...PRODUCT_VARIABLES.filter((p) => !trigger.variablen.some((v) => v.name === p.name))],
+		bausteine: [],
+		standard: {
+			du: { betreff: "{produkt.titel}", vorschau: "", bloecke: [hallo("du"), text("du")] },
+			sie: { betreff: "{produkt.titel}", vorschau: "", bloecke: [hallo("sie"), text("sie")] },
+		},
+	};
+}
+
+/** Neue Mail mit Standardtext (für den Editor) */
+export function newProductMail(trigger: MailTrigger, id: string): ProductMail {
+	const m = productMailManifest(trigger);
+	return { id, titel: "", ausloeser: trigger.id, tage: 0, aktiv: false, du: m.standard.du, sie: m.standard.sie };
+}
+
+export function validateProductMail(mail: unknown, at: string, opts: ValidateOptions = {}): Issue[] {
+	const m = mail as ProductMail | null;
+	if (!m || typeof m !== "object") return [{ at, message: "Mail fehlt." }];
+	const issues: Issue[] = [];
+	if (typeof m.id !== "string" || !PRODUCT_MAIL_ID.test(m.id)) issues.push({ at: `${at}.id`, message: "Ungültige ID." });
+	if (typeof m.titel !== "string" || !m.titel.trim() || m.titel.length > 120) issues.push({ at: `${at}.titel`, message: "Titel fehlt (höchstens 120 Zeichen)." });
+	if (!Number.isInteger(m.tage) || m.tage < 0 || m.tage > MAX_DELAY_DAYS) issues.push({ at: `${at}.tage`, message: `Verzögerung in ganzen Tagen (0 bis ${MAX_DELAY_DAYS}).` });
+	const trigger = typeof m.ausloeser === "string" ? getTrigger(m.ausloeser) : null;
+	if (!trigger) {
+		issues.push({ at: `${at}.ausloeser`, message: `Auslöser ${String(m.ausloeser)} ist nicht angemeldet.` });
+		return issues;
+	}
+	if (!m.du && !m.sie) issues.push({ at, message: "Text fehlt." });
+	const manifest = productMailManifest(trigger);
+	for (const a of ["du", "sie"] as Anrede[]) {
+		const c = m[a];
+		if (c) issues.push(...validateContent(c, manifest, opts).map((i) => ({ at: `${at}.${a}.${i.at}`, message: i.message })));
+	}
+	return issues;
+}
+
+/** Inhalt der Mail für die Freigabe: Prüfsumme über Texte (Du und Sie), unabhängig von Titel, Verzögerung, aktiv */
+export async function productMailHash(mail: Pick<ProductMail, "du" | "sie">): Promise<string> {
+	const canonical = (v: unknown): unknown =>
+		Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v;
+	const bytes = new TextEncoder().encode(JSON.stringify(canonical({ du: mail.du ?? null, sie: mail.sie ?? null })));
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+	return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Eingabe für sendTemplate: Produkte in der Reihenfolge des Warenkorbs */
@@ -65,16 +146,30 @@ export function validateProductEmails(value: unknown, manifest: MailManifest | n
 	if (value === null || value === undefined || value === "") return [];
 	const v = asProductEmails(value);
 	if (!v) return [{ at: "", message: "Unbekanntes Format (erwartet { v: 1, … })." }];
-	if (!manifest) return [{ at: "template", message: `Die Mail ${v.template ?? "(ohne ID)"} ist nicht registriert.` }];
-	const m = withProductVars(manifest);
 	const issues: Issue[] = [];
-	for (const a of ["du", "sie"] as Anrede[]) {
+	const usesOrderMail = Boolean(v.zusatz?.du?.length || v.zusatz?.sie?.length || v.eigene?.du || v.eigene?.sie || v.eigene?.aktiv);
+	// Nur eigene Mails (z. B. bei Kursen ohne Shop) brauchen keine Bestellbestätigung
+	if (!manifest && usesOrderMail) issues.push({ at: "template", message: `Die Mail ${v.template ?? "(ohne ID)"} ist nicht registriert.` });
+	const m = manifest ? withProductVars(manifest) : null;
+	for (const a of m ? (["du", "sie"] as Anrede[]) : []) {
 		const blocks = v.zusatz?.[a];
-		if (blocks && blocks.length) issues.push(...validateBlocks(blocks, m, opts).map((i) => ({ at: `zusatz.${a}.${i.at}`, message: i.message })));
+		if (blocks && blocks.length) issues.push(...validateBlocks(blocks, m!, opts).map((i) => ({ at: `zusatz.${a}.${i.at}`, message: i.message })));
 		const own = v.eigene?.[a];
-		if (own && v.eigene?.aktiv) issues.push(...validateContent(own, m, opts).map((i) => ({ at: `eigene.${a}.${i.at}`, message: i.message })));
+		if (own && v.eigene?.aktiv) issues.push(...validateContent(own, m!, opts).map((i) => ({ at: `eigene.${a}.${i.at}`, message: i.message })));
 	}
 	if (v.eigene?.aktiv && !v.eigene.du && !v.eigene.sie) issues.push({ at: "eigene", message: "Eigene Bestellbestätigung ist eingeschaltet, aber leer." });
+	if (v.mails !== undefined) {
+		if (!Array.isArray(v.mails)) issues.push({ at: "mails", message: "Liste erwartet." });
+		else {
+			if (v.mails.length > MAX_PRODUCT_MAILS) issues.push({ at: "mails", message: `Höchstens ${MAX_PRODUCT_MAILS} Mails je Produkt.` });
+			const ids = new Set<string>();
+			v.mails.forEach((mail, i) => {
+				issues.push(...validateProductMail(mail, `mails[${i}]`, opts));
+				if (ids.has(mail?.id)) issues.push({ at: `mails[${i}].id`, message: "ID doppelt." });
+				ids.add(mail?.id);
+			});
+		}
+	}
 	return issues;
 }
 

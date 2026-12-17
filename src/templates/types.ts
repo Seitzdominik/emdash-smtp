@@ -169,6 +169,20 @@ export interface MailManifest {
 	standard: { du: MailContent; sie?: MailContent };
 }
 
+/**
+ * Auslöser für eigene Produktmails (ab 0.3.0), angemeldet vom Plugin, das das Ereignis kennt, z. B.
+ * `{ id: "commerce.purchase", plugin: "commerce", titel: "Nach dem Kauf", variablen: [...] }`.
+ * `variablen` sind die Werte, die das Plugin beim Einplanen mitgibt (ohne `produkt.*`, `seite.*`, `undt.*`).
+ */
+export interface MailTrigger {
+	/** `<plugin>.<name>`, nie umbenennen */
+	id: string;
+	plugin: string;
+	titel: string;
+	beschreibung?: string;
+	variablen: readonly MailVariable[];
+}
+
 // ------------------------------------------------------------------ Layout
 
 export type LogoPosition = "left" | "center";

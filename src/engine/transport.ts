@@ -25,6 +25,22 @@ export interface MailMessage {
 	text: string;
 	html?: string;
 	attachments?: MailAttachment[];
+	/** Zusätzliche Kopfzeilen; nur die freigegebenen Namen (ALLOWED_HEADERS), ohne Zeilenumbrüche */
+	headers?: Record<string, string>;
+}
+
+/** Kopfzeilen, die Absender setzen dürfen (Abmeldung nach RFC 2369/8058) */
+export const ALLOWED_HEADERS = new Set(["List-Unsubscribe", "List-Unsubscribe-Post"]);
+
+export function safeHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
+	if (!headers) return undefined;
+	const out: Record<string, string> = {};
+	for (const [k, v] of Object.entries(headers)) {
+		if (!ALLOWED_HEADERS.has(k)) throw new Error(`Kopfzeile ${k} ist nicht erlaubt`);
+		if (typeof v !== "string" || /[\r\n]/.test(v) || v.length > 900) throw new Error(`Kopfzeile ${k} ist ungültig`);
+		out[k] = v;
+	}
+	return Object.keys(out).length ? out : undefined;
 }
 
 export interface SendTiming {
@@ -51,6 +67,7 @@ export interface Mailer {
 		text?: string;
 		html?: string;
 		attachments?: { filename: string; content: string; mimeType?: string }[];
+		headers?: Record<string, string>;
 	}): Promise<void>;
 	close(): Promise<void>;
 }
@@ -164,6 +181,7 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 						subject: message.subject,
 						text: message.text,
 						html: message.html || undefined,
+						headers: safeHeaders(message.headers),
 						attachments: message.attachments?.map((a) => ({
 							filename: a.filename,
 							content: typeof a.content === "string" ? a.content : base64(a.content instanceof Uint8Array ? a.content : new Uint8Array(a.content)),
