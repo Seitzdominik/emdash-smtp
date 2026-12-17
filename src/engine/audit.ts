@@ -5,7 +5,7 @@
 import { FIELD_LABELS, type FieldKey, type Source } from "./config";
 import type { SmtpErrorKind } from "./errors";
 
-export type AuditAction = "saved" | "removed" | "test_ok" | "test_failed";
+export type AuditAction = "saved" | "removed" | "test_ok" | "test_failed" | "layout_saved";
 
 export interface AuditEntry {
 	at: string;

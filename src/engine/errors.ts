@@ -4,7 +4,7 @@
  * ohne Adressen (für Admin und Log).
  */
 
-export type SmtpErrorKind = "auth" | "connection" | "sender" | "recipient" | "message" | "config" | "unknown";
+export type SmtpErrorKind = "auth" | "connection" | "sender" | "recipient" | "message" | "config" | "template" | "unknown";
 
 export const KIND_MESSAGES: Record<SmtpErrorKind, string> = {
 	auth: "Anmeldung fehlgeschlagen: Der Server lehnt Benutzer oder Passwort ab. Viele Anbieter verlangen ein App-Passwort oder einen SMTP-Token statt des normalen Passworts.",
@@ -13,6 +13,7 @@ export const KIND_MESSAGES: Record<SmtpErrorKind, string> = {
 	recipient: "Empfänger abgelehnt: Der Server nimmt die Empfängeradresse nicht an.",
 	message: "Die Mail wurde abgelehnt (Inhalt oder Größe). Details in der Antwort des Servers.",
 	config: "SMTP ist nicht eingerichtet.",
+	template: "Die Mail-Vorlage passt nicht zu den übergebenen Daten.",
 	unknown: "Versand fehlgeschlagen.",
 };
 

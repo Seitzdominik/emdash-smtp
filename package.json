@@ -1,6 +1,6 @@
 {
   "name": "emdash-smtp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SMTP-Versand für EmDash: Zugangsdaten im Admin (Passwort verschlüsselt) oder per Secrets, Vorlagen für verbreitete Anbieter, Testmail, Protokoll und sendMail() mit Anhängen für andere Plugins.",
   "type": "module",
   "main": "src/index.ts",
@@ -43,12 +43,24 @@
   },
   "peerDependencies": {
     "emdash": ">=1.7.0 <2",
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "emdash-design-system": ">=0.2.1",
+    "emdash-firmendaten": ">=0.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "emdash-design-system": "github:Seitzdominik/emdash-design-system#v0.2.1",
+    "emdash-firmendaten": "github:Seitzdominik/emdash-firmendaten#v0.2.0"
+  },
+  "peerDependenciesMeta": {
+    "emdash-design-system": {
+      "optional": true
+    },
+    "emdash-firmendaten": {
+      "optional": true
+    }
   }
 }

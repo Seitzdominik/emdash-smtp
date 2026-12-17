@@ -1,0 +1,342 @@
+/**
+ * Renderer: Vorlage + Variablen + Marke → Betreff, Vorschautext, HTML und Textversion.
+ *
+ * Festes Layout für Mailprogramme: Tabellen, Inline-Styles, Breite 600 px, Button in Outlook als VML,
+ * versteckter Vorschautext, Dunkelmodus über `prefers-color-scheme` (Apple Mail, Outlook.com via data-ogsc).
+ * Alle Werte werden escaped; Links nur https:, http:, mailto:. Die Textversion entsteht aus den Bausteinen,
+ * nicht aus dem HTML.
+ */
+import { mix, readableOn, type MailBrand, type Palette } from "./brand";
+import type { Anrede, Block, MailContent, MailManifest, NoticeTone, Span, TemplateSettings } from "./types";
+import { conditionHolds, fill, getPath, type ValueSource } from "./vars";
+
+/** Steigt bei jeder Änderung am Layout (dann neue Sichtprüfung im Testdienst). */
+export const LAYOUT_VERSION = "layout-1";
+
+const WIDTH = 600;
+const PAD = 32;
+export const INNER = WIDTH - 2 * PAD;
+
+export interface RenderInput {
+	manifest: MailManifest;
+	content: MailContent;
+	vars: unknown;
+	brand: MailBrand;
+	settings: Pick<TemplateSettings, "logo" | "background">;
+	anrede: Anrede;
+	/** Zusätzliche Bausteine am Ende (z. B. Zusätze der Produkte), schon geprüft */
+	extras?: Block[][];
+}
+
+export interface RenderedMail {
+	subject: string;
+	preheader: string;
+	html: string;
+	text: string;
+	layoutVersion: string;
+}
+
+// ------------------------------------------------------------------ Hilfen
+
+export function escapeHtml(s: string): string {
+	return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+}
+
+/** Link nach dem Einsetzen der Platzhalter: nur https:, http:, mailto:; sonst null (Link entfällt) */
+export function safeUrl(url: string): string | null {
+	const u = url.trim();
+	if (!u || /[\s<>"]/.test(u)) return null;
+	if (/^mailto:/i.test(u)) return u;
+	try {
+		const p = new URL(u);
+		return p.protocol === "https:" || p.protocol === "http:" ? p.href : null;
+	} catch {
+		return null;
+	}
+}
+
+function oneLine(s: string): string {
+	return s.replace(/[\r\n]+/g, " ").trim();
+}
+
+interface Ctx {
+	src: ValueSource;
+	brand: MailBrand;
+	c: Palette;
+	link: string;
+	font: string;
+}
+
+const TONES: Record<NoticeTone, string> = { info: "", success: "#1a7f37", warning: "#b35900" };
+
+function toneColor(ctx: Ctx, tone: NoticeTone): string {
+	return tone === "info" ? ctx.c.brand : TONES[tone];
+}
+
+// ------------------------------------------------------------------ Text
+
+function spanHtml(ctx: Ctx, s: Span): string {
+	const text = escapeHtml(fill(s.text, ctx.src)).replace(/\n/g, "<br>");
+	let out = s.bold ? `<strong>${text}</strong>` : text;
+	if (s.link) {
+		const href = safeUrl(fill(s.link, ctx.src));
+		if (href) out = `<a href="${escapeHtml(href)}" class="em-link" style="color:${ctx.link};text-decoration:underline">${out}</a>`;
+	}
+	return out;
+}
+
+function spansHtml(ctx: Ctx, spans: Span[]): string {
+	return spans.map((s) => spanHtml(ctx, s)).join("");
+}
+
+function spanText(ctx: Ctx, s: Span): string {
+	const text = fill(s.text, ctx.src);
+	if (!s.link) return text;
+	const href = safeUrl(fill(s.link, ctx.src));
+	if (!href) return text;
+	const shown = href.replace(/^mailto:/i, "");
+	return text.trim() === shown || text.trim() === href ? text : `${text} (${shown})`;
+}
+
+function spansText(ctx: Ctx, spans: Span[]): string {
+	return spans.map((s) => spanText(ctx, s)).join("");
+}
+
+// ------------------------------------------------------------------ Bausteine
+
+const P = (ctx: Ctx) => `margin:0 0 16px 0;font-family:${ctx.font};font-size:16px;line-height:1.55;color:${ctx.c.text}`;
+
+function button(ctx: Ctx, label: string, href: string): string {
+	const l = escapeHtml(label);
+	const h = escapeHtml(href);
+	const width = Math.max(160, Math.min(INNER, Math.round(label.length * 9.5 + 56)));
+	const r = ctx.brand.radius.button;
+	const arc = Math.round((Math.min(r, 22) / 44) * 100);
+	return (
+		`<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 24px 0"><tr><td align="center" bgcolor="${ctx.c.brand}" class="em-btn" style="border-radius:${r}px;background:${ctx.c.brand}">` +
+		`<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${h}" style="height:46px;v-text-anchor:middle;width:${width}px" arcsize="${arc}%" stroke="f" fillcolor="${ctx.c.brand}"><w:anchorlock/><center style="color:${ctx.c.onBrand};font-family:Arial,sans-serif;font-size:16px;font-weight:bold">${l}</center></v:roundrect><![endif]-->` +
+		`<!--[if !mso]><!--><a href="${h}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${ctx.c.onBrand};text-decoration:none;border-radius:${r}px;background:${ctx.c.brand}">${l}</a><!--<![endif]-->` +
+		`</td></tr></table>`
+	);
+}
+
+function blockHtml(ctx: Ctx, b: Block): string {
+	switch (b.type) {
+		case "text":
+			return `<p class="em-text" style="${P(ctx)}">${spansHtml(ctx, b.content)}</p>`;
+		case "list": {
+			const items = b.from
+				? (getPath(ctx.src.vars, b.from) as unknown[] | undefined ?? []).filter((x): x is string => typeof x === "string").map((x) => escapeHtml(x))
+				: (b.items ?? []).map((i) => spansHtml(ctx, i));
+			if (!items.length) return "";
+			return `<ul class="em-text" style="margin:0 0 16px 0;padding:0 0 0 22px;font-family:${ctx.font};font-size:16px;line-height:1.55;color:${ctx.c.text}">${items.map((i) => `<li style="margin:0 0 6px 0">${i}</li>`).join("")}</ul>`;
+		}
+		case "image": {
+			const src = safeUrl(fill(b.src, ctx.src));
+			if (!src) return "";
+			const width = Math.min(b.width ?? INNER, INNER);
+			const img = `<img src="${escapeHtml(src)}" width="${width}" alt="${escapeHtml(oneLine(fill(b.alt, ctx.src)))}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;border-radius:${ctx.brand.radius.card / 2}px">`;
+			const href = b.link ? safeUrl(fill(b.link, ctx.src)) : null;
+			return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0"><tr><td>${href ? `<a href="${escapeHtml(href)}">${img}</a>` : img}</td></tr></table>`;
+		}
+		case "button": {
+			const href = safeUrl(fill(b.url, ctx.src));
+			return href ? button(ctx, oneLine(fill(b.label, ctx.src)), href) : "";
+		}
+		case "notice": {
+			const tone = toneColor(ctx, b.tone);
+			const bg = mix(tone, ctx.c.surface, 0.9);
+			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0"><tr><td class="em-notice em-notice-${b.tone} em-text" style="background:${bg};border-left:4px solid ${tone};border-radius:${Math.min(ctx.brand.radius.card, 8)}px;padding:14px 16px;font-family:${ctx.font};font-size:15px;line-height:1.5;color:${ctx.c.text}">${spansHtml(ctx, b.content)}</td></tr></table>`;
+		}
+		case "steps": {
+			const rows = b.items
+				.map(
+					(s, i) =>
+						`<tr><td valign="top" width="40" style="padding:0 12px 14px 0"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" valign="middle" width="28" height="28" class="em-btn" style="width:28px;height:28px;border-radius:14px;background:${ctx.c.brand};color:${ctx.c.onBrand};font-family:${ctx.font};font-size:14px;font-weight:700;line-height:28px">${i + 1}</td></tr></table></td>` +
+						`<td valign="top" class="em-text" style="padding:3px 0 14px 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}"><strong>${escapeHtml(oneLine(fill(s.title, ctx.src)))}</strong><br>${spansHtml(ctx, s.content)}</td></tr>`,
+				)
+				.join("");
+			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 8px 0">${rows}</table>`;
+		}
+		case "video": {
+			const href = safeUrl(fill(b.url, ctx.src));
+			const thumb = safeUrl(fill(b.thumbnail, ctx.src));
+			if (!href) return "";
+			const title = oneLine(fill(b.title, ctx.src));
+			const img = thumb
+				? `<a href="${escapeHtml(href)}"><img src="${escapeHtml(thumb)}" width="${INNER}" alt="${escapeHtml(`Video: ${title}`)}" style="display:block;width:100%;max-width:${INNER}px;height:auto;border:0;border-radius:${ctx.brand.radius.card / 2}px"></a>`
+				: "";
+			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0"><tr><td>${img}</td></tr><tr><td class="em-text" style="padding:10px 0 0 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}">&#9654;&nbsp;<a href="${escapeHtml(href)}" class="em-link" style="color:${ctx.link};text-decoration:underline;font-weight:600">${escapeHtml(title)}</a></td></tr></table>`;
+		}
+		case "divider":
+			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 24px 0"><tr><td class="em-border" style="border-top:1px solid ${ctx.c.border};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>`;
+		case "items": {
+			const list = (getPath(ctx.src.vars, b.from) as unknown[] | undefined) ?? [];
+			const cell = `font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:10px 0;border-bottom:1px solid ${ctx.c.border}`;
+			const rows = list
+				.map((item) => {
+					const src = { ...ctx.src, item };
+					const detail = b.detail ? fill(b.detail, src) : "";
+					return `<tr><td class="em-text em-border" style="${cell}">${escapeHtml(fill(b.label, src)).replace(/\n/g, "<br>")}${detail ? `<br><span class="em-muted" style="color:${ctx.c.muted};font-size:14px">${escapeHtml(detail).replace(/\n/g, "<br>")}</span>` : ""}</td><td align="right" valign="top" class="em-text em-border" style="${cell};padding-left:16px;white-space:nowrap">${escapeHtml(b.amount ? fill(b.amount, src) : "")}</td></tr>`;
+				})
+				.join("");
+			const totals = (b.totals ?? [])
+				.map((t) => {
+					const value = fill(t.value, ctx.src);
+					if (!value.trim()) return "";
+					const w = t.strong ? "font-weight:700;" : `color:${ctx.c.textSecondary};font-size:14px;`;
+					return `<tr><td class="em-text" style="font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 0;${w}">${escapeHtml(fill(t.label, ctx.src))}</td><td align="right" class="em-text" style="font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 16px;white-space:nowrap;${w}">${escapeHtml(value).replace(/\n/g, "<br>")}</td></tr>`;
+				})
+				.join("");
+			return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0">${rows}${totals}</table>`;
+		}
+		case "required":
+			return "";
+	}
+}
+
+function blockText(ctx: Ctx, b: Block): string {
+	switch (b.type) {
+		case "text":
+			return spansText(ctx, b.content);
+		case "list": {
+			const items = b.from
+				? ((getPath(ctx.src.vars, b.from) as unknown[] | undefined) ?? []).filter((x): x is string => typeof x === "string")
+				: (b.items ?? []).map((i) => spansText(ctx, i));
+			return items.map((i) => `- ${i}`).join("\n");
+		}
+		case "image": {
+			const href = b.link ? safeUrl(fill(b.link, ctx.src)) : null;
+			return href ? `${oneLine(fill(b.alt, ctx.src))}: ${href}` : "";
+		}
+		case "button": {
+			const href = safeUrl(fill(b.url, ctx.src));
+			return href ? `${oneLine(fill(b.label, ctx.src))}: ${href}` : "";
+		}
+		case "notice":
+			return spansText(ctx, b.content);
+		case "steps":
+			return b.items.map((s, i) => `${i + 1}. ${oneLine(fill(s.title, ctx.src))}\n   ${spansText(ctx, s.content).replace(/\n/g, "\n   ")}`).join("\n");
+		case "video": {
+			const href = safeUrl(fill(b.url, ctx.src));
+			return href ? `Video: ${oneLine(fill(b.title, ctx.src))}\n${href}` : "";
+		}
+		case "divider":
+			return "----------";
+		case "items": {
+			const list = (getPath(ctx.src.vars, b.from) as unknown[] | undefined) ?? [];
+			const lines = list.map((item) => {
+				const src = { ...ctx.src, item };
+				const detail = b.detail ? fill(b.detail, src) : "";
+				const amount = b.amount ? fill(b.amount, src) : "";
+				return `${fill(b.label, src)}${detail ? ` (${detail})` : ""}${amount ? `: ${amount}` : ""}`;
+			});
+			for (const t of b.totals ?? []) {
+				const value = fill(t.value, ctx.src);
+				if (value.trim()) lines.push(`${fill(t.label, ctx.src)}${t.label ? ": " : ""}${value}`);
+			}
+			return lines.join("\n");
+		}
+		case "required":
+			return "";
+	}
+}
+
+/** Pflichtbausteine durch ihren Inhalt ersetzen, Bedingungen auswerten */
+export function expandBlocks(manifest: MailManifest, blocks: Block[], anrede: Anrede, src: ValueSource): Block[] {
+	const out: Block[] = [];
+	for (const b of blocks) {
+		if (!conditionHolds(b.when, src)) continue;
+		if (b.type === "required") {
+			const r = manifest.bausteine.find((x) => x.name === b.id);
+			const inner = r ? (r.inhalt[anrede] ?? r.inhalt.du) : [];
+			for (const x of inner) if (conditionHolds(x.when, src) && x.type !== "required") out.push(x);
+		} else out.push(b);
+	}
+	return out;
+}
+
+// ------------------------------------------------------------------ Layout
+
+function logoHtml(brand: MailBrand, align: "left" | "center"): string {
+	const img = (l: NonNullable<MailBrand["logo"]>, cls: string, extra = "") =>
+		`<img src="${escapeHtml(l.url)}" width="${l.width}"${l.height ? ` height="${l.height}"` : ""} alt="${escapeHtml(l.alt)}" class="${cls}" style="display:${align === "center" ? "inline-block" : "block"};border:0;outline:none;width:${l.width}px;max-width:100%;height:auto${extra}">`;
+	if (brand.logo) {
+		const light = img(brand.logo, "em-logo-light");
+		const dark = brand.logoDark ? `<!--[if !mso]><!--><div class="em-logo-dark" style="display:none;max-height:0;overflow:hidden">${img(brand.logoDark, "", "")}</div><!--<![endif]-->` : "";
+		return light + dark;
+	}
+	return brand.siteName ? `<span class="em-text" style="font-size:20px;font-weight:700;color:inherit">${escapeHtml(brand.siteName)}</span>` : "";
+}
+
+function darkCss(brand: MailBrand, outerDark: string): string {
+	const d = brand.colors.dark;
+	const link = readableOn(d.surface, d.brand);
+	const notice = (tone: NoticeTone) => {
+		const t = tone === "info" ? d.brand : TONES[tone];
+		return `.em-notice-${tone}{background:${mix(t, d.surface, 0.82)} !important}`;
+	};
+	const rules = [
+		`.em-body,.em-outer{background:${outerDark} !important}`,
+		`.em-card{background:${d.surface} !important}`,
+		`.em-text,.em-text td{color:${d.text} !important}`,
+		`.em-muted{color:${d.muted} !important}`,
+		`.em-link{color:${link} !important}`,
+		`.em-border{border-color:${d.border} !important}`,
+		`.em-btn,.em-btn-a{background:${d.brand} !important;color:${d.onBrand} !important}`,
+		notice("info"),
+		notice("success"),
+		notice("warning"),
+	];
+	const logo = brand.logoDark ? `.em-logo-light{display:none !important}.em-logo-dark{display:block !important;max-height:none !important;overflow:visible !important}` : "";
+	return (
+		`@media (prefers-color-scheme: dark){${rules.join("")}${logo}}` +
+		// Outlook.com (Web) setzt im Dunkelmodus data-ogsc / data-ogsb
+		`[data-ogsc] .em-text{color:${d.text} !important}[data-ogsc] .em-muted{color:${d.muted} !important}[data-ogsc] .em-link{color:${link} !important}` +
+		`[data-ogsb] .em-outer{background:${outerDark} !important}[data-ogsb] .em-card{background:${d.surface} !important}`
+	);
+}
+
+/** Ganze Mail rendern */
+export function renderMail(input: RenderInput): RenderedMail {
+	const { brand, settings, manifest, anrede } = input;
+	const c = brand.colors.light;
+	const src: ValueSource = { vars: input.vars, undt: brand.undt };
+	const ctx: Ctx = { src, brand, c, link: readableOn(c.surface, c.brand), font: brand.font.stack };
+
+	const blocks = [...expandBlocks(manifest, input.content.bloecke, anrede, src), ...(input.extras ?? []).flatMap((x) => expandBlocks(manifest, x, anrede, src))];
+	const subject = oneLine(fill(input.content.betreff, src));
+	const preheader = oneLine(fill(input.content.vorschau ?? "", src));
+
+	const outerLight = settings.background === "tinted" ? mix(c.brand, "#ffffff", 0.9) : c.bg;
+	const outerDark = settings.background === "tinted" ? mix(brand.colors.dark.brand, brand.colors.dark.bg, 0.88) : brand.colors.dark.bg;
+	const align = settings.logo === "center" ? "center" : "left";
+
+	const body = blocks.map((b) => blockHtml(ctx, b)).join("");
+	const footer = brand.footer.map((l) => escapeHtml(l)).join("<br>");
+	// Vorschautext auffüllen, damit Postfächer keinen Text aus der Mail dahinter zeigen
+	const filler = "&#8199;&#847;&zwnj;&nbsp;".repeat(40);
+
+	const html =
+		`<!DOCTYPE html><html lang="de" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>` +
+		`<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="X-UA-Compatible" content="IE=edge">` +
+		`<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="x-apple-disable-message-reformatting">` +
+		`<title>${escapeHtml(subject)}</title>` +
+		`<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->` +
+		`<style>${brand.fontCss}:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0;padding:0;width:100%;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse}img{-ms-interpolation-mode:bicubic}a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important}` +
+		`@media (max-width:620px){.em-container{width:100% !important}.em-pad{padding:24px 20px !important}}${darkCss(brand, outerDark)}</style></head>` +
+		`<body class="em-body" style="margin:0;padding:0;background:${outerLight}">` +
+		(preheader ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(preheader)}${filler}</div>` : "") +
+		`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="em-outer" style="background:${outerLight}"><tr><td align="center" style="padding:24px 12px">` +
+		`<!--[if mso]><table role="presentation" width="${WIDTH}" align="center" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->` +
+		`<table role="presentation" class="em-container" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:${WIDTH}px;width:100%">` +
+		`<tr><td align="${align}" class="em-text" style="padding:8px ${PAD}px 20px ${PAD}px;font-family:${ctx.font};color:${c.text}">${logoHtml(brand, align)}</td></tr>` +
+		`<tr><td class="em-card em-pad" style="background:${c.surface};border-radius:${brand.radius.card}px;padding:${PAD}px;font-family:${ctx.font};color:${c.text}">${body}</td></tr>` +
+		`<tr><td class="em-muted" style="padding:20px ${PAD}px 8px ${PAD}px;font-family:${ctx.font};font-size:12px;line-height:1.5;color:${c.muted};text-align:${align}">${footer}</td></tr>` +
+		`</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
+
+	const textParts = blocks.map((b) => blockText(ctx, b)).filter((t) => t.trim());
+	const text = [...textParts, brand.footer.length ? `--\n${brand.footer.join("\n")}` : ""].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
+
+	return { subject, preheader, html, text, layoutVersion: LAYOUT_VERSION };
+}

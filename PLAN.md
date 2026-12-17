@@ -32,7 +32,11 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 - [x] Starter umgestellt und geprüft (Formular-Mail, Anmeldelink, Testmail; 2026-12-15)
 - [ ] Weitere Projekte mit lokaler Kopie einzeln umstellen, jeweils erst nach Freigabe (Liste nicht öffentlich)
 - [ ] emdash-commerce auf `emdash-smtp/server` und `emdash-secrets` umstellen (eigener Schritt)
-- [ ] 0.2 E-Mail-Vorlagen: geplant und entschieden, Start erst, wenn Commerce 0.6 getaggt ist (siehe unten)
+- [x] 0.2.0: Layout `layout-1`, Bausteine, Prüfung, Manifeste über `smtpMailer({ templates })`, `sendTemplate`,
+  Karte „E-Mail-Layout“ mit Vorschau und Testmail; im Starter geprüft (2026-12-17)
+- [ ] Commerce stellt `sendCommerceMail` auf `sendTemplate` um (Commerce-Session)
+- [ ] Sichtprüfung mit Testdienst (ein Monat, vorher Dunkelmodus-Abdeckung prüfen)
+- [ ] 0.2.1 Editor
 
 ## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Start nach dem Tag von Commerce 0.6)
 

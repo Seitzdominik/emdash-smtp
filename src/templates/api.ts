@@ -1,0 +1,138 @@
+/**
+ * Vorlagen rendern und verschicken (Kern für `emdash-smtp/server` und die Admin-Routen).
+ *
+ * 0.2.0: Inhalt ist der Standardtext aus dem Manifest in der eingestellten Anrede. Eigene Fassungen aus dem
+ * Editor kommen mit 0.2.1; die Rückgabe trägt deshalb schon `templateVersion`.
+ */
+import { SmtpError } from "../engine/errors";
+import type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "../engine/transport";
+import { loadBrand, type MailBrand } from "./brand";
+import { getManifest, asTemplateSettings, TEMPLATE_SETTING_KEY } from "./registry";
+import { renderMail, type RenderedMail } from "./render";
+import { SAMPLE_ID } from "./sample";
+import type { Anrede, Block, MailManifest, TemplateSettings } from "./types";
+import { validateBlocks, validateContent } from "./validate";
+import { checkVars, exampleVars } from "./vars";
+
+export interface TemplateContext {
+	/** Eigenes Manifest des Absenders; sonst das registrierte */
+	manifest?: MailManifest;
+	/** Einstellungen (Tests); sonst aus der Plugin-Einstellung */
+	settings?: unknown;
+	/** Marke (Tests, Vorschau); sonst aus Design System und Firmendaten */
+	brand?: MailBrand;
+	/** https://… der Website, für Logo und Webfonts; sonst aus den EmDash-Einstellungen */
+	origin?: string | null;
+	/** Anrede erzwingen (Vorschau beider Formen); sonst aus den Einstellungen */
+	anrede?: Anrede;
+	log?: MailLog | null;
+}
+
+export interface TemplateMeta {
+	templateId: string;
+	/** "standard" = Standardtext aus dem Manifest (ab 0.2.1 sonst die Versionsnummer der eigenen Fassung) */
+	templateVersion: string;
+	manifestVersion: string;
+	layoutVersion: string;
+	anrede: Anrede;
+}
+
+export type RenderedTemplate = RenderedMail & TemplateMeta;
+
+async function loadSettings(ctx: TemplateContext): Promise<TemplateSettings> {
+	if ("settings" in ctx) return asTemplateSettings(ctx.settings);
+	try {
+		const { getPluginSetting } = await import("emdash");
+		const { PLUGIN_ID } = await import("../meta");
+		return asTemplateSettings(await getPluginSetting<unknown>(PLUGIN_ID, TEMPLATE_SETTING_KEY));
+	} catch {
+		return asTemplateSettings(null);
+	}
+}
+
+/** Manifest, Einstellungen und Marke für eine Mail */
+async function prepare(id: string, ctx: TemplateContext) {
+	const manifest = ctx.manifest ?? getManifest(id);
+	if (!manifest || manifest.id !== id) throw new SmtpError("template", `Vorlage ${id} ist nicht registriert`, `Die Mail-Vorlage ${id} ist nicht registriert (smtpMailer({ templates }) in astro.config).`);
+	const [settings, brand] = await Promise.all([loadSettings(ctx), ctx.brand ?? loadBrand({ origin: ctx.origin, log: ctx.log ?? null })]);
+	const anrede = ctx.anrede ?? settings.anrede;
+	const content = manifest.standard[anrede] ?? manifest.standard.du;
+	return { manifest, settings, brand, anrede, content };
+}
+
+/**
+ * Vorlage mit Variablen rendern, ohne zu verschicken. Wirft SmtpError("template"), wenn die Variablen nicht
+ * zum Manifest passen (Meldung nennt Namen, nie Werte).
+ */
+export async function renderTemplate(id: string, vars: unknown, ctx: TemplateContext & { extras?: Block[][] } = {}): Promise<RenderedTemplate> {
+	const { manifest, settings, brand, anrede, content } = await prepare(id, ctx);
+	const problems = checkVars(manifest, vars);
+	if (problems.length) throw new SmtpError("template", problems.slice(0, 5).join("; "), `Die Variablen passen nicht zur Vorlage ${id}: ${problems.slice(0, 5).join("; ")}`);
+	const issues = validateContent(content, manifest, { undtKeys: brand.undtKeys });
+	if (issues.length) throw new SmtpError("template", issues.slice(0, 3).map((i) => `${i.at}: ${i.message}`).join("; "));
+	const extras = (ctx.extras ?? []).filter((x) => {
+		const bad = validateBlocks(x, manifest, { undtKeys: brand.undtKeys });
+		if (bad.length) ctx.log?.warn("Zusatz übersprungen (ungültig)", { templateId: id, issue: `${bad[0]!.at}: ${bad[0]!.message}` });
+		return !bad.length;
+	});
+	const vs = { ...(vars as Record<string, unknown>), seite: { name: brand.siteName, url: brand.origin ?? "", ...((vars as { seite?: object }).seite ?? {}) } };
+	const rendered = renderMail({ manifest, content, vars: vs, brand, settings, anrede, extras });
+	return { ...rendered, templateId: id, templateVersion: "standard", manifestVersion: manifest.version, layoutVersion: rendered.layoutVersion, anrede };
+}
+
+/** Vorschau mit Beispieldaten aus dem Manifest */
+export async function previewTemplate(id: string, ctx: TemplateContext = {}): Promise<RenderedTemplate> {
+	const manifest = ctx.manifest ?? getManifest(id);
+	if (!manifest) throw new SmtpError("template", `Vorlage ${id} ist nicht registriert`);
+	const brand = ctx.brand ?? (await loadBrand({ origin: ctx.origin, log: ctx.log ?? null }));
+	const vars = exampleVars(manifest);
+	delete vars.seite; // echte Werte der Website statt Beispiel
+	if (id === SAMPLE_ID) (vars.muster as Record<string, unknown>).bild = brand.logo?.url ?? "";
+	return renderTemplate(id, vars, { ...ctx, manifest, brand });
+}
+
+export interface TemplateSendInput {
+	to: string | string[];
+	cc?: string | string[];
+	replyTo?: string;
+	vars: unknown;
+	attachments?: MailAttachment[];
+	/** Zusätzliche Bausteine (z. B. Zusätze der Produkte), werden geprüft; ungültige entfallen */
+	extras?: Block[][];
+	/**
+	 * Fertige Mail für den Notfall: geht raus, wenn die Vorlage fehlt oder nicht zu den Daten passt. Ohne
+	 * Fallback wird stattdessen SmtpError("template") geworfen.
+	 */
+	fallback?: Pick<MailMessage, "subject" | "text" | "html">;
+}
+
+export interface TemplateSendResult extends SendTiming, TemplateMeta {
+	/** true = die Vorlage ließ sich nicht nutzen, der Fallback ging raus */
+	usedFallback: boolean;
+}
+
+/** Vorlage rendern und über die Sitzung verschicken */
+export async function sendTemplateWith(session: SmtpSession, id: string, input: TemplateSendInput, ctx: TemplateContext = {}): Promise<TemplateSendResult> {
+	let rendered: RenderedTemplate | null = null;
+	try {
+		rendered = await renderTemplate(id, input.vars, { ...ctx, extras: input.extras });
+	} catch (error) {
+		if (!input.fallback) throw error;
+		const e = error instanceof SmtpError ? error : new SmtpError("template", String(error).slice(0, 300));
+		ctx.log?.warn("Vorlage nicht nutzbar, Fallback verschickt", { templateId: id, detail: e.detail });
+	}
+	const message: MailMessage = rendered
+		? { to: input.to, cc: input.cc, replyTo: input.replyTo, subject: rendered.subject, text: rendered.text, html: rendered.html, attachments: input.attachments }
+		: { to: input.to, cc: input.cc, replyTo: input.replyTo, ...input.fallback!, attachments: input.attachments };
+	const timing = await session.send(message);
+	const manifest = ctx.manifest ?? getManifest(id);
+	return {
+		...timing,
+		templateId: id,
+		templateVersion: rendered ? rendered.templateVersion : "fallback",
+		manifestVersion: rendered?.manifestVersion ?? manifest?.version ?? "",
+		layoutVersion: rendered?.layoutVersion ?? "",
+		anrede: rendered?.anrede ?? "du",
+		usedFallback: !rendered,
+	};
+}

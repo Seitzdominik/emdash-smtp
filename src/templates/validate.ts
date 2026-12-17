@@ -1,0 +1,240 @@
+/**
+ * Prüfung von Vorlagen und Manifesten. Dieselben Funktionen nutzen Admin, MCP und `validateBlocks` für andere
+ * Plugins (Produktfeld), damit überall dieselben Regeln gelten. Meldungen auf Deutsch, mit Ort (`bloecke[2]`).
+ */
+import { EDITOR_BLOCK_TYPES, type Block, type MailContent, type MailManifest, type Span } from "./types";
+import { catalogOf, isKnownUndt, placeholdersIn, type VarCatalog, type VarInfo } from "./vars";
+
+export interface Issue {
+	/** Ort, z. B. `betreff`, `bloecke[3].content[0]` */
+	at: string;
+	message: string;
+}
+
+export const MAX_BLOCKS = 80;
+export const MAX_TEXT = 5000;
+export const MAX_IMAGE_WIDTH = 536;
+
+const NOTICE_TONES = new Set(["info", "success", "warning"]);
+const URL_RE = /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i;
+const ONLY_PLACEHOLDER_RE = /^\{[A-Za-z][A-Za-z0-9_.]*\}$/;
+const MANIFEST_ID_RE = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+
+interface Scope {
+	catalog: VarCatalog;
+	/** items-Baustein: Felder des Eintrags für `{.feld}` */
+	item?: VarInfo;
+	issues: Issue[];
+}
+
+function push(scope: Scope, at: string, message: string) {
+	scope.issues.push({ at, message });
+}
+
+/** Platzhalter, die als Text eingesetzt werden dürfen */
+function checkText(scope: Scope, at: string, text: unknown, opts: { required?: boolean; singleLine?: boolean } = {}) {
+	if (typeof text !== "string") return push(scope, at, "Text fehlt.");
+	if (opts.required && !text.trim()) push(scope, at, "Darf nicht leer sein.");
+	if (text.length > MAX_TEXT) push(scope, at, `Höchstens ${MAX_TEXT} Zeichen.`);
+	if (opts.singleLine && /[\r\n]/.test(text)) push(scope, at, "Kein Zeilenumbruch erlaubt.");
+	for (const name of placeholdersIn(text)) {
+		if (name.startsWith(".")) {
+			const field = scope.item?.fields?.get(name.slice(1));
+			if (!field) push(scope, at, `Unbekannter Platzhalter {${name}}.`);
+			else if (field.kind !== "text") push(scope, at, `{${name}} ist kein Text.`);
+			continue;
+		}
+		if (name.startsWith("undt.")) {
+			if (!isKnownUndt(scope.catalog, name)) push(scope, at, `Unbekannter Platzhalter {${name}} (kein Feld der Firmendaten).`);
+			continue;
+		}
+		const v = scope.catalog.vars.get(name);
+		if (!v) push(scope, at, `Unbekannter Platzhalter {${name}}.`);
+		else if (v.kind === "bool") push(scope, at, `{${name}} ist ein Ja/Nein-Wert und nur als Bedingung nutzbar.`);
+		else if (v.kind === "items") push(scope, at, `{${name}} ist eine Liste von Einträgen und nur im Baustein Positionen nutzbar.`);
+	}
+}
+
+function checkUrl(scope: Scope, at: string, url: unknown, opts: { image?: boolean } = {}) {
+	if (typeof url !== "string" || !url.trim()) return push(scope, at, "Adresse fehlt.");
+	checkText(scope, at, url, { singleLine: true });
+	const literal = url.replace(/\{[^}]*\}/g, "x");
+	if (ONLY_PLACEHOLDER_RE.test(url)) return;
+	if (opts.image ? !/^https:\/\//i.test(literal) : !URL_RE.test(literal)) {
+		push(scope, at, opts.image ? "Bildadresse muss mit https:// beginnen." : "Link muss mit https://, http:// oder mailto: beginnen.");
+	}
+}
+
+function checkSpans(scope: Scope, at: string, spans: unknown) {
+	if (!Array.isArray(spans) || spans.length === 0) return push(scope, at, "Text fehlt.");
+	spans.forEach((s: Span, i) => {
+		const here = `${at}[${i}]`;
+		if (!s || typeof s !== "object") return push(scope, here, "Ungültiges Textstück.");
+		checkText(scope, here, s.text);
+		if (s.bold !== undefined && typeof s.bold !== "boolean") push(scope, here, "fett muss ja/nein sein.");
+		if (s.link !== undefined) checkUrl(scope, `${here}.link`, s.link);
+	});
+}
+
+function checkCondition(scope: Scope, at: string, when: unknown) {
+	if (when === undefined) return;
+	if (typeof when !== "string" || !when) return push(scope, at, "Bedingung ist leer.");
+	const name = when.startsWith("!") ? when.slice(1) : when;
+	if (name.startsWith("undt.") ? isKnownUndt(scope.catalog, name) : scope.catalog.vars.has(name) || scope.catalog.groups.has(name)) return;
+	push(scope, at, `Unbekannte Bedingung ${when}.`);
+}
+
+interface BlockRules {
+	allowed: ReadonlySet<string>;
+	required?: { known: Set<string>; seen: Map<string, number> };
+}
+
+function checkBlock(scope: Scope, at: string, block: Block, rules: BlockRules) {
+	if (!block || typeof block !== "object" || typeof block.type !== "string") return push(scope, at, "Ungültiger Baustein.");
+	if (!rules.allowed.has(block.type)) return push(scope, at, `Baustein „${block.type}“ ist hier nicht erlaubt.`);
+	checkCondition(scope, `${at}.when`, block.when);
+	switch (block.type) {
+		case "text":
+			return checkSpans(scope, `${at}.content`, block.content);
+		case "list": {
+			const hasItems = Array.isArray(block.items);
+			const hasFrom = typeof block.from === "string";
+			if (hasItems === hasFrom) return push(scope, at, "Liste braucht entweder Einträge oder eine Quelle (from).");
+			if (hasFrom) {
+				const v = scope.catalog.vars.get(block.from!);
+				if (!v || v.kind !== "textlist") push(scope, `${at}.from`, `${block.from} ist keine Textliste.`);
+				return;
+			}
+			if (!block.items!.length) push(scope, at, "Liste ist leer.");
+			block.items!.forEach((item, i) => checkSpans(scope, `${at}.items[${i}]`, item));
+			return;
+		}
+		case "image":
+			checkUrl(scope, `${at}.src`, block.src, { image: true });
+			checkText(scope, `${at}.alt`, block.alt, { required: true, singleLine: true });
+			if (block.link !== undefined) checkUrl(scope, `${at}.link`, block.link);
+			if (block.width !== undefined && !(Number.isInteger(block.width) && block.width >= 16 && block.width <= MAX_IMAGE_WIDTH)) {
+				push(scope, `${at}.width`, `Breite 16 bis ${MAX_IMAGE_WIDTH} px.`);
+			}
+			return;
+		case "button":
+			checkText(scope, `${at}.label`, block.label, { required: true, singleLine: true });
+			return checkUrl(scope, `${at}.url`, block.url);
+		case "notice":
+			if (!NOTICE_TONES.has(block.tone)) push(scope, `${at}.tone`, "Art: info, success oder warning.");
+			return checkSpans(scope, `${at}.content`, block.content);
+		case "steps":
+			if (!Array.isArray(block.items) || !block.items.length) return push(scope, at, "Mindestens ein Schritt.");
+			block.items.forEach((s, i) => {
+				checkText(scope, `${at}.items[${i}].title`, s?.title, { required: true, singleLine: true });
+				checkSpans(scope, `${at}.items[${i}].content`, s?.content);
+			});
+			return;
+		case "video":
+			checkUrl(scope, `${at}.url`, block.url);
+			checkUrl(scope, `${at}.thumbnail`, block.thumbnail, { image: true });
+			return checkText(scope, `${at}.title`, block.title, { required: true, singleLine: true });
+		case "divider":
+			return;
+		case "items": {
+			const v = scope.catalog.vars.get(block.from);
+			if (!v || v.kind !== "items") return push(scope, `${at}.from`, `${block.from} ist keine Liste von Einträgen.`);
+			const inner: Scope = { ...scope, item: v };
+			checkText(inner, `${at}.label`, block.label, { required: true });
+			if (block.detail !== undefined) checkText(inner, `${at}.detail`, block.detail);
+			if (block.amount !== undefined) checkText(inner, `${at}.amount`, block.amount, { singleLine: true });
+			(block.totals ?? []).forEach((t, i) => {
+				checkText(scope, `${at}.totals[${i}].label`, t?.label, { singleLine: true });
+				checkText(scope, `${at}.totals[${i}].value`, t?.value);
+			});
+			return;
+		}
+		case "required": {
+			if (!rules.required) return push(scope, at, "Pflichtbaustein ist hier nicht erlaubt.");
+			if (!rules.required.known.has(block.id)) return push(scope, at, `Unbekannter Pflichtbaustein ${block.id}.`);
+			rules.required.seen.set(block.id, (rules.required.seen.get(block.id) ?? 0) + 1);
+			return;
+		}
+		default:
+			push(scope, at, `Unbekannter Baustein „${(block as { type: string }).type}“.`);
+	}
+}
+
+const TEMPLATE_TYPES = new Set<string>([...EDITOR_BLOCK_TYPES, "required"]);
+const REQUIRED_CONTENT_TYPES = new Set<string>([...EDITOR_BLOCK_TYPES, "items"]);
+
+export interface ValidateOptions {
+	/** Felder der Firmendaten; ohne Angabe gilt jedes `undt.<feld>` */
+	undtKeys?: Iterable<string> | null;
+}
+
+/** Eine Vorlage (Betreff, Vorschautext, Bausteine) gegen ihr Manifest prüfen. */
+export function validateContent(content: unknown, manifest: MailManifest, opts: ValidateOptions = {}): Issue[] {
+	const scope: Scope = { catalog: catalogOf(manifest, opts.undtKeys ?? null), issues: [] };
+	const c = content as MailContent | null;
+	if (!c || typeof c !== "object") return [{ at: "", message: "Vorlage fehlt." }];
+	checkText(scope, "betreff", c.betreff, { required: true, singleLine: true });
+	checkText(scope, "vorschau", c.vorschau ?? "", { singleLine: true });
+	if (!Array.isArray(c.bloecke)) return [...scope.issues, { at: "bloecke", message: "Bausteine fehlen." }];
+	if (c.bloecke.length > MAX_BLOCKS) push(scope, "bloecke", `Höchstens ${MAX_BLOCKS} Bausteine.`);
+	const required = { known: new Set(manifest.bausteine.map((b) => b.name)), seen: new Map<string, number>() };
+	c.bloecke.forEach((b, i) => checkBlock(scope, `bloecke[${i}]`, b, { allowed: TEMPLATE_TYPES, required }));
+	for (const r of manifest.bausteine) {
+		const n = required.seen.get(r.name) ?? 0;
+		if (n === 0) push(scope, "bloecke", `Pflichtbaustein „${r.titel}“ fehlt.`);
+		if (n > 1) push(scope, "bloecke", `Pflichtbaustein „${r.titel}“ steht ${n}-mal in der Vorlage.`);
+	}
+	return scope.issues;
+}
+
+/**
+ * Freie Bausteine ohne Pflichtbausteine prüfen, z. B. den Zusatz am Produkt. `manifest` liefert die erlaubten
+ * Platzhalter.
+ */
+export function validateBlocks(blocks: unknown, manifest: Pick<MailManifest, "variablen">, opts: ValidateOptions = {}): Issue[] {
+	const scope: Scope = { catalog: catalogOf(manifest, opts.undtKeys ?? null), issues: [] };
+	if (!Array.isArray(blocks)) return [{ at: "bloecke", message: "Bausteine fehlen." }];
+	if (blocks.length > MAX_BLOCKS) push(scope, "bloecke", `Höchstens ${MAX_BLOCKS} Bausteine.`);
+	blocks.forEach((b, i) => checkBlock(scope, `bloecke[${i}]`, b, { allowed: new Set(EDITOR_BLOCK_TYPES) }));
+	return scope.issues;
+}
+
+/** Ein Manifest prüfen (Aufbau, Standardtexte in beiden Formen, Pflichtbausteine). */
+export function validateManifest(manifest: unknown): Issue[] {
+	const issues: Issue[] = [];
+	const m = manifest as MailManifest | null;
+	if (!m || typeof m !== "object") return [{ at: "", message: "Manifest fehlt." }];
+	if (typeof m.id !== "string" || !MANIFEST_ID_RE.test(m.id)) issues.push({ at: "id", message: "ID im Format <plugin>.<name> (klein, Bindestriche)." });
+	for (const key of ["plugin", "version", "titel", "beschreibung", "empfaenger"] as const) {
+		if (typeof m[key] !== "string" || !m[key]) issues.push({ at: key, message: `${key} fehlt.` });
+	}
+	if (!Array.isArray(m.variablen)) issues.push({ at: "variablen", message: "variablen fehlt." });
+	if (!Array.isArray(m.bausteine)) issues.push({ at: "bausteine", message: "bausteine fehlt." });
+	if (!m.standard?.du) issues.push({ at: "standard.du", message: "Standardtext in Du-Form fehlt." });
+	if (m.empfaenger === "kunde" && !m.standard?.sie) issues.push({ at: "standard.sie", message: "Mails an Kund:innen brauchen auch die Sie-Form." });
+	if (issues.length) return issues;
+
+	const names = new Set<string>();
+	for (const v of m.variablen) {
+		if (names.has(v.name)) issues.push({ at: `variablen.${v.name}`, message: "Doppelt." });
+		names.add(v.name);
+		if (v.name.startsWith("undt.") || v.name.startsWith("seite.")) issues.push({ at: `variablen.${v.name}`, message: "undt.* und seite.* sind vorgegeben." });
+	}
+	const catalog = catalogOf(m);
+	for (const r of m.bausteine) {
+		for (const form of ["du", "sie"] as const) {
+			const blocks = r.inhalt?.[form];
+			if (form === "sie" && blocks === undefined) continue;
+			const scope: Scope = { catalog, issues: [] };
+			if (!Array.isArray(blocks) || !blocks.length) scope.issues.push({ at: "", message: "Inhalt fehlt." });
+			else blocks.forEach((b, i) => checkBlock(scope, `[${i}]`, b, { allowed: REQUIRED_CONTENT_TYPES }));
+			issues.push(...scope.issues.map((x) => ({ at: `bausteine.${r.name}.inhalt.${form}${x.at}`, message: x.message })));
+		}
+	}
+	for (const form of ["du", "sie"] as const) {
+		const content = m.standard[form];
+		if (!content) continue;
+		issues.push(...validateContent(content, m).map((x) => ({ at: `standard.${form}.${x.at}`, message: x.message })));
+	}
+	return issues;
+}

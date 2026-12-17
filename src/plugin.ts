@@ -19,6 +19,11 @@ import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine
 import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
 import { ADMIN_PAGES, CAPABILITIES, KV_CONFIG_KEY, PLUGIN_ID, VERSION } from "./meta";
 import { isEmail } from "./engine/config";
+import { previewTemplate, sendTemplateWith } from "./templates/api";
+import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, rejectedManifests } from "./templates/registry";
+import { LAYOUT_VERSION } from "./templates/render";
+import { SAMPLE_ID } from "./templates/sample";
+import type { Anrede, MailManifest, TemplateSettings } from "./templates/types";
 
 /** Rollenstufe Administrator in EmDash (@emdash-cms/auth Role.ADMIN). */
 const ROLE_ADMIN = 50;
@@ -75,7 +80,56 @@ export async function adminState(ctx: PluginContext) {
 
 export type AdminState = Awaited<ReturnType<typeof adminState>>;
 
-export function createPlugin(): ResolvedPlugin {
+// ------------------------------------------------------------------ Vorlagen (0.2)
+
+async function loadTemplateSettings(ctx: PluginContext): Promise<{ settings: TemplateSettings; revision: string | null }> {
+	const v = await ctx.kv.getVersioned<unknown>(KV_TEMPLATE_SETTINGS);
+	return { settings: asTemplateSettings(v?.value), revision: v?.revision ?? null };
+}
+
+function manifestSummary(m: MailManifest) {
+	return {
+		id: m.id,
+		plugin: m.plugin,
+		version: m.version,
+		titel: m.titel,
+		beschreibung: m.beschreibung,
+		empfaenger: m.empfaenger,
+		anhaenge: [...(m.anhaenge ?? [])],
+		variablen: m.variablen.map((v) => ({ name: v.name, beschreibung: v.beschreibung })),
+		bausteine: m.bausteine.map((b) => ({ name: b.name, titel: b.titel })),
+		formen: m.standard.sie ? ["du", "sie"] : ["du"],
+	};
+}
+
+/** Zustand der Vorlagen für die Admin-Seite */
+export async function templatesState(ctx: PluginContext) {
+	const { settings, revision } = await loadTemplateSettings(ctx);
+	return {
+		ok: true as const,
+		layoutVersion: LAYOUT_VERSION,
+		sampleId: SAMPLE_ID,
+		settings,
+		revision,
+		mails: listManifests().map(manifestSummary),
+		rejected: rejectedManifests(),
+	};
+}
+
+export type TemplatesState = Awaited<ReturnType<typeof templatesState>>;
+
+function anredeOf(value: unknown): Anrede | undefined {
+	return value === "du" || value === "sie" ? value : undefined;
+}
+
+export interface PluginOptions {
+	/** Mail-Manifeste anderer Plugins (aus astro.config: smtpMailer({ templates })) */
+	templates?: unknown;
+}
+
+export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
+	const rejected = registerManifests(options.templates);
+	if (rejected.length) console.warn(`[smtp] ${rejected.length} Mail-Vorlage(n) nicht geladen: ${rejected.map((r) => r.id).join(", ")}`);
 	return definePlugin({
 		id: PLUGIN_ID,
 		version: VERSION,
@@ -111,6 +165,85 @@ export function createPlugin(): ResolvedPlugin {
 			},
 		},
 		routes: {
+			"admin/templates": {
+				permission: PERMISSION,
+				handler: async (ctx) => (isAdmin(ctx) ? templatesState(ctx) : ADMIN_ONLY),
+			},
+			"admin/template-settings": {
+				permission: PERMISSION,
+				methods: ["POST"],
+				handler: async (ctx) => {
+					if (!isAdmin(ctx)) return ADMIN_ONLY;
+					const input = (ctx.input ?? {}) as { settings?: Partial<TemplateSettings>; revision?: unknown };
+					const { settings: previous, revision } = await loadTemplateSettings(ctx);
+					if ((input.revision ?? null) !== revision) return { ok: false, error: "CONFLICT", message: "Jemand hat die Einstellungen inzwischen geändert. Bitte die Seite neu laden." };
+					const s = input.settings ?? {};
+					const next = asTemplateSettings({ ...previous, anrede: s.anrede ?? previous.anrede, logo: s.logo ?? previous.logo, background: s.background ?? previous.background, updatedAt: new Date().toISOString(), updatedBy: by(ctx) });
+					const write = await ctx.kv.compareAndSet(KV_TEMPLATE_SETTINGS, revision, next);
+					if (!write.applied) return { ok: false, error: "CONFLICT", message: "Jemand hat die Einstellungen inzwischen geändert. Bitte die Seite neu laden." };
+					const changed = [
+						previous.anrede !== next.anrede ? `Anrede ${next.anrede === "sie" ? "Sie" : "Du"}` : "",
+						previous.logo !== next.logo ? `Logo ${next.logo === "center" ? "mittig" : "links"}` : "",
+						previous.background !== next.background ? `Hintergrund ${next.background === "tinted" ? "getönt" : "hell"}` : "",
+					].filter(Boolean);
+					if (changed.length) await audit(logStore(ctx), { action: "layout_saved", by: by(ctx), message: `Mail-Layout geändert: ${changed.join(", ")}` });
+					return templatesState(ctx);
+				},
+			},
+			"admin/template-preview": {
+				permission: PERMISSION,
+				methods: ["POST"],
+				handler: async (ctx) => {
+					if (!isAdmin(ctx)) return ADMIN_ONLY;
+					const input = (ctx.input ?? {}) as { id?: unknown; anrede?: unknown; settings?: Partial<TemplateSettings> };
+					const id = typeof input.id === "string" ? input.id : SAMPLE_ID;
+					const { settings } = await loadTemplateSettings(ctx);
+					// Ungespeicherte Schalter aus dem Formular in der Vorschau zeigen
+					const preview = asTemplateSettings({ ...settings, ...(input.settings ?? {}) });
+					try {
+						const r = await previewTemplate(id, { settings: preview, anrede: anredeOf(input.anrede) ?? preview.anrede, origin: ctx.site?.url || null, log: ctx.log });
+						return { ok: true, subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, bytes: new TextEncoder().encode(r.html).length, layoutVersion: r.layoutVersion, manifestVersion: r.manifestVersion, anrede: r.anrede };
+					} catch (error) {
+						const e = classifySmtpError(error);
+						return { ok: false, error: "PREVIEW_FAILED", message: e.detail ? `${e.message} (${e.detail})` : e.message };
+					}
+				},
+			},
+			"admin/template-test": {
+				permission: PERMISSION,
+				methods: ["POST"],
+				handler: async (ctx) => {
+					if (!isAdmin(ctx)) return ADMIN_ONLY;
+					const input = (ctx.input ?? {}) as { id?: unknown; to?: unknown; anrede?: unknown };
+					const id = typeof input.id === "string" ? input.id : SAMPLE_ID;
+					const to = typeof input.to === "string" ? input.to.trim().toLowerCase() : "";
+					if (!isEmail(to)) return { ok: false, error: "INVALID", message: "Bitte eine gültige Empfängeradresse eintragen." };
+					const now = new Date();
+					const slot = takeSlot(await ctx.kv.get<unknown>(TEST_RATE_KEY), now);
+					if (!slot) return { ok: false, error: "RATE_LIMIT", message: `Höchstens ${TEST_LIMIT_PER_HOUR} Testmails pro Stunde. Bitte später noch einmal.` };
+					await ctx.kv.set(TEST_RATE_KEY, slot);
+					const { stored } = await loadStored(ctx);
+					const resolved = await resolveConfig(stored, env);
+					if (!resolved.config) return { ok: false, error: "SEND_FAILED", kind: "config", message: resolved.problem ? "Das Passwort im Admin lässt sich nicht lesen. Bitte neu eintragen." : KIND_MESSAGES.config };
+					const { settings } = await loadTemplateSettings(ctx);
+					const anrede = anredeOf(input.anrede) ?? settings.anrede;
+					const t0 = Date.now();
+					const session = createSession(resolved.config, { log: ctx.log });
+					try {
+						const r = await previewTemplate(id, { settings, anrede, origin: ctx.site?.url || null, log: ctx.log });
+						await session.send({ to, subject: `[Test] ${r.subject}`, text: r.text, html: r.html });
+						const totalMs = Date.now() - t0;
+						await audit(logStore(ctx), { action: "test_ok", by: by(ctx), message: `Testmail ${id} (${anrede === "sie" ? "Sie" : "Du"}, ${r.layoutVersion}) gesendet`, source: resolved.source, ms: totalMs });
+						return { ok: true, totalMs, layoutVersion: r.layoutVersion };
+					} catch (error) {
+						const e = classifySmtpError(error);
+						await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${id} fehlgeschlagen: ${e.message}`, source: resolved.source, kind: e.kind, ms: Date.now() - t0 });
+						return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail };
+					} finally {
+						await session.close();
+					}
+				},
+			},
 			"admin/state": {
 				permission: PERMISSION,
 				handler: async (ctx) => (isAdmin(ctx) ? adminState(ctx) : ADMIN_ONLY),

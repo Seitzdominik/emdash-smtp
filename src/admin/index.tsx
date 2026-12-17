@@ -13,6 +13,7 @@ import { PORT_LABELS, PORTS, presetFor, type Preset } from "../engine/presets";
 import type { AdminState } from "../plugin";
 import { PLUGIN_ID } from "../meta";
 import { ADMIN_CSS } from "./styles";
+import { MailsCard } from "./mails";
 
 const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
 
@@ -36,6 +37,7 @@ const KIND_TITLE: Record<string, string> = {
 	recipient: "Empfänger abgelehnt",
 	message: "Mail abgelehnt",
 	config: "Nicht eingerichtet",
+	template: "Vorlage passt nicht",
 	unknown: "Versand fehlgeschlagen",
 };
 
@@ -122,6 +124,7 @@ function SmtpPage() {
 			<Problems state={state} />
 			<CredentialsCard state={state} onSaved={setState} />
 			<TestCard state={state} onDone={load} />
+			<MailsCard ready={state.active.ready} testLimit={state.testLimitPerHour} onLog={load} />
 			<LogCard log={state.log} />
 		</div>
 	);

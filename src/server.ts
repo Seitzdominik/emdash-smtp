@@ -23,11 +23,19 @@ import { asStored, resolveConfig, type Env, type Problem, type Source, type Stor
 import { SmtpError } from "./engine/errors";
 import { createSession, type Connect, type MailLog, type MailMessage, type SendTiming, type SmtpSession } from "./engine/transport";
 import { PLUGIN_ID, SETTING_KEY } from "./meta";
+import { sendTemplateWith, type TemplateContext, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
 
 export type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "./engine/transport";
 export type { Problem, Source } from "./engine/config";
 export { classifySmtpError, SmtpError, type SmtpErrorKind } from "./engine/errors";
 export { MAX_ATTACHMENT_BYTES } from "./engine/transport";
+
+// Vorlagen (0.2)
+export { previewTemplate, renderTemplate, type RenderedTemplate, type TemplateContext, type TemplateMeta, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
+export { LAYOUT_VERSION } from "./templates/render";
+export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";
+export { exampleVars, checkVars } from "./templates/vars";
+export type * from "./templates/types";
 export { PLUGIN_ID } from "./meta";
 
 export interface SmtpOptions {
@@ -94,4 +102,25 @@ export async function withSmtpSession<T>(task: (smtp: SmtpSession) => Promise<T>
 /** Eine Mail mit eigener Verbindung. */
 export async function sendMail(message: MailMessage, options: SmtpOptions = {}): Promise<SendTiming> {
 	return withSmtpSession((s) => s.send(message), options);
+}
+
+export interface SendTemplateOptions extends SmtpOptions, Omit<TemplateContext, "log"> {
+	/** Offene Sitzung (withSmtpSession) mitbenutzen; sonst eigene Verbindung */
+	session?: SmtpSession;
+}
+
+/**
+ * Mail aus einer Vorlage verschicken.
+ *
+ *   const r = await sendTemplate("commerce.order-confirmation", { to, vars, attachments, fallback }, { log: ctx.log });
+ *   // r.templateId, r.templateVersion, r.manifestVersion, r.layoutVersion → an der Bestellung speichern
+ *
+ * Passen die Variablen nicht zum Manifest, geht `fallback` raus (Log-Warnung mit Variablennamen, ohne Werte);
+ * ohne Fallback wirft die Funktion SmtpError("template").
+ */
+export async function sendTemplate(id: string, input: TemplateSendInput, options: SendTemplateOptions = {}): Promise<TemplateSendResult> {
+	const log = options.log === null ? null : (options.log ?? consoleLog);
+	const ctx: TemplateContext = { ...options, log };
+	if (options.session) return sendTemplateWith(options.session, id, input, ctx);
+	return withSmtpSession((s) => sendTemplateWith(s, id, input, ctx), options);
 }

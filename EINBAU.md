@@ -122,6 +122,60 @@ const status = await smtpStatus(); // { ready, source: "admin" | "secrets" | nul
   Live prüfbar mit `npx wrangler tail`.
 - Läuft auch ohne Anfrage (Cron): Die Zugangsdaten kommen über `getPluginSetting()` aus der Datenbank des Workers.
 
+## 7. Mails aus Vorlagen (ab 0.2)
+
+Plugins beschreiben ihre Mails als **Manifest** (reine Daten) und geben sie in `astro.config.mjs` mit:
+
+```js
+import { smtpMailer } from "emdash-smtp";
+import { commerceEmails } from "emdash-commerce/emails";
+
+plugins: [smtpMailer({ templates: [...commerceEmails] }), designSystem(), firmendaten(), commerce()],
+```
+
+Versand aus dem Plugin:
+
+```ts
+import { sendTemplate } from "emdash-smtp/server";
+
+const sent = await sendTemplate("commerce.order-confirmation", {
+	to: kunde.email,
+	vars: { kunde: { vorname: "Kim" }, bestellung: { nummer: "2026-00042", positionen: [...] } },
+	attachments: [rechnungPdf],
+	fallback: { subject, text, html }, // optional: geht raus, wenn Vorlage und Daten nicht passen
+}, { log: ctx.log, manifest: commerceEmails[0] /* optional, falls nicht registriert */ });
+
+// Im eigenen Mail-Log speichern, mit welcher Fassung die Mail ging:
+sent.templateId, sent.templateVersion, sent.manifestVersion, sent.layoutVersion, sent.anrede, sent.usedFallback
+```
+
+Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
+
+```ts
+{
+	id: "commerce.order-confirmation",   // <plugin>.<name>, fest
+	plugin: "emdash-commerce", version: "commerce-0.6.1",
+	titel: "Bestellbestätigung", beschreibung: "Nach der Zahlung", empfaenger: "kunde",
+	variablen: [{ name: "kunde.vorname", beschreibung: "Vorname", beispiel: "Kim", optional: true }, …],
+	bausteine: [{ name: "bestellung.positionen", titel: "Bestellübersicht", beschreibung: "…",
+		inhalt: { du: [{ type: "items", from: "bestellung.positionen", label: "{.titel}", amount: "{.betrag}" }] } }],
+	standard: {
+		du:  { betreff: "Deine Bestellung {bestellung.nummer}", vorschau: "…", bloecke: [
+			{ type: "text", when: "kunde.vorname", content: [{ text: "Hallo {kunde.vorname}," }] },
+			{ type: "required", id: "bestellung.positionen" }, … ] },
+		sie: { … },                         // Pflicht bei Mails an Kund:innen
+	},
+}
+```
+
+- Platzhalter `{gruppe.feld}`; `{undt.*}` aus den Firmendaten, `{seite.name}` und `{seite.url}` immer da.
+  Werte bleiben neutral (keine Du/Sie-Sätze in Variablen); die Anrede steckt in den Texten.
+- `when: "anmeldung"` zeigt einen Baustein nur, wenn der Wert gesetzt ist, `"!anmeldung"` nur, wenn nicht.
+- Die Prüfung läuft beim Laden des Manifests und bei jedem Versand. Ein falsches Manifest steht mit Grund auf der
+  Seite „SMTP-Versand“ unter „E-Mail-Layout“.
+- Anrede, Logo-Position und Hintergrund stellen Admins auf derselben Seite ein. Vorschau und Testmail nutzen
+  die Beispielwerte aus dem Manifest.
+
 ## Datenschutz
 
 In die Datenschutzerklärung gehört der Mail-Anbieter (SMTP-Server) als Empfänger der Daten, die per Mail

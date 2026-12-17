@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0 (2026-12-17)
+
+Mail-Vorlagen, Teil 1: festes Layout und Versand aus Vorlagen. Texte bearbeiten kommt mit 0.2.1.
+
+- **Layout** `layout-1` für alle Mails aus Vorlagen: 600 px, Tabellen und Inline-Stile, Outlook-Button (VML),
+  Vorschautext, Dunkelmodus (`prefers-color-scheme`, Outlook.com), unter 100 KB (Gmail kürzt sonst).
+  Farben, Schrift, Rundungen und Logo (hell und dunkel) aus `emdash-design-system`, Fußzeile mit Pflichtangaben
+  aus `emdash-firmendaten`. Beides optional; ohne sie gibt es ein neutrales Layout mit dem Seitennamen.
+- **Bausteine** als JSON: Text, Liste, Bild, Button, Hinweis (Info/Erfolg/Warnung), Schritte, Video (Vorschaubild
+  mit Link), Trennlinie, Positionen mit Summen, Pflichtbaustein. Jeder Baustein kann eine Bedingung haben.
+  Daraus entsteht auch die **Textversion**.
+- **Manifeste**: Plugins beschreiben ihre Mails als Daten (ID, Empfänger, Variablen, Pflichtbausteine,
+  Standardtext Du und Sie) und geben sie über `smtpMailer({ templates })` in `astro.config` mit. Ungültige
+  Manifeste werden mit Grund auf der Admin-Seite angezeigt und nicht geladen.
+- **Prüfung** auf dem Server: unbekannte Platzhalter, Firmendaten-Felder, die es nicht gibt, Ja/Nein-Werte im
+  Text, fehlende oder doppelte Pflichtbausteine, Links nur `https`/`http`/`mailto`, Bilder nur `https`.
+  Werte werden immer escaped.
+- **`sendTemplate(id, { to, vars, attachments, extras, fallback })`** in `emdash-smtp/server`, dazu
+  `renderTemplate` und `previewTemplate`. Gibt `templateId`, `templateVersion`, `manifestVersion` und
+  `layoutVersion` zurück, damit das aufrufende Plugin speichert, mit welcher Fassung eine Mail ging. Passen die
+  Daten nicht, geht der Fallback raus; das Log nennt dann nur Variablennamen, nie Werte.
+- Admin-Karte **E-Mail-Layout**: Anrede Du/Sie, Logo links/mittig, Hintergrund hell/getönt (nur Admins, mit
+  Protokoll und Schutz vor gleichzeitigen Änderungen), Vorschau jeder registrierten Mail mit Beispieldaten,
+  Textversion, Testmail (zählt zur Grenze von 10 pro Stunde). Mustermail `smtp.muster` mit allen Bausteinen.
+- Optionale Peers `emdash-design-system` ≥ 0.2.1 und `emdash-firmendaten` ≥ 0.2.0.
+
 ## 0.1.0 (2026-12-15)
 
 Erste Fassung als Paket. Ersetzt die lokale Kopie `src/plugins/smtp-mailer` in den Projekten; Plugin-ID

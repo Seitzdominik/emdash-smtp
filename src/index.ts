@@ -10,8 +10,20 @@
  */
 import type { PluginDescriptor } from "emdash";
 import { ADMIN_PAGES, CAPABILITIES, PLUGIN_ID, VERSION } from "./meta";
+import type { MailManifest } from "./templates/types";
 
-export function smtpMailer(): PluginDescriptor {
+export type { MailManifest, MailContent, Block, Span } from "./templates/types";
+
+export interface SmtpMailerOptions {
+	/**
+	 * Mail-Vorlagen anderer Plugins (reine Daten), z. B.
+	 *   import { commerceEmails } from "emdash-commerce/emails";
+	 *   smtpMailer({ templates: [...commerceEmails] })
+	 */
+	templates?: readonly MailManifest[];
+}
+
+export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
 	return {
 		id: PLUGIN_ID,
 		displayName: "SMTP-Versand",
@@ -23,6 +35,8 @@ export function smtpMailer(): PluginDescriptor {
 		format: "native",
 		capabilities: [...CAPABILITIES],
 		storage: { log: { indexes: ["at", "action"] } },
+		// EmDash übergibt options als JSON an createPlugin() (nur reine Daten)
+		options: { templates: JSON.parse(JSON.stringify(options.templates ?? [])) },
 	} as PluginDescriptor;
 }
 

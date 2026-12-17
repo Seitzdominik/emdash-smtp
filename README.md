@@ -8,6 +8,8 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
 - Vorlagen für Proton, IONOS, Strato, Gmail. Testmail mit verständlicher Fehlermeldung und gemessener Dauer.
 - Protokoll jeder Änderung (wer, wann, welche Felder; nie das Passwort).
 - `emdash-smtp/server`: `sendMail()` und `withSmtpSession()` mit Anhängen für andere Plugins (z. B. Rechnungen).
+- Mail-Vorlagen (ab 0.2): ein festes Layout aus Design System und Firmendaten für alle Plugins, Bausteine als
+  JSON, Du/Sie, Textversion, `sendTemplate()`. Plugins melden ihre Mails als Manifest an.
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
 

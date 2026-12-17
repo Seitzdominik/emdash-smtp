@@ -105,6 +105,42 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		for (let i = 0; i < 10; i++) await call("admin/test", ctx, { to: "a@example.org" });
 		expect(await call("admin/test", ctx, { to: "a@example.org" })).toMatchObject({ ok: false, error: "RATE_LIMIT" });
 	});
+
+	it("Vorlagen-Routen: kein Passwort, Testmails teilen sich die Grenze, Protokoll ohne Empfänger", async () => {
+		const { ctx, kv, logs } = fakeCtx();
+		await call("admin/save", ctx, { config: { host: "smtp.ionos.de", port: 465, user: "info@example.com", password: PASSWORD, from: "", fromName: "", replyTo: "" }, revision: null });
+		const sealed = (kv.get(KV_CONFIG_KEY)!.value as { password: string }).password;
+		const outputs: unknown[] = [];
+		const state = (await call("admin/templates", ctx)) as { ok: boolean; mails: { id: string }[]; revision: string | null };
+		outputs.push(state);
+		expect(state.mails.map((m) => m.id)).toContain("smtp.muster");
+		const preview = (await call("admin/template-preview", ctx, { id: "smtp.muster", anrede: "sie" })) as { ok: boolean; html: string; subject: string };
+		expect(preview.ok).toBe(true);
+		expect(preview.html).toContain("<!DOCTYPE html>");
+		outputs.push(preview);
+		outputs.push(await call("admin/template-settings", ctx, { settings: { anrede: "sie", background: "tinted" }, revision: state.revision }));
+		// Alte Revision: Konflikt statt Überschreiben
+		expect(await call("admin/template-settings", ctx, { settings: { anrede: "du" }, revision: state.revision })).toMatchObject({ ok: false, error: "CONFLICT" });
+		for (let i = 0; i < 9; i++) outputs.push(await call("admin/template-test", ctx, { id: "smtp.muster", to: "kim@example.org" }));
+		outputs.push(await call("admin/test", ctx, { to: "kim@example.org" }));
+		expect(await call("admin/template-test", ctx, { id: "smtp.muster", to: "kim@example.org" })).toMatchObject({ ok: false, error: "RATE_LIMIT" });
+
+		const all = JSON.stringify({ outputs, logs });
+		expect(all).not.toContain(PASSWORD);
+		expect(all).not.toContain(sealed);
+		expect(JSON.stringify(logs)).not.toContain("kim@example.org");
+		expect(logs.find((l) => l.action === "layout_saved")?.message).toBe("Mail-Layout geändert: Anrede Sie, Hintergrund getönt");
+		expect(logs.filter((l) => l.action === "test_failed").length).toBe(10);
+	});
+
+	it("Manifeste aus den Optionen werden geladen, ungültige gemeldet", async () => {
+		const p = createPlugin({ templates: [{ id: "kaputt" }] }) as unknown as { routes: Record<string, Route> };
+		const { ctx } = fakeCtx();
+		ctx.input = null;
+		const s = (await p.routes["admin/templates"]!.handler(ctx as never)) as { rejected: { id: string }[] };
+		expect(s.rejected.map((r) => r.id)).toEqual(["kaputt"]);
+		createPlugin();
+	});
 });
 
 // ------------------------------------------------------------------ EmDash selbst
