@@ -179,8 +179,10 @@ export interface TemplateSettings {
 	anrede: Anrede;
 	logo: LogoPosition;
 	background: Background;
+	/** EmDash-eigene Mails (Anmeldelink, Einladung, Registrierung) im Layout verschicken (ab 0.2.2) */
+	systemMails: boolean;
 	updatedAt: string | null;
 	updatedBy: string | null;
 }
 
-export const DEFAULT_TEMPLATE_SETTINGS: TemplateSettings = { v: 1, anrede: "du", logo: "left", background: "light", updatedAt: null, updatedBy: null };
+export const DEFAULT_TEMPLATE_SETTINGS: TemplateSettings = { v: 1, anrede: "du", logo: "left", background: "light", systemMails: true, updatedAt: null, updatedBy: null };

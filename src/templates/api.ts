@@ -9,7 +9,8 @@ import { SmtpError } from "../engine/errors";
 import type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "../engine/transport";
 import { loadBrand, type MailBrand } from "./brand";
 import { getManifest, asTemplateSettings, TEMPLATE_SETTING_KEY } from "./registry";
-import { renderMail, type RenderedMail } from "./render";
+import { renderMail, type ExtraGroup, type RenderedMail } from "./render";
+import { productParts, withProductVars, type ProductMailInput } from "./product";
 import { SAMPLE_ID } from "./sample";
 import { asOverrides, customContent, MAIL_SETTING_PREFIX, standardContent } from "./custom";
 import type { Anrede, Block, MailContent, MailManifest, TemplateSettings } from "./types";
@@ -88,24 +89,47 @@ async function prepare(id: string, ctx: TemplateContext) {
  * Vorlage mit Variablen rendern, ohne zu verschicken. Wirft SmtpError("template"), wenn die Variablen nicht
  * zum Manifest passen (Meldung nennt Namen, nie Werte).
  */
-export async function renderTemplate(id: string, vars: unknown, ctx: TemplateContext & { extras?: Block[][] } = {}): Promise<RenderedTemplate> {
-	const { manifest, settings, brand, anrede, content, templateVersion } = await prepare(id, ctx);
-	const problems = checkVars(manifest, vars);
+export interface RenderOptions {
+	/** Zusätzliche Bausteine (ungültige entfallen mit Warnung) */
+	extras?: Array<Block[] | ExtraGroup>;
+	/** Produkte der Bestellung (Feld „E-Mails“): Zusätze und ggf. eigene Bestellbestätigung */
+	products?: readonly ProductMailInput[];
+}
+
+export async function renderTemplate(id: string, vars: unknown, ctx: TemplateContext & RenderOptions = {}): Promise<RenderedTemplate> {
+	const prepared = await prepare(id, ctx);
+	const { settings, brand, anrede } = prepared;
+	let { manifest, content, templateVersion } = prepared;
+	const warn = (message: string, data: Record<string, unknown>) => ctx.log?.warn(message, data);
+	let vs = { ...(vars as Record<string, unknown>) };
+	const extras: Array<Block[] | ExtraGroup> = [];
+	if (ctx.products?.length && !ctx.draft) {
+		const parts = productParts(ctx.products, manifest, anrede, { undtKeys: brand.undtKeys, warn });
+		if (parts.content) {
+			// Eigene Bestellbestätigung des einzigen Produkts ersetzt Standard und Zusätze
+			manifest = withProductVars(manifest);
+			content = parts.content;
+			templateVersion = "produkt";
+			vs = { ...vs, produkt: { titel: ctx.products[0]!.produkt?.titel ?? "", url: ctx.products[0]!.produkt?.url ?? "" } };
+		} else extras.push(...parts.extras);
+	}
+	const problems = checkVars(manifest, vs);
 	if (problems.length) throw new SmtpError("template", problems.slice(0, 5).join("; "), `Die Variablen passen nicht zur Vorlage ${id}: ${problems.slice(0, 5).join("; ")}`);
 	const issues = validateContent(content, manifest, { undtKeys: brand.undtKeys });
 	if (issues.length) throw new SmtpError("template", issues.slice(0, 3).map((i) => `${i.at}: ${i.message}`).join("; "));
-	const extras = (ctx.extras ?? []).filter((x) => {
-		const bad = validateBlocks(x, manifest, { undtKeys: brand.undtKeys });
-		if (bad.length) ctx.log?.warn("Zusatz übersprungen (ungültig)", { templateId: id, issue: `${bad[0]!.at}: ${bad[0]!.message}` });
-		return !bad.length;
-	});
-	const vs = { ...(vars as Record<string, unknown>), seite: { name: brand.siteName, url: brand.origin ?? "", ...((vars as { seite?: object }).seite ?? {}) } };
+	for (const x of ctx.extras ?? []) {
+		const g = Array.isArray(x) ? { blocks: x } : x;
+		const bad = validateBlocks(g.blocks, g.vars && "produkt" in g.vars ? withProductVars(manifest) : manifest, { undtKeys: brand.undtKeys });
+		if (bad.length) warn("Zusatz übersprungen (ungültig)", { templateId: id, issue: `${bad[0]!.at}: ${bad[0]!.message}` });
+		else extras.push(x);
+	}
+	vs = { ...vs, seite: { name: brand.siteName, url: brand.origin ?? "", ...((vars as { seite?: object }).seite ?? {}) } };
 	const rendered = renderMail({ manifest, content, vars: vs, brand, settings, anrede, extras });
 	return { ...rendered, templateId: id, templateVersion, manifestVersion: manifest.version, layoutVersion: rendered.layoutVersion, anrede };
 }
 
 /** Vorschau mit Beispieldaten aus dem Manifest */
-export async function previewTemplate(id: string, ctx: TemplateContext = {}): Promise<RenderedTemplate> {
+export async function previewTemplate(id: string, ctx: TemplateContext & RenderOptions = {}): Promise<RenderedTemplate> {
 	const manifest = ctx.manifest ?? getManifest(id);
 	if (!manifest) throw new SmtpError("template", `Vorlage ${id} ist nicht registriert`);
 	const brand = ctx.brand ?? (await loadBrand({ origin: ctx.origin, log: ctx.log ?? null }));
@@ -121,8 +145,14 @@ export interface TemplateSendInput {
 	replyTo?: string;
 	vars: unknown;
 	attachments?: MailAttachment[];
-	/** Zusätzliche Bausteine (z. B. Zusätze der Produkte), werden geprüft; ungültige entfallen */
-	extras?: Block[][];
+	/** Zusätzliche Bausteine, werden geprüft; ungültige entfallen */
+	extras?: Array<Block[] | ExtraGroup>;
+	/**
+	 * Produkte der Bestellung in Warenkorb-Reihenfolge mit dem Wert ihres Felds „E-Mails“. Zusätze kommen nach dem
+	 * Inhalt; bei genau einem Produkt mit eingeschalteter eigener Bestellbestätigung ersetzt diese den Text
+	 * (templateVersion "produkt"). Pflichtbausteine bleiben in jedem Fall.
+	 */
+	products?: readonly ProductMailInput[];
 	/**
 	 * Fertige Mail für den Notfall: geht raus, wenn die Vorlage fehlt oder nicht zu den Daten passt. Ohne
 	 * Fallback wird stattdessen SmtpError("template") geworfen.
@@ -139,7 +169,7 @@ export interface TemplateSendResult extends SendTiming, TemplateMeta {
 export async function sendTemplateWith(session: SmtpSession, id: string, input: TemplateSendInput, ctx: TemplateContext = {}): Promise<TemplateSendResult> {
 	let rendered: RenderedTemplate | null = null;
 	try {
-		rendered = await renderTemplate(id, input.vars, { ...ctx, extras: input.extras });
+		rendered = await renderTemplate(id, input.vars, { ...ctx, extras: input.extras, products: input.products });
 	} catch (error) {
 		if (!input.fallback) throw error;
 		const e = error instanceof SmtpError ? error : new SmtpError("template", String(error).slice(0, 300));

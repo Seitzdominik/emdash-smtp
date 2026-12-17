@@ -39,7 +39,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 export function MailsCard({ ready, testLimit, onLog }: { ready: boolean; testLimit: number; onLog: () => Promise<void> }) {
 	const [state, setState] = React.useState<TemplatesState | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
-	const [draft, setDraft] = React.useState<Pick<TemplateSettings, "anrede" | "logo" | "background"> | null>(null);
+	const [draft, setDraft] = React.useState<Pick<TemplateSettings, "anrede" | "logo" | "background" | "systemMails"> | null>(null);
 	const [saving, setSaving] = React.useState(false);
 	const [id, setId] = React.useState<string>("");
 	const [preview, setPreview] = React.useState<Preview | null>(null);
@@ -51,7 +51,7 @@ export function MailsCard({ ready, testLimit, onLog }: { ready: boolean; testLim
 
 	const apply = (s: TemplatesState) => {
 		setState(s);
-		setDraft({ anrede: s.settings.anrede, logo: s.settings.logo, background: s.settings.background });
+		setDraft({ anrede: s.settings.anrede, logo: s.settings.logo, background: s.settings.background, systemMails: s.settings.systemMails });
 		setId((cur) => cur || s.sampleId);
 	};
 
@@ -94,7 +94,7 @@ export function MailsCard({ ready, testLimit, onLog }: { ready: boolean; testLim
 	if (error) return <div className="sm-notice sm-notice--error">E-Mail-Layout: {error}</div>;
 	if (!state || !draft) return null;
 
-	const changed = draft.anrede !== state.settings.anrede || draft.logo !== state.settings.logo || draft.background !== state.settings.background;
+	const changed = draft.anrede !== state.settings.anrede || draft.logo !== state.settings.logo || draft.background !== state.settings.background || draft.systemMails !== state.settings.systemMails;
 	const selected = state.mails.find((m) => m.id === id) ?? state.mails[0]!;
 	const groups = [...new Set(state.mails.map((m) => m.plugin))];
 
@@ -142,6 +142,7 @@ export function MailsCard({ ready, testLimit, onLog }: { ready: boolean; testLim
 				<Choice<Anrede> label="Anrede" value={draft.anrede} options={[["du", "Du"], ["sie", "Sie"]]} onChange={(anrede) => setDraft({ ...draft, anrede })} />
 				<Choice<LogoPosition> label="Logo" value={draft.logo} options={[["left", "Links"], ["center", "Mittig"]]} onChange={(logo) => setDraft({ ...draft, logo })} />
 				<Choice<Background> label="Hintergrund" value={draft.background} options={[["light", "Hell"], ["tinted", "Getönt"]]} onChange={(background) => setDraft({ ...draft, background })} />
+				<Choice<"on" | "off"> label="EmDash-Mails (Anmeldelink, Einladung)" value={draft.systemMails ? "on" : "off"} options={[["on", "Im Layout"], ["off", "Unverändert"]]} onChange={(v) => setDraft({ ...draft, systemMails: v === "on" })} />
 			</div>
 			<div className="sm-row">
 				<button type="button" className="sm-btn sm-btn--primary" disabled={!changed || saving} onClick={save}>

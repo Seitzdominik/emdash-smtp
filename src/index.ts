@@ -9,7 +9,7 @@
  * Einbau siehe EINBAU.md.
  */
 import type { PluginDescriptor } from "emdash";
-import { ADMIN_PAGES, CAPABILITIES, PLUGIN_ID, VERSION } from "./meta";
+import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, PLUGIN_ID, VERSION } from "./meta";
 import type { MailManifest } from "./templates/types";
 
 export type { MailManifest, MailContent, Block, Span } from "./templates/types";
@@ -32,6 +32,7 @@ export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
 		entrypoint: "emdash-smtp/plugin",
 		adminEntry: "emdash-smtp/admin",
 		adminPages: ADMIN_PAGES.map((p) => ({ ...p })),
+		fieldWidgets: FIELD_WIDGETS.map((w) => ({ ...w, fieldTypes: [...w.fieldTypes] })),
 		format: "native",
 		capabilities: [...CAPABILITIES],
 		storage: { log: { indexes: ["at", "action"] }, versions: { indexes: ["key", "version", ["key", "version"]] } },

@@ -123,7 +123,12 @@ export function PlainField(props: { id?: string; value: string; onChange: (v: st
 			const el = e.currentTarget;
 			pos.current = [el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length];
 		},
-		onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => props.onChange(e.target.value),
+		onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+			// Caret auch bei Eingabe ohne Tastenereignis merken (Diktat, Autokorrektur, Einfügen per Menü)
+			const el = e.target;
+			pos.current = [el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length];
+			props.onChange(el.value);
+		},
 	};
 	return props.multiline ? <textarea {...common} rows={2} /> : <input {...common} type="text" />;
 }

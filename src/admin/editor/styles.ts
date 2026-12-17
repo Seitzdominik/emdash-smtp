@@ -54,6 +54,8 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-inbox>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-frame{display:block;height:640px;border:1px solid var(--sm-line);border-radius:var(--sm-r);background:#fff;margin:0 auto;max-width:100%}
 .sm-textver{margin:0;max-height:640px;overflow:auto;white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--sm-fill);padding:12px;border-radius:var(--sm-r)}
+.sm-details summary{cursor:pointer;font-weight:500}
+.sm-details[open] summary{margin-bottom:8px}
 .sm-version{grid-template-columns:150px 1fr !important}
 .sm-version .sm-badge{margin-left:6px}
 .sm-modal{position:fixed;inset:0;z-index:50;background:rgb(0 0 0 / .45);display:flex;align-items:center;justify-content:center;padding:20px}

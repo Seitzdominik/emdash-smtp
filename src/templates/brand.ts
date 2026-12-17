@@ -227,6 +227,8 @@ export async function loadBrand(opts: LoadBrandOptions = {}): Promise<MailBrand>
 		opts.log?.warn("Website-Einstellungen nicht lesbar", { error: String(error).slice(0, 200) });
 	}
 
+	// Ohne Seitentitel den Hostnamen nehmen, damit „{seite.name}“ nie leer ist
+	if (!siteName && origin) siteName = new URL(origin).hostname.replace(/^www\./, "");
 	const brand = neutralBrand(siteName, origin);
 	try {
 		const ds = await import("emdash-design-system/server");

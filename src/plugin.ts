@@ -17,10 +17,11 @@ import { classifySmtpError, KIND_MESSAGES } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
 import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
-import { ADMIN_PAGES, CAPABILITIES, KV_CONFIG_KEY, PLUGIN_ID, VERSION } from "./meta";
+import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, KV_CONFIG_KEY, PLUGIN_ID, VERSION } from "./meta";
 import { isEmail } from "./engine/config";
 import { ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
-import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion } from "./mails";
+import { systemMessage } from "./systemmail";
+import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
 import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
@@ -119,6 +120,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 		admin: {
 			// Muss zu adminPages im Descriptor passen, sonst fehlt die Seite in der Admin-Seitenleiste
 			pages: [...ADMIN_PAGES],
+			fieldWidgets: FIELD_WIDGETS.map((w) => ({ ...w, fieldTypes: [...w.fieldTypes] })),
 		},
 		hooks: {
 			"email:deliver": {
@@ -126,7 +128,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 				// EmDash bricht Hooks sonst nach 5 s ab; eine SMTP-Mail dauert bei manchen Anbietern länger (Proton bis über 10 s).
 				// Die Sitzung selbst gibt nach DEFAULT_DEADLINE_MS (25 s) mit einer verständlichen Meldung auf.
 				timeout: HOOK_TIMEOUT_MS,
-				handler: async ({ message }, ctx) => {
+				handler: async ({ message: original, source }, ctx) => {
 					const { stored } = await loadStored(ctx);
 					const resolved = await resolveConfig(stored, env);
 					if (!resolved.config) {
@@ -136,6 +138,8 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 								: "SMTP ist nicht eingerichtet: Zugangsdaten unter SMTP-Versand eintragen oder die Secrets SMTP_HOST, SMTP_USER, SMTP_PASS setzen.",
 						);
 					}
+					// EmDash-eigene Mails (Anmeldelink, Einladung …) im Layout der Website; bei Problemen unverändert
+					const message = await systemMessage(original, source, ctx);
 					const session = createSession(resolved.config, { log: ctx.log });
 					try {
 						await session.send({ to: message.to, cc: message.cc, replyTo: message.replyTo, subject: message.subject, text: message.text, html: message.html });
@@ -155,6 +159,10 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			"mails/restore": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailRestore) },
 			"mails/preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailPreview) },
 			"mails/test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailTest) },
+			// Produktfeld „E-Mails“ (Widget im Produkt-Editor)
+			"mails/product-info": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productInfo) },
+			"mails/product-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productPreview) },
+			"mails/product-test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productTest) },
 			"admin/templates": {
 				permission: PERMISSION,
 				handler: async (ctx) => (isAdmin(ctx) ? templatesState(ctx) : ADMIN_ONLY),
@@ -168,13 +176,14 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 					const { settings: previous, revision } = await loadTemplateSettings(ctx);
 					if ((input.revision ?? null) !== revision) return { ok: false, error: "CONFLICT", message: "Jemand hat die Einstellungen inzwischen geändert. Bitte die Seite neu laden." };
 					const s = input.settings ?? {};
-					const next = asTemplateSettings({ ...previous, anrede: s.anrede ?? previous.anrede, logo: s.logo ?? previous.logo, background: s.background ?? previous.background, updatedAt: new Date().toISOString(), updatedBy: by(ctx) });
+					const next = asTemplateSettings({ ...previous, anrede: s.anrede ?? previous.anrede, logo: s.logo ?? previous.logo, background: s.background ?? previous.background, systemMails: typeof s.systemMails === "boolean" ? s.systemMails : previous.systemMails, updatedAt: new Date().toISOString(), updatedBy: by(ctx) });
 					const write = await ctx.kv.compareAndSet(KV_TEMPLATE_SETTINGS, revision, next);
 					if (!write.applied) return { ok: false, error: "CONFLICT", message: "Jemand hat die Einstellungen inzwischen geändert. Bitte die Seite neu laden." };
 					const changed = [
 						previous.anrede !== next.anrede ? `Anrede ${next.anrede === "sie" ? "Sie" : "Du"}` : "",
 						previous.logo !== next.logo ? `Logo ${next.logo === "center" ? "mittig" : "links"}` : "",
 						previous.background !== next.background ? `Hintergrund ${next.background === "tinted" ? "getönt" : "hell"}` : "",
+						previous.systemMails !== next.systemMails ? `EmDash-Mails ${next.systemMails ? "im Layout" : "unverändert"}` : "",
 					].filter(Boolean);
 					if (changed.length) await audit(logStore(ctx), { action: "layout_saved", by: by(ctx), message: `Mail-Layout geändert: ${changed.join(", ")}` });
 					return templatesState(ctx);

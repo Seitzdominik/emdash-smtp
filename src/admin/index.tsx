@@ -15,6 +15,7 @@ import { PLUGIN_ID } from "../meta";
 import { ADMIN_CSS } from "./styles";
 import { MailsCard } from "./mails";
 import { MailsPage } from "./editor/page";
+import { ProductEmailsField } from "./editor/product-field";
 
 const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
 
@@ -494,3 +495,6 @@ function LogCard({ log }: { log: AuditEntry[] }) {
 }
 
 export const pages = { "/": SmtpPage, "/mails": MailsPage };
+
+/** Feld-Widgets: im Schema `widget: "smtp-mailer:emails"` (Typ json), Option `template` = ID der Bestellbestätigung */
+export const fields = { emails: ProductEmailsField };

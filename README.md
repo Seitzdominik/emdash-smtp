@@ -12,6 +12,9 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
   JSON, Du/Sie, Textversion, `sendTemplate()`. Plugins melden ihre Mails als Manifest an.
 - Seite „E-Mails“ (ab 0.2.1, auch für Redakteur:innen): Texte anpassen mit Live-Vorschau, Platzhaltern,
   Testmail an sich selbst, Versionen und „Auf Standard zurücksetzen“.
+- Ab 0.2.2: EmDash-eigene Mails (Anmeldelink, Einladung, Registrierung) auf Deutsch im selben Layout, abschaltbar.
+  Produktfeld „E-Mails“ für den Shop: Zusatz in der Bestellbestätigung je Produkt und eine eigene
+  Bestellbestätigung, wenn nur dieses Produkt bestellt wird.
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
 

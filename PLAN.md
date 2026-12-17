@@ -39,6 +39,8 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
   Skript `scripts/inspect`. Offen: Outlook für Windows färbt die Button-Schrift im Dunkelmodus um.
 - [x] 0.2.1 Editor: Seite „E-Mails“ (ab Rolle 40), Versionen (50), Zurücksetzen, Vorschau, Testmail an sich selbst;
   im Starter geprüft (2026-12-17)
+- [x] 0.2.2: EmDash-Mails im Layout (Einladung im Starter verschickt und in Gmail geprüft), Produktfeld „E-Mails“
+  (in einer Starter-Kopie mit Testfeld geprüft; das echte Feld legt Commerce in seinem Schema an)
 
 ## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Start nach dem Tag von Commerce 0.6)
 

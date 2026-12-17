@@ -4,6 +4,7 @@
  * Ungültige Manifeste werden nicht geladen; die Admin-Seite zeigt sie mit den Fehlern.
  */
 import { SAMPLE_MANIFEST } from "./sample";
+import { SYSTEM_MANIFESTS } from "./system";
 import type { MailManifest, TemplateSettings } from "./types";
 import { DEFAULT_TEMPLATE_SETTINGS } from "./types";
 import { validateManifest, type Issue } from "./validate";
@@ -13,12 +14,13 @@ export interface RejectedManifest {
 	issues: Issue[];
 }
 
-const manifests = new Map<string, MailManifest>([[SAMPLE_MANIFEST.id, SAMPLE_MANIFEST]]);
+const manifests = new Map<string, MailManifest>([[SAMPLE_MANIFEST.id, SAMPLE_MANIFEST], ...SYSTEM_MANIFESTS.map((m) => [m.id, m] as [string, MailManifest])]);
 let rejected: RejectedManifest[] = [];
 
 export function registerManifests(list: unknown): RejectedManifest[] {
 	manifests.clear();
 	manifests.set(SAMPLE_MANIFEST.id, SAMPLE_MANIFEST);
+	for (const m of SYSTEM_MANIFESTS) manifests.set(m.id, m);
 	rejected = [];
 	for (const m of Array.isArray(list) ? list : []) {
 		const id = typeof (m as MailManifest)?.id === "string" ? (m as MailManifest).id : "(ohne ID)";
@@ -54,6 +56,7 @@ export function asTemplateSettings(value: unknown): TemplateSettings {
 		anrede: v.anrede === "sie" ? "sie" : "du",
 		logo: v.logo === "center" ? "center" : "left",
 		background: v.background === "tinted" ? "tinted" : "light",
+		systemMails: v.systemMails !== false,
 		updatedAt: typeof v.updatedAt === "string" ? v.updatedAt : DEFAULT_TEMPLATE_SETTINGS.updatedAt,
 		updatedBy: typeof v.updatedBy === "string" ? v.updatedBy : DEFAULT_TEMPLATE_SETTINGS.updatedBy,
 	};

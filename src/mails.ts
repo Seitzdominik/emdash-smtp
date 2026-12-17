@@ -11,6 +11,7 @@ import { classifySmtpError } from "./engine/errors";
 import { createSession } from "./engine/transport";
 import { activeConfig, by, EDITOR_ONLY, isAdmin, isEditor, logStore, RATE_LIMITED, takeTestSlot } from "./context";
 import { previewTemplate } from "./templates/api";
+import { asProductEmails, PRODUCT_VARIABLES, validateProductEmails, withProductVars } from "./templates/product";
 import { loadBrand, type MailBrand } from "./templates/brand";
 import {
 	addVersion,
@@ -258,10 +259,93 @@ export async function mailTest(ctx: RouteContext, input: WriteInput) {
 	}
 }
 
+// ------------------------------------------------------------------ Produktfeld „E-Mails“ (0.2.2)
+
+interface ProductInput extends WriteInput {
+	template?: unknown;
+	emails?: unknown;
+	titel?: unknown;
+	/** true = Vorschau einer Bestellung mit weiteren Produkten (eigene Bestellbestätigung gilt dann nicht) */
+	mitWeiteren?: unknown;
+}
+
+function productManifest(input: ProductInput) {
+	const id = typeof input.template === "string" ? input.template : asProductEmails(input.emails)?.template;
+	return id ? getManifest(id) : null;
+}
+
+/** Daten für das Feld-Widget: Platzhalter (mit produkt.*), Pflichtbausteine, Standardtexte */
+export async function productInfo(ctx: RouteContext, input: ProductInput) {
+	const manifest = productManifest(input);
+	if (!manifest) return { ok: false, error: "NOT_FOUND", message: "Die Bestellbestätigung ist nicht registriert (Option „template“ am Feld prüfen)." } as const;
+	const brand = await brandFor(ctx);
+	const m = withProductVars(manifest);
+	return {
+		ok: true as const,
+		mail: { id: manifest.id, titel: manifest.titel, version: manifest.version, formen: manifest.standard.sie ? (["du", "sie"] as Anrede[]) : (["du"] as Anrede[]) },
+		variablen: [
+			{ name: "seite.name", beschreibung: "Name der Website", beispiel: brand.siteName, optional: false, kind: "text" as const },
+			{ name: "seite.url", beschreibung: "Adresse der Website", beispiel: brand.origin ?? "", optional: false, kind: "text" as const },
+			...m.variablen.map(catalogEntry),
+		],
+		undt: (brand.undtKeys ?? []).map((k) => ({ name: `undt.${k}`, beispiel: brand.undt(k) })).filter((u) => u.beispiel !== ""),
+		bausteine: manifest.bausteine.map((b) => ({ name: b.name, titel: b.titel, beschreibung: b.beschreibung })),
+		editorTypes: [...EDITOR_BLOCK_TYPES],
+		standard: { du: manifest.standard.du, sie: manifest.standard.sie ?? null },
+	};
+}
+
+export type ProductInfo = Exclude<Awaited<ReturnType<typeof productInfo>>, { ok: false }>;
+
+export async function productPreview(ctx: RouteContext, input: ProductInput) {
+	const manifest = productManifest(input);
+	if (!manifest) return { ok: false, error: "NOT_FOUND", message: "Die Bestellbestätigung ist nicht registriert." } as const;
+	const brand = await brandFor(ctx);
+	const issues = validateProductEmails(input.emails, manifest, { undtKeys: brand.undtKeys });
+	if (issues.length) return { ok: false, error: "INVALID", message: "Die markierten Stellen enthalten Fehler.", issues } as const;
+	const anrede = anredeOf(input.anrede, manifest);
+	const titel = typeof input.titel === "string" && input.titel.trim() ? input.titel.trim().slice(0, 200) : String(PRODUCT_VARIABLES[0]!.beispiel);
+	const products = [{ emails: input.emails, produkt: { titel, url: String(PRODUCT_VARIABLES[1]!.beispiel) } }];
+	if (input.mitWeiteren === true) products.push({ emails: null, produkt: { titel: "Weiteres Produkt", url: "" } });
+	try {
+		const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));
+		const r = await previewTemplate(manifest.id, { manifest, brand, settings, anrede, products, log: ctx.log });
+		return { ok: true as const, subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, bytes: new TextEncoder().encode(r.html).length, templateVersion: r.templateVersion, anrede: r.anrede };
+	} catch (error) {
+		const e = classifySmtpError(error);
+		return { ok: false, error: "PREVIEW_FAILED", message: e.detail ? `${e.message} (${e.detail})` : e.message } as const;
+	}
+}
+
+/** Testmail der Bestellbestätigung mit diesem Produkt an die eigene Adresse */
+export async function productTest(ctx: RouteContext, input: ProductInput) {
+	const to = ctx.user?.email ?? "";
+	if (!to) return { ok: false, error: "INVALID", message: "Dein Konto hat keine E-Mail-Adresse." } as const;
+	const preview = await productPreview(ctx, input);
+	if (!preview.ok) return preview;
+	if (!(await takeTestSlot(ctx))) return RATE_LIMITED;
+	const active = await activeConfig(ctx);
+	if (!active.config) return { ok: false, error: "SEND_FAILED", kind: "config", message: active.message } as const;
+	const t0 = Date.now();
+	const session = createSession(active.config, { log: ctx.log });
+	const label = `${productManifest(input)!.id} mit Produkt-Texten (${preview.anrede === "sie" ? "Sie" : "Du"})`;
+	try {
+		await session.send({ to, subject: `[Test] ${preview.subject}`, text: preview.text, html: preview.html });
+		await audit(logStore(ctx), { action: "test_ok", by: by(ctx), message: `Testmail ${label} an die eigene Adresse gesendet`, source: active.source, ms: Date.now() - t0 });
+		return { ok: true as const, totalMs: Date.now() - t0, to };
+	} catch (error) {
+		const e = classifySmtpError(error);
+		await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${label} fehlgeschlagen: ${e.message}`, source: active.source, kind: e.kind, ms: Date.now() - t0 });
+		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail } as const;
+	} finally {
+		await session.close();
+	}
+}
+
 /** Route-Hülle: Rolle prüfen, Fehler verständlich zurückgeben */
-export function editorRoute<T>(fn: (ctx: RouteContext, input: WriteInput) => Promise<T>) {
+export function editorRoute<T>(fn: (ctx: RouteContext, input: ProductInput) => Promise<T>) {
 	return async (ctx: RouteContext) => {
 		if (!isEditor(ctx)) return EDITOR_ONLY;
-		return fn(ctx, (ctx.input ?? {}) as WriteInput);
+		return fn(ctx, (ctx.input ?? {}) as ProductInput);
 	};
 }

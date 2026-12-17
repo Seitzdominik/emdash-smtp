@@ -25,7 +25,8 @@ export interface RenderInput {
 	settings: Pick<TemplateSettings, "logo" | "background">;
 	anrede: Anrede;
 	/** Zusätzliche Bausteine am Ende (z. B. Zusätze der Produkte), schon geprüft */
-	extras?: Block[][];
+	/** Zusätze nach dem Inhalt; mit `vars` gelten für diesen Zusatz eigene Werte (z. B. `produkt.*`) */
+	extras?: Array<Block[] | ExtraGroup>;
 }
 
 export interface RenderedMail {
@@ -57,6 +58,11 @@ export function safeUrl(url: string): string | null {
 
 function oneLine(s: string): string {
 	return s.replace(/[\r\n]+/g, " ").trim();
+}
+
+export interface ExtraGroup {
+	blocks: Block[];
+	vars?: Record<string, unknown>;
 }
 
 interface Ctx {
@@ -322,7 +328,12 @@ export function renderMail(input: RenderInput): RenderedMail {
 	const src: ValueSource = { vars: input.vars, undt: brand.undt };
 	const ctx: Ctx = { src, brand, c, link: readableOn(c.surface, c.brand), font: brand.font.stack };
 
-	const blocks = [...expandBlocks(manifest, input.content.bloecke, anrede, src), ...(input.extras ?? []).flatMap((x) => expandBlocks(manifest, x, anrede, src))];
+	const groups: { ctx: Ctx; blocks: Block[] }[] = [{ ctx, blocks: expandBlocks(manifest, input.content.bloecke, anrede, src) }];
+	for (const x of input.extras ?? []) {
+		const g = Array.isArray(x) ? { blocks: x, vars: undefined } : x;
+		const gsrc: ValueSource = g.vars ? { ...src, vars: { ...(input.vars as Record<string, unknown>), ...g.vars } } : src;
+		groups.push({ ctx: { ...ctx, src: gsrc }, blocks: expandBlocks(manifest, g.blocks, anrede, gsrc) });
+	}
 	const subject = oneLine(fill(input.content.betreff, src));
 	const preheader = oneLine(fill(input.content.vorschau ?? "", src));
 
@@ -330,7 +341,7 @@ export function renderMail(input: RenderInput): RenderedMail {
 	const outerDark = settings.background === "tinted" ? mix(brand.colors.dark.brand, brand.colors.dark.bg, 0.88) : brand.colors.dark.bg;
 	const align = settings.logo === "center" ? "center" : "left";
 
-	const body = blocks.map((b) => blockHtml(ctx, b)).join("");
+	const body = groups.flatMap((g) => g.blocks.map((b) => blockHtml(g.ctx, b))).join("");
 	const footer = brand.footer.map((l) => escapeHtml(l)).join("<br>");
 	// Vorschautext auffüllen, damit Postfächer keinen Text aus der Mail dahinter zeigen
 	const filler = "&#8199;&#847;&zwnj;&nbsp;".repeat(40);
@@ -353,7 +364,7 @@ export function renderMail(input: RenderInput): RenderedMail {
 		`<tr><td class="em-muted" style="padding:20px ${PAD}px 8px ${PAD}px;font-family:${ctx.font};font-size:12px;line-height:1.5;color:${c.muted};text-align:${align}">${footer}</td></tr>` +
 		`</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
 
-	const textParts = blocks.map((b) => blockText(ctx, b)).filter((t) => t.trim());
+	const textParts = groups.flatMap((g) => g.blocks.map((b) => blockText(g.ctx, b))).filter((t) => t.trim());
 	const text = [...textParts, brand.footer.length ? `--\n${brand.footer.join("\n")}` : ""].filter(Boolean).join("\n\n").replace(/\n{3,}/g, "\n\n");
 
 	return { subject, preheader, html, text, layoutVersion: LAYOUT_VERSION };

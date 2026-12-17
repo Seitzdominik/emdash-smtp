@@ -188,6 +188,37 @@ Vorlage passen. Kommt ein Pflichtbaustein dazu, geht bis zur Anpassung der Stand
 die Mail als „Fehler“ mit Grund. Pflichtbausteine also nur mit neuem Manifest-Stand einführen und die
 Redaktion darauf hinweisen.
 
+### EmDash-Mails (ab 0.2.2)
+
+Anmeldelink, Einladung und Registrierung von EmDash laufen ebenfalls durch `email:deliver` und kommen
+automatisch ins Layout (IDs `emdash.login-link`, `emdash.invite`, `emdash.signup`, auf der Seite „E-Mails“
+anpassbar). Abschalten in der Layout-Karte der SMTP-Seite („EmDash-Mails: Unverändert“).
+
+### Produktfeld „E-Mails“ (ab 0.2.2)
+
+Für Texte je Produkt in der Bestellbestätigung bekommt die Produkt-Sammlung ein Feld vom Typ **json** mit Widget
+`smtp-mailer:emails` und der Option `template` (ID der Bestellbestätigung):
+
+```ts
+{ slug: "emails", label: "E-Mails", type: "json", widget: "smtp-mailer:emails",
+  options: { template: "commerce.order-confirmation" } }
+```
+
+Beim Speichern prüfen (Hook `content:beforeSave` des Shops) und beim Versand die Produkte mitgeben:
+
+```ts
+import { sendTemplate, validateProductEmails } from "emdash-smtp/server";
+
+const issues = validateProductEmails(data.emails); // [] = gültig, leer ist gültig
+await sendTemplate("commerce.order-confirmation", {
+  to, vars, attachments,
+  products: cart.map((p) => ({ emails: p.emails, produkt: { titel: p.title, url: p.url } })),
+});
+```
+
+Zusätze erscheinen in Warenkorb-Reihenfolge unter dem Text. Enthält die Bestellung genau ein Produkt mit
+eingeschalteter eigener Bestellbestätigung, ersetzt diese den Text (`templateVersion: "produkt"`).
+
 ## Datenschutz
 
 In die Datenschutzerklärung gehört der Mail-Anbieter (SMTP-Server) als Empfänger der Daten, die per Mail

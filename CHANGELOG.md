@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.2 (2026-12-17)
+
+Mail-Vorlagen, Teil 3: EmDash-Mails und Produkt-Texte.
+
+- **EmDash-Mails im Layout**: Anmeldelink (auch Wiederherstellung), Einladung und Registrierung gehen auf Deutsch
+  im Layout raus (Du/Sie nach Einstellung) und lassen sich auf der Seite „E-Mails“ anpassen wie jede andere Mail
+  (Gruppe „emdash“). Erkannt wird am Link in der Mail, nicht am englischen Text. Unbekannte EmDash-Mails kommen
+  mit ihrem Text ins Layout; Links darin werden zum Button. Schalter „EmDash-Mails: Im Layout / Unverändert“ in
+  der Layout-Karte. Klappt das Layout nicht, geht die Original-Mail unverändert raus (Warnung im Log, ohne Link
+  und Adresse).
+- **Produktfeld „E-Mails“** (Feld-Widget `smtp-mailer:emails`, Typ json, Option `template`): je Produkt ein
+  **Zusatz** unter dem normalen Text der Bestellbestätigung (Du/Sie, alle Bausteine, Platzhalter
+  `{produkt.titel}` und `{produkt.url}`) und optional eine **eigene Bestellbestätigung**, die nur gilt, wenn die
+  Bestellung genau dieses Produkt enthält. Pflichtbausteine bleiben gesperrt. Vorschau „Nur dieses Produkt“ /
+  „Mit weiteren Produkten“ und Testmail an die eigene Adresse direkt im Produkt.
+- `sendTemplate(id, { …, products })` und `renderTemplate(…, { products })`: Produkte in Warenkorb-Reihenfolge
+  mit dem Feldwert; Zusätze kommen je mit eigenen `produkt.*`-Werten nach dem Inhalt, eine eigene
+  Bestellbestätigung meldet `templateVersion: "produkt"`. Ungültiges entfällt mit Warnung, die Mail geht immer.
+- `validateProductEmails(value, manifest?)` für den Speicher-Hook des Shops; `extras` nimmt jetzt auch
+  `{ blocks, vars }`.
+- `{seite.name}` fällt ohne Seitentitel auf den Hostnamen zurück.
+- Platzhalter landen auch nach Eingabe ohne Tastenereignis (Diktat, Autokorrektur) an der richtigen Stelle.
+
 ## 0.2.1 (2026-12-17)
 
 Mail-Vorlagen, Teil 2: Texte im Admin bearbeiten.

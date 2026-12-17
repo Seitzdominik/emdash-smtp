@@ -46,9 +46,10 @@ describe("Seite E-Mails", () => {
 		const r = await call<{ ok: true; isAdmin: boolean; mails: Array<{ id: string; formen: string[]; status: { du: { custom: boolean } } }>; rejected: unknown[] }>("mails/list", ctx);
 		expect(r.ok).toBe(true);
 		expect(r.isAdmin).toBe(false);
-		expect(r.mails.map((m) => m.id)).toEqual([ID]);
-		expect(r.mails[0]!.formen).toEqual(["du", "sie"]);
-		expect(r.mails[0]!.status.du.custom).toBe(false);
+		expect(r.mails.map((m) => m.id)).toEqual(["emdash.login-link", "emdash.invite", "emdash.signup", ID]);
+		const order = r.mails.find((m) => m.id === ID)!;
+		expect(order.formen).toEqual(["du", "sie"]);
+		expect(order.status.du.custom).toBe(false);
 		expect(r.rejected).toEqual([]);
 	});
 

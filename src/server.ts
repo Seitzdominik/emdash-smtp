@@ -32,11 +32,36 @@ export { MAX_ATTACHMENT_BYTES } from "./engine/transport";
 
 // Vorlagen (0.2)
 export { previewTemplate, renderTemplate, type RenderedTemplate, type TemplateContext, type TemplateMeta, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
-export { LAYOUT_VERSION } from "./templates/render";
+export { LAYOUT_VERSION, type ExtraGroup } from "./templates/render";
+export {
+	PRODUCT_FIELD_WIDGET,
+	PRODUCT_VARIABLES,
+	asProductEmails,
+	productParts,
+	withProductVars,
+	type ProductEmails,
+	type ProductMailInput,
+} from "./templates/product";
+export { SYSTEM_MANIFESTS } from "./templates/system";
 export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";
 export { exampleVars, checkVars } from "./templates/vars";
+import { asProductEmails, validateProductEmails as validateProductEmailsWith } from "./templates/product";
+import { getManifest } from "./templates/registry";
+import type { MailManifest } from "./templates/types";
 export type * from "./templates/types";
 export { PLUGIN_ID } from "./meta";
+
+/**
+ * Produktfeld „E-Mails“ prüfen, z. B. im Hook content:beforeSave des Shops. `manifest` ist die Bestellbestätigung;
+ * ohne Angabe wird sie über `template` im Feldwert aus der Registrierung geholt. Leere Werte sind gültig.
+ *
+ *   const issues = validateProductEmails(data.emails, commerceEmails.find((m) => m.id === "commerce.order-confirmation"));
+ *   if (issues.length) throw new Error(`E-Mails: ${issues[0].at}: ${issues[0].message}`);
+ */
+export function validateProductEmails(value: unknown, manifest?: MailManifest | null, opts?: { undtKeys?: string[] | null }) {
+	const id = asProductEmails(value)?.template;
+	return validateProductEmailsWith(value, manifest ?? (id ? getManifest(id) : null), opts);
+}
 
 export interface SmtpOptions {
 	/** Log für Dauer und Fehler (z. B. ctx.log). Ohne Angabe: console. */
