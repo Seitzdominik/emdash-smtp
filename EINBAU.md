@@ -219,6 +219,14 @@ await sendTemplate("commerce.order-confirmation", {
 Zusätze erscheinen in Warenkorb-Reihenfolge unter dem Text. Enthält die Bestellung genau ein Produkt mit
 eingeschalteter eigener Bestellbestätigung, ersetzt diese den Text (`templateVersion: "produkt"`).
 
+### MCP (ab 0.2.3)
+
+Die Werkzeuge `smtp-mailer__emails_*` und `smtp-mailer__product_emails_*` sind da, sobald ein Admin sie beim
+Plugin einschaltet (**Plugins → SMTP-Versand aufklappen → Agent access**). Der MCP-Token braucht den Bereich
+`mcp:tools:smtp-mailer`. Die Werkzeuge brauchen Rolle Redakteur:in (40) und
+prüfen wie der Admin; Testmails gehen nur an die Adresse des Kontos, dessen Token genutzt wird. Ablauf für
+Agenten: `emails_get` → Inhalt ändern → `emails_preview` mit `content` → `emails_update` mit `revision`.
+
 ## Datenschutz
 
 In die Datenschutzerklärung gehört der Mail-Anbieter (SMTP-Server) als Empfänger der Daten, die per Mail

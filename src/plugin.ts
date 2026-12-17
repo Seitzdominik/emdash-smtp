@@ -21,6 +21,7 @@ import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, KV_CONFIG_KEY, PLUGIN_ID, VER
 import { isEmail } from "./engine/config";
 import { ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
 import { systemMessage } from "./systemmail";
+import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview } from "./mcp";
 import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
 import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, rejectedManifests } from "./templates/registry";
@@ -117,6 +118,8 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 		version: VERSION,
 		capabilities: [...CAPABILITIES],
 		storage: STORAGE as never,
+		// MCP-Werkzeuge nur für Mail-Texte (Rolle ab 40); nichts zu SMTP-Zugang, Einstellungen oder Protokoll
+		mcp: { tools: MCP_TOOLS as never },
 		admin: {
 			// Muss zu adminPages im Descriptor passen, sonst fehlt die Seite in der Admin-Seitenleiste
 			pages: [...ADMIN_PAGES],
@@ -163,6 +166,10 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			"mails/product-info": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productInfo) },
 			"mails/product-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productPreview) },
 			"mails/product-test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(productTest) },
+			// Nur für MCP: Vorschauen ohne HTML, Prüfung des Produktfelds
+			"mcp/preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpPreview(ctx, i as Record<string, unknown>)) },
+			"mcp/product-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpProductPreview(ctx, i as Record<string, unknown>)) },
+			"mcp/product-check": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpProductCheck(ctx, i as Record<string, unknown>)) },
 			"admin/templates": {
 				permission: PERMISSION,
 				handler: async (ctx) => (isAdmin(ctx) ? templatesState(ctx) : ADMIN_ONLY),

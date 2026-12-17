@@ -45,7 +45,7 @@ function anredeOf(value: unknown, manifest?: MailManifest | null): Anrede {
 	return a === "sie" && manifest && !manifest.standard.sie ? "du" : a;
 }
 
-async function brandFor(ctx: RouteContext): Promise<MailBrand> {
+export async function brandFor(ctx: RouteContext): Promise<MailBrand> {
 	return loadBrand({ origin: ctx.site?.url || null, log: ctx.log });
 }
 

@@ -41,6 +41,8 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
   im Starter geprüft (2026-12-17)
 - [x] 0.2.2: EmDash-Mails im Layout (Einladung im Starter verschickt und in Gmail geprüft), Produktfeld „E-Mails“
   (in einer Starter-Kopie mit Testfeld geprüft; das echte Feld legt Commerce in seinem Schema an)
+- [x] 0.2.3: MCP-Werkzeuge für Mail-Texte (12, ab Rolle 40, nie admin/*); EmDash erkennt alle in der Starter-Kopie.
+  Aufruf über einen echten Token noch nicht geprüft (braucht ein API-Token im Projekt)
 
 ## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Start nach dem Tag von Commerce 0.6)
 

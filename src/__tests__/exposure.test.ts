@@ -18,7 +18,7 @@ const PASSWORD = "Pw-Klartext-4711!";
 type Route = { handler: (ctx: never) => Promise<unknown>; permission?: string; public?: boolean };
 const plugin = createPlugin() as unknown as {
 	routes: Record<string, Route>;
-	mcp?: { tools?: object } | undefined;
+	mcp?: { tools?: Record<string, { route: string }> } | undefined;
 	admin: { settingsSchema?: unknown };
 };
 
@@ -38,7 +38,7 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		for (const [name, r] of Object.entries(plugin.routes)) {
 			expect(r.public, name).not.toBe(true);
 			expect(r.permission, name).toBe(name.startsWith("admin/") ? "settings:manage" : "content:edit_any");
-			expect(name.startsWith("admin/") || name.startsWith("mails/"), name).toBe(true);
+			expect(name.startsWith("admin/") || name.startsWith("mails/") || name.startsWith("mcp/"), name).toBe(true);
 		}
 	});
 
@@ -48,8 +48,13 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		expect(hook.timeout).toBe(30_000);
 	});
 
-	it("keine MCP-Tools, kein Einstellungsformular (settingsSchema)", () => {
-		expect(Object.keys(plugin.mcp?.tools ?? {})).toEqual([]);
+	it("MCP nur für Mail-Texte (Rolle ab 40), nie für admin/*; kein Einstellungsformular (settingsSchema)", () => {
+		const tools = Object.entries(plugin.mcp?.tools ?? {});
+		expect(tools.length).toBeGreaterThan(0);
+		for (const [name, t] of tools) {
+			expect(t.route.startsWith("admin/"), name).toBe(false);
+			expect(plugin.routes[t.route]?.permission, name).toBe("content:edit_any");
+		}
 		expect(plugin.admin.settingsSchema).toBeUndefined();
 		expect((smtpMailer() as { settingsSchema?: unknown }).settingsSchema).toBeUndefined();
 	});

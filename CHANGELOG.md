@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.3 (2026-12-17)
+
+MCP-Werkzeuge für Mail-Texte.
+
+- 12 Werkzeuge (`smtp-mailer__…`), alle ab Rolle Redakteur:in und mit denselben Prüfungen wie im Admin:
+  `emails_list`, `emails_get`, `emails_update` (mit `revision`), `emails_reset`, `emails_version`,
+  `emails_restore`, `emails_preview` (Betreff, Vorschautext, Textfassung, ohne HTML), `emails_test` (nur an die
+  Adresse des eigenen Kontos, zählt zur Grenze von 10 pro Stunde), `product_emails_info`,
+  `product_emails_check`, `product_emails_preview`, `product_emails_test`.
+- Bewusst ohne Werkzeuge: SMTP-Zugang, Einstellungen, Protokoll. Der Feldwert am Produkt wird über die
+  Content-Werkzeuge von EmDash gelesen und geschrieben (Feld `emails`), vorher mit `product_emails_check` prüfen.
+- EmDash schaltet Plugin-Werkzeuge erst frei, wenn ein Admin sie beim Plugin aktiviert.
+- `zod` als Peer-Abhängigkeit (kommt mit EmDash).
+
 ## 0.2.2 (2026-12-17)
 
 Mail-Vorlagen, Teil 3: EmDash-Mails und Produkt-Texte.

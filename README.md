@@ -15,6 +15,7 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
 - Ab 0.2.2: EmDash-eigene Mails (Anmeldelink, Einladung, Registrierung) auf Deutsch im selben Layout, abschaltbar.
   Produktfeld „E-Mails“ für den Shop: Zusatz in der Bestellbestätigung je Produkt und eine eigene
   Bestellbestätigung, wenn nur dieses Produkt bestellt wird.
+- Ab 0.2.3: MCP-Werkzeuge für Mail-Texte (lesen, ändern, Vorschau, Testmail an sich selbst); nie für SMTP-Zugang.
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
 
