@@ -32,12 +32,13 @@ Testmail, Protokoll, und ein Versandweg mit Anhängen für andere Plugins (emdas
 - [x] Starter umgestellt und geprüft (Formular-Mail, Anmeldelink, Testmail; 2026-12-15)
 - [ ] Weitere Projekte mit lokaler Kopie einzeln umstellen, jeweils erst nach Freigabe (Liste nicht öffentlich)
 - [ ] emdash-commerce auf `emdash-smtp/server` und `emdash-secrets` umstellen (eigener Schritt)
-- [ ] 0.2 E-Mail-Vorlagen: geplant, Umsetzung nach Commerce 0.6 (siehe unten)
+- [ ] 0.2 E-Mail-Vorlagen: geplant und entschieden, Start erst, wenn Commerce 0.6 getaggt ist (siehe unten)
 
-## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Umsetzung nach Commerce 0.6)
+## 0.2 · E-Mail-Vorlagen für alle Plugins (geplant 17.12.2026, Start nach dem Tag von Commerce 0.6)
 
 Ziel: Alle Mails der Seite (Commerce, Kurse, EmDash selbst) in einem festen, getesteten Layout aus Design System
-und Firmendaten. Texte pflegt man im Admin aus Bausteinen, ohne HTML und ohne Drag-and-Drop. Dazu kommen eigene
+und Firmendaten. Texte pflegt man im Admin aus Bausteinen, ohne HTML. Kein freier Layout-Baukasten; die Reihenfolge der
+Bausteine lässt sich aber per Ziehen ändern. Dazu kommen eigene
 Mails pro Produkt, die zeitgesteuert verschickt werden.
 
 ### Geprüft in EmDash 1.7.0 (Grundlage der Vorschläge)
@@ -177,7 +178,7 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
   - Betreff, Vorschautext und Bausteine
 - **Auslöser** (aus dem Manifest des Plugins, das ihn kennt):
   - Commerce: nach Kauf
-  - Abrechnungskern ab Commerce 0.6: Abo vor Verlängerung, nach Kündigung, Zahlung fehlgeschlagen
+  - Abrechnungskern ab Commerce 0.8: Abo vor Verlängerung, nach Kündigung, Zahlung fehlgeschlagen
   - Kurse: Kurs gestartet, Modul abgeschlossen, Kurs abgeschlossen
   - Commerce/Kurse: Inaktivität (X Tage ohne Anmeldung)
 - **Einplanen:** Commerce oder Kurse erkennt das Ereignis und ruft
@@ -258,18 +259,34 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 3. **0.2.2** Feld-Widget „E-Mails“ am Produkt (Zusatz, eigene Bestellbestätigung) und EmDash-eigene Mails.
 4. **0.2.3** MCP-Werkzeuge.
 5. **0.3.0** Eigene Produktmails mit Auslösern, Warteschlange, Cron, Abbruch, Übersicht, Werbung mit Abmeldung
-   und Widerspruchsliste. Auslöser in Commerce und Kurse; Abo-Auslöser erst mit dem Abrechnungskern.
+   und Widerspruchsliste. Auslöser in Commerce und Kurse; Abo-Auslöser erst mit dem Abrechnungskern (Commerce 0.8).
 
-### Offene Entscheidungen (Dominik)
+### Entscheidungen (17.12.2026)
 
-- Registrierung über `options` in `astro.config` (empfohlen) statt über `getPluginSetting`?
-- Bausteine als eigenes JSON (empfohlen: einfacher zu prüfen, gleicher Editor in Admin-Seite und Feld-Widget)
-  statt Portable Text mit EmDashs Editor?
-- Texte auch für Redakteur:innen (Rolle ≥ 40) bearbeitbar, Layout, Absender und Widerspruchsliste nur für
-  Admins?
-- Sichtprüfung von Hand auf eigenen Geräten oder ein Monat bei einem Testdienst (Litmus, Email on Acid; kostet
-  Geld)?
-- Warteschlange zentral in emdash-smtp (empfohlen) statt je Plugin?
+- **Start:** erst, wenn Commerce 0.6 (Kundenmodus, Steuer) getaggt ist. Reihenfolge 0.2.0 bis 0.3.0 wie oben.
+- **Registrierung** über `options` in `astro.config` (Manifeste als reine Daten), nicht über `getPluginSetting`.
+- **Bausteine als eigenes JSON**, kein Portable Text. Der Editor soll trotzdem komfortabel sein:
+  - Bausteine per Ziehen sortieren (mit Griff, zusätzlich Pfeiltasten und Knöpfe hoch/runter für Tastatur)
+  - Platzhalter per Klick an der Schreibmarke einfügen (Chip im Text)
+  - fett und Link über eine kleine Leiste und die üblichen Tastenkürzel
+  - Gesperrte Pflichtbausteine lassen sich ebenfalls verschieben.
+- **Rechte:**
+  - Redakteur:innen (Rolle ≥ 40) dürfen Texte bearbeiten: Betreff, Vorschautext, Bausteine, Produktzusätze,
+    eigene Produktmails, Vorschau, Testmail an die eigene Adresse, Versionen, Zurücksetzen.
+  - Nur Admins (Rolle ≥ 50) dürfen Layout-Schalter, Absender und Zugangsdaten (wie 0.1), die
+    Widerspruchsliste und die Markierung „Werbung“ / „Info zum Produkt“ ändern.
+  - Eine neue Produktmail ohne Markierung durch einen Admin wird weder eingeplant noch verschickt. Der Editor
+    zeigt sie als „wartet auf Freigabe“.
+  - Gleiche Regeln in Routen und MCP, serverseitig geprüft. Der Ausgabeschutz-Test aus 0.1 wird um
+    Rollenfälle (40 und 50) erweitert.
+- **Sichtprüfung:** Sobald das Layout von 0.2.0 fertig ist, wird ein Testdienst für einen Monat gebucht. Danach
+  nur bei Layout-Änderungen erneut (`layoutVersion` steigt). Vor der Buchung klären: Abdeckung Outlook klassisch,
+  neues Outlook, Gmail App, Apple Mail, jeweils mit Dunkelmodus.
+  Stand der Recherche am 17.12.2026, nur aus Drittquellen; Preise vor der Buchung auf der Anbieterseite prüfen:
+  - Testi@ Pro: etwa 16 £ für 31 Tage, unbegrenzte Vorschauen, rund 130 Programme (empfohlen für diesen Zweck)
+  - Email on Acid / Mailgun Inspect: ab 99 $ im Monat für 1.000 Vorschauen
+  - Litmus: keine öffentlichen Preise mehr, berichtet ab etwa 500 $ im Monat
+- **Warteschlange** zentral in emdash-smtp, nicht je Plugin.
 
 ## Bekannt (nicht in diesem Plugin)
 
