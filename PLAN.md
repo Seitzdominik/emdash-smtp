@@ -310,7 +310,7 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
   - Rechtliche Prüfung der Hinweistexte und des Ablaufs (siehe EINBAU, Datenschutz). GET auf den Abmeldelink
     meldet sofort ab, weil Plugins keine HTML-Seite ausliefern dürfen; Link-Scanner mancher Mailprogramme
     könnten so abmelden (Folge: weniger Werbung, nicht mehr).
-  - Tag v0.3.0 erst nach Dominiks Freigabe.
+  - Tag v0.3.0 am 18.12.2026 von Dominik freigegeben; die rechtliche Prüfung der Texte steht noch aus.
 
 ## Bekannt (nicht in diesem Plugin)
 
