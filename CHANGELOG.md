@@ -16,6 +16,9 @@ Korrektur der Abmeldeseite und kleine Verbesserungen aus dem Ende-zu-Ende-Test.
 
 ## 0.3.2 (2026-12-18)
 
+Nicht getaggt: Im Ende-zu-Ende-Test lehnte EmDash den Knopf der Abmeldeseite ab (403 CSRF_REJECTED). Erste
+freigegebene Fassung mit Abmeldeseite ist 0.3.3.
+
 Abmeldeseite gegen Link-Scanner, Korrekturen in der Übersicht.
 
 - Option `unsubscribePage` (z. B. `"/abmelden"`): Der Abmeldelink in Werbemails meldet beim Aufruf nicht mehr
