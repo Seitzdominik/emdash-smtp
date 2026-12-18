@@ -321,6 +321,11 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - Auslöser von Commerce: `commerce.purchase`, `commerce.subscription-renewed`, `commerce.subscription-ended`;
   Abbruchgruppen `order:<id>` und `subscription:<id>`. „Abgebrochen“ bleibt endgültig.
 
+### Vorgemerkt für 0.3.3 (18.12.2026, Fund aus dem Test der Koordination)
+
+- Fußzeile der Mails: Land ausgeschrieben statt als Code („10115 Berlin, DE“) und nur, wenn es nicht Deutschland
+  ist. Gleiche Regel wie Impressum und Commerce-PDF.
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert
