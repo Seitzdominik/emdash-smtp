@@ -29,6 +29,7 @@ interface Item {
 	art: "info" | "werbung" | null;
 	sendAt: string;
 	sentAt: string | null;
+	updatedAt: string;
 	attempts: number;
 	error: string | null;
 	note: string | null;
@@ -143,7 +144,9 @@ export function QueuePage() {
 										</td>
 										<td>{i.produkt || i.productId}</td>
 										{data?.isAdmin && <td>{i.addressDeleted ? <span className="sm-sub">gelöscht</span> : i.to}</td>}
-										<td>{i.status === "versendet" ? fmt(i.sentAt) : fmt(i.sendAt)}</td>
+										<td title={i.status === "geplant" || i.status === "sendet" ? "geplant für" : i.status === "versendet" ? "versendet am" : "bearbeitet am"}>
+											{i.status === "versendet" ? fmt(i.sentAt) : i.status === "geplant" || i.status === "sendet" ? fmt(i.sendAt) : fmt(i.updatedAt)}
+										</td>
 										<td>
 											{i.status === "geplant" && (
 												<button type="button" className="sm-btn sm-btn--sm" onClick={() => cancel(i)}>

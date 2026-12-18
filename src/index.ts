@@ -27,6 +27,12 @@ export interface SmtpMailerOptions {
 	 *   smtpMailer({ templates: [...commerceEmails], triggers: [...commerceTriggers] })
 	 */
 	triggers?: readonly MailTrigger[];
+	/**
+	 * Abmeldeseite der Website (ab 0.3.2), z. B. "/abmelden". Dann meldet der Link in Werbemails nicht schon beim
+	 * Aufruf ab (Link-Scanner), sondern führt auf diese Seite mit einem Knopf. Vorlage: vorlagen/src/pages/abmelden.astro.
+	 * Ohne Angabe meldet der Link wie bisher direkt ab. Die Ein-Klick-Abmeldung im Mailprogramm gilt immer.
+	 */
+	unsubscribePage?: string;
 }
 
 export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
@@ -43,7 +49,7 @@ export function smtpMailer(options: SmtpMailerOptions = {}): PluginDescriptor {
 		capabilities: [...CAPABILITIES],
 		storage: JSON.parse(JSON.stringify(STORAGE)),
 		// EmDash übergibt options als JSON an createPlugin() (nur reine Daten)
-		options: { templates: JSON.parse(JSON.stringify(options.templates ?? [])), triggers: JSON.parse(JSON.stringify(options.triggers ?? [])) },
+		options: { templates: JSON.parse(JSON.stringify(options.templates ?? [])), triggers: JSON.parse(JSON.stringify(options.triggers ?? [])), ...(options.unsubscribePage !== undefined ? { unsubscribePage: String(options.unsubscribePage) } : {}) },
 	} as PluginDescriptor;
 }
 

@@ -1,0 +1,74 @@
+---
+/**
+ * Abmeldeseite für Werbemails (Vorlage aus emdash-smtp ab 0.3.2).
+ *
+ * Einbau: Datei nach `src/pages/abmelden.astro` der Website kopieren und in astro.config
+ *   smtpMailer({ ..., unsubscribePage: "/abmelden" })
+ * setzen. Der Link in Werbemails führt dann hierher statt sofort abzumelden (Link-Scanner der Mailprogramme
+ * rufen Links auf, drücken aber keine Knöpfe). Der Knopf schickt POST an emdash-smtp; danach kommt man mit
+ * `?status=abgemeldet` (ohne Token) zurück.
+ *
+ * Gestaltung gern an die Website anpassen (Layout, Schriften). Bitte beibehalten:
+ * - keine Analytics-, Tracking- oder Fremd-Skripte auf dieser Seite (der Token steht in der Adresse)
+ * - die Kopfzeilen unten (noindex, kein Cache, kein Referrer)
+ * - den Token nicht loggen und nicht weitergeben, nur an das Formular
+ */
+export const prerender = false;
+
+const TOKEN = /^[0-9a-f]{64}\.[A-Za-z0-9_-]{16,64}$/;
+const raw = Astro.url.searchParams.get("t") ?? "";
+const token = TOKEN.test(raw) ? raw : null;
+const abgemeldet = Astro.url.searchParams.get("status") === "abgemeldet";
+const action = token ? `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=${encodeURIComponent(token)}` : null;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+---
+
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex, nofollow" />
+		<meta name="referrer" content="no-referrer" />
+		<title>Werbung abbestellen</title>
+		<style>
+			body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; padding: 48px 20px; color: #171717; background: #fafafa; }
+			main { max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 28px; }
+			h1 { font-size: 1.4rem; margin: 0 0 12px; }
+			button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 0; background: #171717; color: #fff; cursor: pointer; }
+			button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+			p.klein { font-size: 0.9rem; color: #555; }
+		</style>
+	</head>
+	<body>
+		<main>
+			{
+				abgemeldet ? (
+					<>
+						<h1>Abgemeldet</h1>
+						<p>An diese Adresse geht keine Werbung mehr per E-Mail.</p>
+						<p class="klein">Mails zu Bestellungen und gekauften Produkten kommen weiterhin.</p>
+					</>
+				) : action ? (
+					<>
+						<h1>Werbung abbestellen</h1>
+						<p>Mit dem Knopf bekommst du an diese E-Mail-Adresse keine Werbung mehr von uns.</p>
+						<form method="post" action={action}>
+							<input type="hidden" name="bestaetigt" value="1" />
+							<button type="submit">Keine Werbung mehr erhalten</button>
+						</form>
+						<p class="klein">Mails zu Bestellungen und gekauften Produkten kommen weiterhin.</p>
+					</>
+				) : (
+					<>
+						<h1>Link ungültig</h1>
+						<p>Dieser Abmeldelink ist ungültig oder unvollständig. Bitte nutze den Link aus der E-Mail oder antworte einfach auf die E-Mail.</p>
+					</>
+				)
+			}
+		</main>
+	</body>
+</html>

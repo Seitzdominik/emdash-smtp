@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2 (2026-12-18)
+
+Abmeldeseite gegen Link-Scanner, Korrekturen in der Übersicht.
+
+- Option `unsubscribePage` (z. B. `"/abmelden"`): Der Abmeldelink in Werbemails meldet beim Aufruf nicht mehr
+  sofort ab, sondern leitet auf eine Seite der Website mit Knopf (POST). Schutz vor Link-Scannern. Nur Pfade der
+  eigenen Website. Ohne Option bleibt das bisherige Verhalten; die Ein-Klick-Abmeldung (RFC 8058) ist unverändert.
+- Vorlage für die Seite: `vorlagen/src/pages/abmelden.astro` (noindex, kein Cache, kein Referrer, keine Skripte).
+- Die Warteschlange speichert die Art (Info/Werbung) beim Versand; die Übersicht zeigte bisher die Art beim
+  Einplanen.
+- Die Übersicht zeigt bei abgebrochenen, gesperrten oder fehlgeschlagenen Mails den Zeitpunkt der Bearbeitung statt
+  des geplanten.
+
 ## 0.3.1 (2026-12-18)
 
 Werbung nur mit Erlaubnis je Vorgang.

@@ -313,6 +313,20 @@ Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel
 Ein Wechsel des Schlüssels macht alte Links ungültig. Antwort als Klartext ohne Daten, höchstens 30 Aufrufe je
 IP in 10 Minuten.
 
+**Abmeldeseite (ab 0.3.2, empfohlen).** Ohne Einstellung meldet schon der Aufruf des Links ab. Manche
+Mailprogramme und Virenscanner rufen Links vorab auf; das würde Empfänger:innen ungewollt abmelden. Abhilfe:
+
+1. Vorlage `node_modules/emdash-smtp/vorlagen/src/pages/abmelden.astro` nach `src/pages/abmelden.astro` der
+   Website kopieren (Gestaltung anpassbar; keine Analytics- oder Fremd-Skripte, Kopfzeilen beibehalten).
+2. In `astro.config`: `smtpMailer({ ..., unsubscribePage: "/abmelden" })`. Erlaubt ist nur ein Pfad der eigenen
+   Website (führendes `/`, kein `//`, keine Query); sonst Warnung beim Start und das bisherige Verhalten.
+
+Dann gilt: Der Link (GET) trägt nichts ein, sondern leitet mit dem Token auf `/abmelden?t=…`. Die Seite
+(`noindex`, `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`) zeigt einen Knopf, der POST an
+emdash-smtp schickt; danach geht es zurück auf `/abmelden?status=abgemeldet` (ohne Token). Die Ein-Klick-Abmeldung
+im Mailprogramm (POST mit `List-Unsubscribe=One-Click`) meldet weiterhin sofort ab. Ein ungültiger Token ergibt
+400 ohne Weiterleitung.
+
 **MCP**: zusätzlich `scheduled_list` (ohne Adressen) und `product_mail_preview`.
 
 ## Datenschutz

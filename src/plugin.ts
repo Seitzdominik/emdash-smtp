@@ -22,8 +22,8 @@ import { isEmail } from "./engine/config";
 import { activeConfig, ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
 import { systemMessage } from "./systemmail";
 import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
-import { UNSUBSCRIBE_ROUTE } from "./queue/optout";
-import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, queueCancel, queueList, unsubscribe } from "./queue/routes";
+import { UNSUBSCRIBE_ROUTE, validUnsubscribePage } from "./queue/optout";
+import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, queueCancel, queueList, unsubscribeHandler } from "./queue/routes";
 import { runQueue, type RunDeps } from "./queue/run";
 import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
@@ -145,6 +145,8 @@ export interface PluginOptions {
 	templates?: unknown;
 	/** Auslöser für Produktmails (ab 0.3.0, aus astro.config: smtpMailer({ triggers })) */
 	triggers?: unknown;
+	/** Abmeldeseite der Website (ab 0.3.2, aus astro.config: smtpMailer({ unsubscribePage: "/abmelden" })) */
+	unsubscribePage?: unknown;
 }
 
 export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
@@ -152,6 +154,8 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 	if (rejected.length) console.warn(`[smtp] ${rejected.length} Mail-Vorlage(n) nicht geladen: ${rejected.map((r) => r.id).join(", ")}`);
 	const badTriggers = registerTriggers(options.triggers);
 	if (badTriggers.length) console.warn(`[smtp] ${badTriggers.length} Auslöser nicht geladen: ${badTriggers.map((r) => r.id).join(", ")}`);
+	const unsubscribePage = validUnsubscribePage(options.unsubscribePage);
+	if (options.unsubscribePage !== undefined && !unsubscribePage) console.warn("[smtp] unsubscribePage ungültig (nur Pfad wie \"/abmelden\"); der Abmeldelink meldet direkt ab.");
 	return definePlugin({
 		id: PLUGIN_ID,
 		version: VERSION,
@@ -236,7 +240,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			"admin/optout": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => optoutState(ctx) },
 			"admin/optout-change": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => optoutChange(ctx, (ctx.input ?? {}) as Record<string, unknown>) },
 			// Einzige öffentliche Route: Abmeldung von Werbung (signierter Link, Rate-Limit, Klartext ohne Daten)
-			[UNSUBSCRIBE_ROUTE]: { public: true, methods: ["GET", "POST"], request: { body: "text", maxBytes: 512 }, response: "raw", handler: unsubscribe },
+			[UNSUBSCRIBE_ROUTE]: { public: true, methods: ["GET", "POST"], request: { body: "text", maxBytes: 512 }, response: "raw", handler: unsubscribeHandler(unsubscribePage) },
 			"mcp/scheduled": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => mcpScheduled(await queueList(ctx, i))) },
 			"mcp/productmail-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => mcpWithoutHtml(await productMailPreview(ctx, i))) },
 			// Nur für MCP: Vorschauen ohne HTML, Prüfung des Produktfelds

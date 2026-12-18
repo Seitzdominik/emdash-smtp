@@ -4,7 +4,7 @@ import type { MailMessage } from "../engine/transport";
 import { createPlugin } from "../plugin";
 import { cancelMails, scheduleMail, scheduleProductMails, type ScheduleMailInput } from "../queue/api";
 import { kvApprovalKey } from "../queue/approval";
-import { addressHash, unsubscribeToken, verifyUnsubscribeToken } from "../queue/optout";
+import { addressHash, unsubscribeToken, validUnsubscribePage, verifyUnsubscribeToken } from "../queue/optout";
 import { runQueue, type RunDeps } from "../queue/run";
 import { storesOf, type QueueEntry } from "../queue/store";
 import { productMailHash, validateProductEmails, type ProductMail } from "../templates/product";
@@ -305,6 +305,17 @@ describe("Werbeerlaubnis je Vorgang (0.3.1)", () => {
 		expect(s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).toMatchObject({ status: "ohne_werbeerlaubnis", note: "Keine Werbeerlaubnis für diesen Vorgang" });
 	});
 
+	it("Art beim Versand wird gespeichert (Info eingeplant, als Werbung verschickt)", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).art).toBe("info");
+		await s.approve("werbung");
+		await runQueue(s.deps());
+		expect(s.sent[0]!.headers!["List-Unsubscribe"]).toBeTruthy();
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry)).toMatchObject({ status: "versendet", art: "werbung" });
+	});
+
 	it("ältere Einträge ohne Feld gelten als ohne Erlaubnis", async () => {
 		const s = setup();
 		await s.approve("werbung");
@@ -358,6 +369,70 @@ describe("Abmeldung", () => {
 		expect((await call("https://www.example.com/x?t=kaputt")).status).toBe(400);
 		for (let i = 0; i < 30; i++) await call("https://www.example.com/x?t=kaputt");
 		expect((await call(`https://www.example.com/x?t=${t}`)).status).toBe(429);
+	});
+});
+
+describe("Abmeldeseite (0.3.2)", () => {
+	let restore: () => void;
+	beforeEach(() => (restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY })));
+	afterEach(() => restore());
+	type Res = { status: number; headers: [string, string][]; body: { value: string } | null };
+	const withPage = createPlugin({ unsubscribePage: "/abmelden" }) as unknown as { routes: Record<string, { handler: (c: never) => Promise<Res> }> };
+	const base = "https://www.example.com/_emdash/api/plugins/smtp-mailer/unsubscribe";
+	const header = (r: Res, name: string) => r.headers.find(([k]) => k === name)?.[1];
+	const setupCall = (ip: string) => {
+		const f = fakeCtx({ role: 0 });
+		const call = (url: string, method: string, body = "") => {
+			Object.assign(f.ctx, { request: { url, method }, requestMeta: { ip }, input: body });
+			return withPage.routes.unsubscribe!.handler(f.ctx as never);
+		};
+		return { ...f, call };
+	};
+
+	it("Pfad der Option: nur gleicher Origin, führendes /, kein //, keine Query", () => {
+		expect(validUnsubscribePage("/abmelden")).toBe("/abmelden");
+		expect(validUnsubscribePage("/de/newsletter/abmelden")).toBe("/de/newsletter/abmelden");
+		for (const bad of ["abmelden", "//evil.example", "https://evil.example/x", "/abmelden?x=1", "/abmelden#a", "/a/../b", "/a\\b", "/a b", "/", 42, null]) expect(validUnsubscribePage(bad), String(bad)).toBeNull();
+		expect(() => createPlugin({ unsubscribePage: "//evil.example" })).not.toThrow();
+	});
+
+	it("Scanner-GET meldet nicht ab, sondern leitet mit Token auf die Seite", async () => {
+		const c = setupCall("198.51.100.1");
+		const t = await unsubscribeToken(TO);
+		const r = await c.call(`${base}?t=${t}`, "GET");
+		expect(r.status).toBe(303);
+		expect(header(r, "location")).toBe(`/abmelden?t=${t}`);
+		expect(c.optout.rows.size).toBe(0);
+	});
+
+	it("POST vom Knopf meldet ab und leitet ohne Token zurück", async () => {
+		const c = setupCall("198.51.100.2");
+		const t = await unsubscribeToken(TO);
+		const r = await c.call(`${base}?t=${t}`, "POST", "bestaetigt=1");
+		expect(r.status).toBe(303);
+		expect(header(r, "location")).toBe("/abmelden?status=abgemeldet");
+		expect(c.optout.rows.get(await addressHash(TO))).toMatchObject({ source: "seite" });
+	});
+
+	it("Ein-Klick nach RFC 8058 unverändert: 200 Klartext, eingetragen", async () => {
+		const c = setupCall("198.51.100.3");
+		const t = await unsubscribeToken(TO);
+		const r = await c.call(`${base}?t=${t}`, "POST", "List-Unsubscribe=One-Click");
+		expect(r.status).toBe(200);
+		expect(r.body!.value).toContain("Abgemeldet");
+		expect(c.optout.rows.get(await addressHash(TO))).toMatchObject({ source: "one-click" });
+	});
+
+	it("manipulierter Token: 400 bei GET und POST, keine Weiterleitung, nichts eingetragen", async () => {
+		const c = setupCall("198.51.100.4");
+		const t = await unsubscribeToken(TO);
+		const bad = t.slice(0, -2) + (t.endsWith("AA") ? "BB" : "AA");
+		for (const m of ["GET", "POST"]) {
+			const r = await c.call(`${base}?t=${bad}`, m, "bestaetigt=1");
+			expect(r.status).toBe(400);
+			expect(header(r, "location")).toBeUndefined();
+		}
+		expect(c.optout.rows.size).toBe(0);
 	});
 });
 

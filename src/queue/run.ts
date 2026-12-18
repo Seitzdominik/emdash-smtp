@@ -48,7 +48,7 @@ export interface RunResult {
 	ohneZugang?: boolean;
 }
 
-type Outcome = { status: QueueStatus; note?: string; error?: string; retry?: boolean; templateVersion?: string; layoutVersion?: string };
+type Outcome = { status: QueueStatus; art?: "info" | "werbung"; note?: string; error?: string; retry?: boolean; templateVersion?: string; layoutVersion?: string };
 
 export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?: number } = {}): Promise<RunResult> {
 	const now = deps.now ?? (() => new Date());
@@ -91,10 +91,12 @@ export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?:
 				let set: Partial<QueueEntry>;
 				if (out.retry && attempts < MAX_ATTEMPTS) {
 					set = { status: "geplant", attempts, error: out.error ?? null, sendAt: new Date(now().getTime() + BACKOFF_MS[attempts - 1]!).toISOString(), claimedAt: null, updatedAt: t };
+					if (out.art) set.art = out.art;
 					result.wiederholung++;
 				} else {
 					const status: QueueStatus = out.retry ? "fehlgeschlagen" : out.status;
 					set = { status, attempts, error: out.error ?? null, note: out.note ?? null, claimedAt: null, updatedAt: t, purgeAt: purgeAtFrom(t) };
+					if (out.art) set.art = out.art;
 					if (status === "versendet") {
 						set.sentAt = t;
 						set.templateVersion = out.templateVersion ?? null;
@@ -134,7 +136,21 @@ async function currentMail(entry: QueueEntry, deps: RunDeps): Promise<{ mail: Pr
 	return { mail };
 }
 
+/** Art beim Versand (die Freigabe kann sich nach dem Einplanen geändert haben) in jedes Ergebnis übernehmen */
 async function processEntry(entry: QueueEntry, deps: RunDeps, brand: MailBrand, settings: TemplateSettings, send: (m: MailMessage) => Promise<unknown>): Promise<Outcome> {
+	const art: { value?: "info" | "werbung" } = {};
+	const out = await processEntryInner(entry, deps, brand, settings, send, art);
+	return art.value ? { art: art.value, ...out } : out;
+}
+
+async function processEntryInner(
+	entry: QueueEntry,
+	deps: RunDeps,
+	brand: MailBrand,
+	settings: TemplateSettings,
+	send: (m: MailMessage) => Promise<unknown>,
+	art: { value?: "info" | "werbung" },
+): Promise<Outcome> {
 	if (!entry.to) return { status: "fehlgeschlagen", error: "adresse-fehlt" };
 	const cur = await currentMail(entry, deps);
 	if (!("mail" in cur)) return cur;
@@ -145,6 +161,7 @@ async function processEntry(entry: QueueEntry, deps: RunDeps, brand: MailBrand, 
 	const state = await approvalState(mail, await loadApproval(mail.id, deps.kv));
 	if (state.state !== "freigegeben") return { status: "ohne_freigabe", note: state.state === "wartet" ? "Freigabe zurückgezogen" : "Text nach der Freigabe als Info geändert" };
 	const werbung = state.art === "werbung";
+	art.value = state.art;
 	// Freigabe kann nach dem Einplanen von Info auf Werbung geändert worden sein; ältere Einträge ohne Feld = false
 	if (werbung && entry.werbungErlaubt !== true) return { status: "ohne_werbeerlaubnis", note: "Keine Werbeerlaubnis für diesen Vorgang" };
 	if (werbung && (await deps.stores.optout.get(await addressHash(entry.to)))) return { status: "widersprochen", note: "Empfänger:in hat Werbung widersprochen" };

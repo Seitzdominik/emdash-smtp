@@ -59,6 +59,7 @@ function entryView(id: string, e: QueueEntry, withAddress: boolean) {
 		templateVersion: e.templateVersion,
 		layoutVersion: e.layoutVersion,
 		createdAt: e.createdAt,
+		updatedAt: e.updatedAt,
 		to: withAddress ? e.to : undefined,
 		addressDeleted: e.to === null,
 	};
@@ -241,8 +242,29 @@ function text(status: number, body: string) {
 	return pluginResponse({ status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }, body: { kind: "text", value: body } });
 }
 
-/** Abmeldelink (GET) und Ein-Klick-Abmeldung aus dem Mailprogramm (POST, RFC 8058). Gibt keine Daten zurück. */
-export async function unsubscribe(ctx: RouteContext) {
+function redirect(location: string) {
+	// 303: Der Browser folgt mit GET (EmDash erlaubt nach POST nur Weiterleitungen, die die Anfrage nicht wiederholen)
+	return pluginResponse({ status: 303, headers: { location, "cache-control": "no-store" } });
+}
+
+/** RFC 8058: Mailprogramme schicken genau diesen Formularwert */
+function isOneClick(body: unknown): boolean {
+	return typeof body === "string" && /(^|&)List-Unsubscribe=One-Click(&|$)/.test(body.trim());
+}
+
+/**
+ * Abmeldung von Werbung. Gibt keine Daten zurück.
+ *
+ * Ohne `page`: GET (Link) und POST (Ein-Klick, RFC 8058) melden direkt ab.
+ * Mit `page` (ab 0.3.2): GET meldet NICHT ab, sondern leitet zur Abmeldeseite der Website weiter (Schutz vor
+ * Link-Scannern); dort schickt ein Knopf POST hierher, danach Weiterleitung auf `page?status=abgemeldet` (ohne
+ * Token). Die Ein-Klick-Abmeldung des Mailprogramms (POST mit `List-Unsubscribe=One-Click`) bleibt unverändert.
+ */
+export function unsubscribeHandler(page: string | null) {
+	return (ctx: RouteContext) => unsubscribe(ctx, page);
+}
+
+export async function unsubscribe(ctx: RouteContext, page: string | null = null) {
 	const meta = (ctx as unknown as { requestMeta?: { ip?: string | null } }).requestMeta;
 	const bucket = `ratelimit:unsubscribe:${(await addressHash(meta?.ip ?? "unbekannt")).slice(0, 16)}`;
 	const now = Date.now();
@@ -259,12 +281,17 @@ export async function unsubscribe(ctx: RouteContext) {
 	}
 	const hash = await verifyUnsubscribeToken(token);
 	if (!hash) return text(400, "Dieser Abmeldelink ist ungültig oder unvollständig.");
+	const post = ctx.request.method === "POST";
+	const oneClick = post && isOneClick(ctx.input);
+	// Mit Abmeldeseite: Aufruf des Links (GET) trägt nichts ein, sondern zeigt die Seite mit dem Knopf
+	if (page && !post) return redirect(`${page}?t=${encodeURIComponent(token!)}`);
+	const source = oneClick ? "one-click" : post && page ? "seite" : post ? "one-click" : "link";
 	const s = stores(ctx);
 	if (!(await s.optout.get(hash))) {
-		const oneClick = ctx.request.method === "POST";
-		await s.optout.put(hash, { at: new Date().toISOString(), source: oneClick ? "one-click" : "link" });
-		ctx.log.info("Widerspruch gegen Werbung eingetragen", { source: oneClick ? "one-click" : "link" });
+		await s.optout.put(hash, { at: new Date().toISOString(), source });
+		ctx.log.info("Widerspruch gegen Werbung eingetragen", { source });
 	}
+	if (page && !oneClick) return redirect(`${page}?status=abgemeldet`);
 	const site = ctx.site?.name ? ` von ${ctx.site.name}` : "";
 	return text(200, `Abgemeldet. An diese Adresse geht${site} keine Werbung mehr per E-Mail. Mails zu Bestellungen und gekauften Produkten kommen weiterhin.`);
 }

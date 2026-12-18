@@ -16,7 +16,7 @@ const SIG_BYTES = 16;
 export interface OptOutEntry {
 	at: string;
 	/** "link" (Abmeldelink), "one-click" (Mailprogramm), "admin" */
-	source: "link" | "one-click" | "admin";
+	source: "link" | "one-click" | "seite" | "admin";
 }
 
 export async function addressHash(address: string): Promise<string> {
@@ -69,6 +69,18 @@ export function unsubscribeUrl(origin: string, token: string): string {
 }
 
 /** Text für Fußzeile (§ 7 Abs. 3 Nr. 4 UWG). Wortlaut prüft Dominik rechtlich. */
+/**
+ * Abmeldeseite der Website (ab 0.3.2, Option `unsubscribePage`): nur ein Pfad auf derselben Website, mit führendem
+ * „/“, ohne „//“, ohne Query oder Fragment, ohne „..“. Ungültig → null (dann meldet der Link wie bisher direkt ab).
+ */
+export function validUnsubscribePage(value: unknown): string | null {
+	if (typeof value !== "string" || value.length < 2 || value.length > 200) return null;
+	if (!value.startsWith("/") || value.startsWith("//") || /[?#\\\s]/.test(value)) return null;
+	if (!/^\/[A-Za-z0-9\-._~/%]*$/.test(value)) return null;
+	if (value.split("/").some((seg) => seg === ".." || seg === ".")) return null;
+	return value;
+}
+
 export function unsubscribeNotice(anrede: "du" | "sie") {
 	return anrede === "sie"
 		? { text: "Sie können der Verwendung Ihrer E-Mail-Adresse für Werbung jederzeit widersprechen, ohne dass dafür andere als die Übermittlungskosten nach den Basistarifen entstehen.", linkText: "Keine Werbung mehr erhalten" }
