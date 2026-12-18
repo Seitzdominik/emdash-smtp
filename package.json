@@ -52,7 +52,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "emdash-design-system": "github:Seitzdominik/emdash-design-system#v0.2.1",
     "emdash-firmendaten": "github:Seitzdominik/emdash-firmendaten#v0.2.0"
