@@ -23,6 +23,16 @@ export type QueueStatus =
 
 export const FINAL_STATUSES: ReadonlySet<QueueStatus> = new Set(["versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_werbeerlaubnis", "ohne_freigabe", "pruefen"]);
 
+/**
+ * Fehlgeschlagene Mails, die nach einer Korrektur der Einrichtung erneut versucht werden dürfen (ab 0.3.3): nur
+ * Fehler, bei denen sicher nichts zugestellt wurde (Vorlage/Einstellung, Auslöser fehlt, Anmeldung, Absender).
+ * Verbindungsabbrüche und unbekannte Fehler nicht: dort könnte die Mail schon angekommen sein.
+ */
+export function isRetryable(e: Pick<QueueEntry, "status" | "error" | "to">): boolean {
+	if (e.status !== "fehlgeschlagen" || !e.to || !e.error) return false;
+	return e.error.startsWith("vorlage:") || ["ausloeser-unbekannt", "auth", "sender", "config"].includes(e.error);
+}
+
 export interface QueueEntry {
 	key: string;
 	productId: string;

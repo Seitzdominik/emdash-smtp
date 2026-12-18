@@ -322,10 +322,21 @@ Mailprogramme und Virenscanner rufen Links vorab auf; das würde Empfänger:inne
    Website (führendes `/`, kein `//`, keine Query); sonst Warnung beim Start und das bisherige Verhalten.
 
 Dann gilt: Der Link (GET) trägt nichts ein, sondern leitet mit dem Token auf `/abmelden?t=…`. Die Seite
-(`noindex`, `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`) zeigt einen Knopf, der POST an
+(`noindex`, `Cache-Control: private, no-store`, `Referrer-Policy: same-origin`) zeigt einen Knopf, der POST an
 emdash-smtp schickt; danach geht es zurück auf `/abmelden?status=abgemeldet` (ohne Token). Die Ein-Klick-Abmeldung
 im Mailprogramm (POST mit `List-Unsubscribe=One-Click`) meldet weiterhin sofort ab. Ein ungültiger Token ergibt
 400 ohne Weiterleitung.
+
+Wichtig: Die Seite muss `Referrer-Policy: same-origin` setzen, nicht `no-referrer`. Mit `no-referrer` schicken
+Browser beim Absenden `Origin: null`, und EmDash lehnt den Knopf mit 403 `CSRF_REJECTED` ab (Fund im Test von
+0.3.2). `same-origin` gibt die Adresse mit Token trotzdem nie an fremde Websites weiter. Wer die Vorlage aus 0.3.2
+schon kopiert hat: beide Stellen (Kopfzeile und `<meta name="referrer">`) ändern.
+
+**Fehler in der Einrichtung (ab 0.3.3).** Scheitert eine Mail an der Einrichtung (z. B. Werbung ohne Website-URL,
+Auslöser nicht angemeldet, SMTP-Anmeldung oder Absender abgelehnt), zeigt „Geplante Mails“ den Grund und den Knopf
+„Erneut versuchen“; der nächste Lauf prüft sie neu. Bei Verbindungsabbrüchen gibt es den Knopf nicht, weil die Mail
+schon angekommen sein könnte. Die Seite „SMTP-Versand“ warnt, wenn Werbe-Mails freigegeben sind, aber die
+Website-URL fehlt.
 
 **MCP**: zusätzlich `scheduled_list` (ohne Adressen) und `product_mail_preview`.
 

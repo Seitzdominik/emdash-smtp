@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.3 (2026-12-18)
+
+Korrektur der Abmeldeseite und kleine Verbesserungen aus dem Ende-zu-Ende-Test.
+
+- **Abmeldeseite (Vorlage)**: `Referrer-Policy: same-origin` statt `no-referrer` (Kopfzeile und meta). Mit
+  `no-referrer` schickten Browser `Origin: null`, EmDash lehnte den Knopf mit 403 `CSRF_REJECTED` ab. Test prüft
+  die Vorlage und die CSRF-Prüfung der installierten EmDash-Version. Bereits kopierte Seiten anpassen.
+- **Fußzeile**: Land ausgeschrieben („Österreich“) und bei Deutschland weggelassen, wie Impressum und PDF.
+- **Geplante Mails**: lesbarer Grund bei Fehlern (Code klein darunter); Knopf „Erneut versuchen“ bei Fehlern in
+  der Einrichtung (Vorlage/Einstellung, Auslöser, SMTP-Anmeldung, Absender), nicht bei Verbindungsabbrüchen.
+- **SMTP-Versand**: Warnung, wenn Werbe-Mails freigegeben sind, aber die Website-URL fehlt.
+- **Standardtext neuer Produktmails**: „Hallo {kunde.vorname},“ mit „Hallo,“ als Ersatz ohne Namen (Du-Form, wenn
+  der Auslöser den Vornamen liefert).
+
 ## 0.3.2 (2026-12-18)
 
 Abmeldeseite gegen Link-Scanner, Korrekturen in der Übersicht.

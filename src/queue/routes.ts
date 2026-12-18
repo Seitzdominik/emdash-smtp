@@ -22,7 +22,7 @@ import { addressHash, unsubscribeToken, verifyUnsubscribeToken } from "./optout"
 import { renderProductMail } from "./render";
 import { brandFor, catalogEntry } from "../mails";
 import { EDITOR_BLOCK_TYPES } from "../templates/types";
-import { FINAL_STATUSES, storesOf, type QueueEntry, type QueueStatus } from "./store";
+import { FINAL_STATUSES, isRetryable, storesOf, type QueueEntry, type QueueStatus } from "./store";
 
 type Input = Record<string, unknown>;
 
@@ -62,6 +62,7 @@ function entryView(id: string, e: QueueEntry, withAddress: boolean) {
 		updatedAt: e.updatedAt,
 		to: withAddress ? e.to : undefined,
 		addressDeleted: e.to === null,
+		retryable: isRetryable(e),
 	};
 }
 
@@ -91,6 +92,22 @@ export async function queueCancel(ctx: RouteContext, input: Input) {
 	if (!done) return { ok: false, error: "CONFLICT", message: "Der Eintrag ist nicht mehr geplant (schon versendet oder abgebrochen)." } as const;
 	const e = await stores(ctx).queue.get(input.key);
 	await audit(logStore(ctx), { action: "queue_cancelled", by: by(ctx), message: `Geplante Mail „${e?.snapshot?.titel ?? input.key}“ abgebrochen` });
+	return { ok: true as const };
+}
+
+/** Nach einer Korrektur der Einrichtung erneut einplanen; der nächste Cron-Lauf prüft alles noch einmal */
+export async function queueRetry(ctx: RouteContext, input: Input) {
+	if (typeof input.key !== "string") return { ok: false, error: "INVALID", message: "Eintrag fehlt." } as const;
+	const s = stores(ctx);
+	const e = await s.queue.get(input.key);
+	if (!e || !isRetryable(e)) return { ok: false, error: "CONFLICT", message: "Diese Mail lässt sich nicht erneut versuchen (nur bei Fehlern in der Einrichtung)." } as const;
+	const now = new Date().toISOString();
+	const r = await s.queue.updateIf(input.key, {
+		where: { status: "fehlgeschlagen", error: e.error },
+		set: { status: "geplant", attempts: 0, error: null, note: null, sendAt: now, claimedAt: null, purgeAt: null, updatedAt: now },
+	});
+	if (!r.applied) return { ok: false, error: "CONFLICT", message: "Der Eintrag hat sich gerade geändert. Bitte neu laden." } as const;
+	await audit(logStore(ctx), { action: "queue_retried", by: by(ctx), message: `Geplante Mail „${e.snapshot?.titel ?? input.key}“ erneut eingeplant` });
 	return { ok: true as const };
 }
 

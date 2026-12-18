@@ -142,7 +142,7 @@ interface SellerLike {
 	name?: string;
 	representatives?: string[];
 	representativesLabel?: string;
-	address?: { lines?: string[] };
+	address?: { lines?: string[]; street?: string; addition?: string; postalCode?: string; city?: string; country?: string; countryCode?: string };
 	contact?: { email?: string; phone?: string; website?: string };
 	register?: { label?: string; court?: string; number?: string } | null;
 	complementary?: { name?: string; register?: { label?: string; court?: string; number?: string } | null } | null;
@@ -154,11 +154,40 @@ function registerText(r: SellerLike["register"]): string {
 	return [r.court ? `Registergericht ${r.court}` : "", [r.label, r.number].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 }
 
+/**
+ * Land für die Anschrift: ausgeschrieben und nur, wenn es nicht Deutschland ist (gleiche Regel wie Impressum und
+ * Commerce-PDF). Code aus den Firmendaten (`countryCode`), sonst die Eingabe.
+ */
+export function countryLabel(country: string | undefined, code: string | undefined): string {
+	const c = (code ?? "").trim().toUpperCase();
+	const raw = (country ?? "").trim();
+	if (c === "DE" || (!c && (!raw || /^(de|deutschland|germany)$/i.test(raw)))) return "";
+	if (/^[A-Z]{2}$/.test(c)) {
+		try {
+			const name = new Intl.DisplayNames(["de"], { type: "region" }).of(c);
+			if (name && name !== c) return name;
+		} catch {
+			// ohne Intl.DisplayNames: Eingabe verwenden
+		}
+	}
+	return /^[A-Za-z]{2}$/.test(raw) ? raw.toUpperCase() : raw;
+}
+
+function addressText(a: SellerLike["address"]): string {
+	if (!a) return "";
+	// Einzelfelder (Firmendaten ab 0.1); sonst die fertigen Zeilen
+	if (a.street || a.city || a.postalCode) {
+		const parts = [a.addition, a.street, [a.postalCode, a.city].filter(Boolean).join(" "), countryLabel(a.country, a.countryCode)];
+		return parts.map((p) => (p ?? "").trim()).filter(Boolean).join(", ");
+	}
+	return (a.lines ?? []).filter(Boolean).join(", ");
+}
+
 /** Pflichtangaben für geschäftliche E-Mails aus den Verkäuferangaben der Firmendaten */
 export function footerLines(seller: SellerLike | null, siteName: string): string[] {
 	if (!seller?.name) return siteName ? [siteName] : [];
 	const lines = [seller.name];
-	const address = (seller.address?.lines ?? []).filter(Boolean).join(", ");
+	const address = addressText(seller.address);
 	if (address) lines.push(address);
 	if (seller.representatives?.length) lines.push(`${seller.representativesLabel || "Vertreten durch"}: ${seller.representatives.join(", ")}`);
 	const reg = registerText(seller.register);

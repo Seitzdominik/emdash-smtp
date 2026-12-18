@@ -7,7 +7,7 @@ import { kvApprovalKey } from "../queue/approval";
 import { addressHash, unsubscribeToken, validUnsubscribePage, verifyUnsubscribeToken } from "../queue/optout";
 import { runQueue, type RunDeps } from "../queue/run";
 import { storesOf, type QueueEntry } from "../queue/store";
-import { productMailHash, validateProductEmails, type ProductMail } from "../templates/product";
+import { productMailHash, productMailManifest, validateProductEmails, type ProductMail } from "../templates/product";
 import { registerTriggers } from "../templates/registry";
 import { DEFAULT_TEMPLATE_SETTINGS, type MailTrigger } from "../templates/types";
 import { BRAND } from "./fixtures";
@@ -433,6 +433,70 @@ describe("Abmeldeseite (0.3.2)", () => {
 			expect(header(r, "location")).toBeUndefined();
 		}
 		expect(c.optout.rows.size).toBe(0);
+	});
+});
+
+describe("0.3.3: Anrede, Erneut versuchen, Warnung", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		registerTriggers([TRIGGER]);
+		restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY });
+	});
+	afterEach(() => restore());
+	const plugin = createPlugin() as unknown as { routes: Record<string, { handler: (c: never) => Promise<Record<string, unknown>> }> };
+	const call = (route: string, ctx: ReturnType<typeof fakeCtx>["ctx"], input: unknown) => {
+		ctx.input = input as never;
+		return plugin.routes[route]!.handler(ctx as never);
+	};
+
+	it("Standardtext: Hallo mit Vorname, ohne Namen nur „Hallo,“; Sie-Form unverändert", async () => {
+		const m = productMailManifest(TRIGGER);
+		const std: ProductMail = { ...MAIL, du: m.standard.du, sie: m.standard.sie };
+		const s = setup();
+		await s.approve("info", std);
+		await scheduleMail(s.input({ mail: std }), s.opts);
+		await scheduleMail(s.input({ mail: std, customerId: "c2", vars: { bestellung: { nummer: "1" } } }), s.opts);
+		await scheduleMail(s.input({ mail: std, customerId: "c3", anrede: "sie" }), s.opts);
+		await runQueue(s.deps());
+		const texts = s.sent.map((x) => x.text);
+		expect(texts).toHaveLength(3);
+		expect(texts.filter((t) => t.includes("Hallo Kim,"))).toHaveLength(1);
+		expect(texts.filter((t) => /^Hallo,\n/.test(t))).toHaveLength(1);
+		expect(texts.filter((t) => t.startsWith("Guten Tag,"))).toHaveLength(1);
+		expect(texts.join()).not.toContain("{kunde.vorname}");
+		// Auslöser ohne Vorname: einfacher Gruß
+		const ohne = productMailManifest({ ...TRIGGER, variablen: [TRIGGER.variablen[1]!] });
+		expect(ohne.standard.du.bloecke[0]).toEqual({ type: "text", content: [{ text: "Hallo," }] });
+	});
+
+	it("Fehler in der Einrichtung: lesbarer Hinweis, Erneut versuchen setzt auf geplant; Verbindungsfehler nicht", async () => {
+		const f = fakeCtx({ role: 40 });
+		const stores = storesOf(f.ctx.storage as unknown as Record<string, unknown>);
+		await f.ctx.kv.set(kvApprovalKey(MAIL.id), { art: "werbung", hash: await productMailHash(MAIL), by: "a", at: NOW.toISOString() });
+		const opts = { stores, kv: f.ctx.kv, log: f.ctx.log, now: NOW };
+		await scheduleMail({ productId: "p1", mail: MAIL, customerId: "c1", to: TO, vars: { bestellung: { nummer: "1" } }, produkt: { titel: "Kurs A" }, sendAt: NOW, werbungErlaubt: true }, opts);
+		// Werbung ohne Website-Adresse → vorlage:config
+		await runQueue({ stores, kv: f.ctx.kv, log: f.ctx.log, content: null, brand: async () => ({ ...BRAND, origin: null }), settings: async () => ({ ...DEFAULT_TEMPLATE_SETTINGS }), sender: async () => async () => {}, now: () => NOW, secret: KEY });
+		const list = (await call("mails/queue", f.ctx, {})) as { items: { key: string; error: string; note: string; retryable: boolean }[] };
+		expect(list.items[0]).toMatchObject({ error: "vorlage:config", retryable: true });
+		expect(list.items[0]!.note).toContain("braucht die Website eine Adresse");
+		expect(await call("mails/queue-retry", f.ctx, { key: list.items[0]!.key })).toMatchObject({ ok: true });
+		expect((stores.queue as unknown as { rows: Map<string, QueueEntry> }).rows.get(list.items[0]!.key)).toMatchObject({ status: "geplant", attempts: 0, error: null });
+		expect(await call("mails/queue-retry", f.ctx, { key: list.items[0]!.key })).toMatchObject({ ok: false, error: "CONFLICT" });
+		expect(f.logs.map((l) => l.action)).toContain("queue_retried");
+		// Verbindungsfehler: kein Erneut versuchen (Mail könnte angekommen sein)
+		await stores.queue.updateIf(list.items[0]!.key, { where: {}, set: { status: "fehlgeschlagen", error: "connection" } });
+		expect(await call("mails/queue-retry", f.ctx, { key: list.items[0]!.key })).toMatchObject({ ok: false, error: "CONFLICT" });
+	});
+
+	it("Warnung auf der SMTP-Seite: Werbung freigegeben, aber keine Website-Adresse", async () => {
+		const f = fakeCtx({ role: 50 });
+		const state = async () => ((await call("admin/state", f.ctx, {})) as { werbung: { freigegeben: number; ohneUrl: boolean } }).werbung;
+		expect(await state()).toEqual({ freigegeben: 0, ohneUrl: false });
+		await f.ctx.kv.set(kvApprovalKey(MAIL.id), { art: "werbung", hash: "x", by: "a", at: NOW.toISOString() });
+		expect(await state()).toEqual({ freigegeben: 1, ohneUrl: false });
+		Object.assign(f.ctx, { site: { name: "Testseite", url: "", locale: "de" } });
+		expect((await state()).ohneUrl).toBe(true);
 	});
 });
 

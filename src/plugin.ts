@@ -23,7 +23,8 @@ import { activeConfig, ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMI
 import { systemMessage } from "./systemmail";
 import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
 import { UNSUBSCRIBE_ROUTE, validUnsubscribePage } from "./queue/optout";
-import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, queueCancel, queueList, unsubscribeHandler } from "./queue/routes";
+import { APPROVAL_PREFIX, asApproval } from "./queue/approval";
+import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, queueCancel, queueList, queueRetry, unsubscribeHandler } from "./queue/routes";
 import { runQueue, type RunDeps } from "./queue/run";
 import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
@@ -93,7 +94,25 @@ export async function adminState(ctx: PluginContext) {
 		microsoftNote: MICROSOFT_365_NOTE,
 		testLimitPerHour: TEST_LIMIT_PER_HOUR,
 		log,
+		werbung: await werbungState(ctx),
 	};
+}
+
+/**
+ * Ab 0.3.3: Freigegebene Werbe-Mails brauchen die Website-Adresse (Abmeldelink). Fehlt sie, schlägt der Versand
+ * mit „vorlage:config“ fehl; die Seite warnt vorher.
+ */
+async function werbungState(ctx: PluginContext): Promise<{ freigegeben: number; ohneUrl: boolean }> {
+	let freigegeben = 0;
+	try {
+		const list = await ctx.kv.list(`settings:${APPROVAL_PREFIX}`);
+		freigegeben = list.filter((e) => asApproval(e.value)?.art === "werbung").length;
+	} catch {
+		return { freigegeben: 0, ohneUrl: false };
+	}
+	if (!freigegeben) return { freigegeben, ohneUrl: false };
+	const brand = await loadBrand({ origin: ctx.site?.url ?? null, log: ctx.log });
+	return { freigegeben, ohneUrl: !brand.origin };
 }
 
 export type AdminState = Awaited<ReturnType<typeof adminState>>;
@@ -232,6 +251,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			// Produktmails und Warteschlange (ab 0.3.0)
 			"mails/queue": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => (await ensureCron(ctx), queueList(ctx, i))) },
 			"mails/queue-cancel": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(queueCancel) },
+			"mails/queue-retry": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(queueRetry) },
 			"mails/productmail-states": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => (await ensureCron(ctx), productMailStates(ctx, i))) },
 			"mails/productmail-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(productMailPreview) },
 			"mails/productmail-test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(productMailTest) },

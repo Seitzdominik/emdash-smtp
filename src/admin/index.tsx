@@ -171,6 +171,14 @@ function Problems({ state }: { state: AdminState }) {
 	} else if (state.active.problem === "password_unreadable") {
 		out.push(<span key="pw">Das gespeicherte Passwort lässt sich nicht mehr lesen (EMDASH_ENCRYPTION_KEY wurde gewechselt). Es geht gerade keine Mail raus. Bitte das Passwort neu eintragen.</span>);
 	}
+	if (state.werbung?.ohneUrl) {
+		out.push(
+			<span key="werbung">
+				{state.werbung.freigegeben === 1 ? "Eine Produktmail ist" : `${state.werbung.freigegeben} Produktmails sind`} als Werbung freigegeben, aber die Website hat keine Adresse
+				(EmDash › Einstellungen › Website-URL). Ohne sie gibt es keinen Abmeldelink, Werbe-Mails werden deshalb nicht verschickt.
+			</span>,
+		);
+	}
 	if (!out.length) return null;
 	return <div className="sm-notice sm-notice--error">{out}</div>;
 }

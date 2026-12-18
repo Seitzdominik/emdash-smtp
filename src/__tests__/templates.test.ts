@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, footerLines, neutralBrand, readableOn, type MailBrand } from "../templates/brand";
+import { contrast, countryLabel, footerLines, neutralBrand, readableOn, type MailBrand } from "../templates/brand";
 import { previewTemplate, renderTemplate, sendTemplateWith } from "../templates/api";
 import { getManifest, listManifests, registerManifests } from "../templates/registry";
 import { LAYOUT_VERSION, safeUrl } from "../templates/render";
@@ -279,5 +279,17 @@ describe("Marke", () => {
 			"info@muster.example · +49 1",
 		]);
 		expect(footerLines(null, "Muster-Shop")).toEqual(["Muster-Shop"]);
+	});
+
+	it("Land in der Fußzeile: ausgeschrieben, Deutschland weggelassen (0.3.3)", () => {
+		const addr = (country: string, countryCode: string) =>
+			footerLines({ name: "Muster GmbH", address: { lines: ["Musterstraße 1", "10115 Berlin", country], street: "Musterstraße 1", postalCode: "10115", city: "Berlin", country, countryCode } }, "Muster")[1];
+		expect(addr("DE", "DE")).toBe("Musterstraße 1, 10115 Berlin");
+		expect(addr("Deutschland", "DE")).toBe("Musterstraße 1, 10115 Berlin");
+		expect(addr("", "DE")).toBe("Musterstraße 1, 10115 Berlin");
+		expect(addr("AT", "AT")).toBe("Musterstraße 1, 10115 Berlin, Österreich");
+		expect(addr("Schweiz", "CH")).toBe("Musterstraße 1, 10115 Berlin, Schweiz");
+		expect(countryLabel("Atlantis", "")).toBe("Atlantis");
+		expect(countryLabel("germany", "")).toBe("");
 	});
 });

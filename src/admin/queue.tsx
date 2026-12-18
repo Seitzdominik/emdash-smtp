@@ -35,6 +35,7 @@ interface Item {
 	note: string | null;
 	to?: string | null;
 	addressDeleted: boolean;
+	retryable: boolean;
 }
 
 interface ListResponse {
@@ -88,6 +89,11 @@ export function QueuePage() {
 		load();
 	};
 
+	const retry = async (item: Item) => {
+		const r = await post<{ ok: true }>("mails/queue-retry", { key: item.key });
+		setNote(r.ok ? { tone: "ok", text: "Erneut eingeplant. Der nächste Lauf (spätestens in 5 Minuten) prüft die Mail neu." } : { tone: "error", text: r.message ?? r.error });
+		load();
+	};
 	const items = [...(data?.items ?? []), ...more];
 	return (
 		<div className="sm">
@@ -139,7 +145,8 @@ export function QueuePage() {
 										</td>
 										<td>
 											{i.titel || i.mailId}
-											{(i.error || i.note) && <div className="sm-sub">{i.error ?? i.note}</div>}
+											{i.note && <div className="sm-sub">{i.note}</div>}
+											{i.error && <div className="sm-sub">Code: {i.error}</div>}
 											{i.attempts > 1 && <div className="sm-sub">{i.attempts} Versuche</div>}
 										</td>
 										<td>{i.produkt || i.productId}</td>
@@ -151,6 +158,11 @@ export function QueuePage() {
 											{i.status === "geplant" && (
 												<button type="button" className="sm-btn sm-btn--sm" onClick={() => cancel(i)}>
 													Abbrechen
+												</button>
+											)}
+											{i.retryable && (
+												<button type="button" className="sm-btn sm-btn--sm" title="Nach einer Korrektur der Einrichtung: wird beim nächsten Lauf (alle 5 Minuten) neu geprüft" onClick={() => retry(i)}>
+													Erneut versuchen
 												</button>
 											)}
 										</td>

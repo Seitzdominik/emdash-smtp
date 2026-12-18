@@ -58,20 +58,28 @@ export const MAX_DELAY_DAYS = 365;
 
 /** Vorlage, gegen die eine Produktmail geprüft und gerendert wird: Variablen des Auslösers plus produkt.* */
 export function productMailManifest(trigger: MailTrigger): MailManifest {
-	const hallo = (a: Anrede) => ({ type: "text" as const, content: [{ text: a === "du" ? "Hallo," : "Guten Tag," }] });
+	// Ab 0.3.3: Du-Form mit Vorname, falls der Auslöser ihn liefert; ohne Namen „Hallo,“ (Bedingung am Baustein)
+	const mitVorname = trigger.variablen.some((v) => v.name === "kunde.vorname");
+	const hallo = (a: Anrede): Block[] =>
+		a === "du" && mitVorname
+			? [
+					{ type: "text", when: "kunde.vorname", content: [{ text: "Hallo {kunde.vorname}," }] },
+					{ type: "text", when: "!kunde.vorname", content: [{ text: "Hallo," }] },
+				]
+			: [{ type: "text", content: [{ text: a === "du" ? "Hallo," : "Guten Tag," }] }];
 	const text = (a: Anrede) => ({ type: "text" as const, content: [{ text: a === "du" ? "hier ist eine Nachricht zu deinem Produkt {produkt.titel}." : "hier ist eine Nachricht zu Ihrem Produkt {produkt.titel}." }] });
 	return {
 		id: `produktmail.${trigger.id.replace(/\./g, "-")}`,
 		plugin: trigger.plugin,
-		version: "produktmail-1",
+		version: "produktmail-2",
 		titel: `Produktmail: ${trigger.titel}`,
 		beschreibung: trigger.beschreibung ?? trigger.titel,
 		empfaenger: "kunde",
 		variablen: [...trigger.variablen, ...PRODUCT_VARIABLES.filter((p) => !trigger.variablen.some((v) => v.name === p.name))],
 		bausteine: [],
 		standard: {
-			du: { betreff: "{produkt.titel}", vorschau: "", bloecke: [hallo("du"), text("du")] },
-			sie: { betreff: "{produkt.titel}", vorschau: "", bloecke: [hallo("sie"), text("sie")] },
+			du: { betreff: "{produkt.titel}", vorschau: "", bloecke: [...hallo("du"), text("du")] },
+			sie: { betreff: "{produkt.titel}", vorschau: "", bloecke: [...hallo("sie"), text("sie")] },
 		},
 	};
 }

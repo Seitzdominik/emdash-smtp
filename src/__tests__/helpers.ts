@@ -113,6 +113,9 @@ export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 			async delete(key: string) {
 				return kv.delete(key);
 			},
+			async list(prefix = "") {
+				return [...kv].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, value: v.value }));
+			},
 			async compareAndSet(key: string, expected: string | null, value: unknown) {
 				const cur = kv.get(key)?.revision ?? null;
 				if (cur !== expected) return { applied: false };

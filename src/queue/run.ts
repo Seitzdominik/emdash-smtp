@@ -151,7 +151,7 @@ async function processEntryInner(
 	send: (m: MailMessage) => Promise<unknown>,
 	art: { value?: "info" | "werbung" },
 ): Promise<Outcome> {
-	if (!entry.to) return { status: "fehlgeschlagen", error: "adresse-fehlt" };
+	if (!entry.to) return { status: "fehlgeschlagen", error: "adresse-fehlt", note: "Empfängeradresse fehlt (schon gelöscht)" };
 	const cur = await currentMail(entry, deps);
 	if (!("mail" in cur)) return cur;
 	const mail = cur.mail;
@@ -180,6 +180,6 @@ async function processEntryInner(
 		return { status: "versendet", templateVersion: `produkt:${(await productMailHash(mail)).slice(0, 10)}`, layoutVersion: rendered.layoutVersion };
 	} catch (error) {
 		const e = classifySmtpError(error);
-		return { status: "fehlgeschlagen", retry: true, error: e.kind };
+		return { status: "fehlgeschlagen", retry: true, error: e.kind, note: e.message.slice(0, 200) };
 	}
 }

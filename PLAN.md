@@ -321,10 +321,13 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - Auslöser von Commerce: `commerce.purchase`, `commerce.subscription-renewed`, `commerce.subscription-ended`;
   Abbruchgruppen `order:<id>` und `subscription:<id>`. „Abgebrochen“ bleibt endgültig.
 
-### Vorgemerkt für 0.3.3 (18.12.2026, Fund aus dem Test der Koordination)
+### 0.3.3 (18.12.2026, aus dem Ende-zu-Ende-Test der Koordination)
 
-- Fußzeile der Mails: Land ausgeschrieben statt als Code („10115 Berlin, DE“) und nur, wenn es nicht Deutschland
-  ist. Gleiche Regel wie Impressum und Commerce-PDF.
+- Abmeldeseite: `Referrer-Policy: same-origin` (mit `no-referrer` 403 CSRF_REJECTED beim Knopf).
+- Fußzeile: Land ausgeschrieben, Deutschland weggelassen.
+- Geplante Mails: lesbarer Grund, „Erneut versuchen“ bei Fehlern in der Einrichtung; Warnung Werbung ohne
+  Website-URL; Standardgruß mit Vorname.
+- Dependabot-PR typescript 7 nicht mergen (Major-Sprung), nach dem Go-live neu bewerten.
 
 ## Bekannt (nicht in diesem Plugin)
 

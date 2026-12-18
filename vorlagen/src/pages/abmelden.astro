@@ -10,7 +10,12 @@
  *
  * Gestaltung gern an die Website anpassen (Layout, Schriften). Bitte beibehalten:
  * - keine Analytics-, Tracking- oder Fremd-Skripte auf dieser Seite (der Token steht in der Adresse)
- * - die Kopfzeilen unten (noindex, kein Cache, kein Referrer)
+ * - die Kopfzeilen unten (noindex, kein Cache, Referrer nur auf der eigenen Website)
+ *
+ * Warum `Referrer-Policy: same-origin` und nicht `no-referrer` (ab 0.3.3): Mit `no-referrer` schicken Browser beim
+ * Absenden des Formulars `Origin: null`; die CSRF-Prüfung von EmDash lehnt das mit 403 CSRF_REJECTED ab.
+ * `same-origin` lässt den Origin beim eigenen POST stehen und gibt die Adresse mit Token trotzdem nie an andere
+ * Websites weiter. Nicht auf `no-referrer` zurückstellen.
  * - den Token nicht loggen und nicht weitergeben, nur an das Formular
  */
 export const prerender = false;
@@ -22,7 +27,7 @@ const abgemeldet = Astro.url.searchParams.get("status") === "abgemeldet";
 const action = token ? `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=${encodeURIComponent(token)}` : null;
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
-Astro.response.headers.set("Referrer-Policy", "no-referrer");
+Astro.response.headers.set("Referrer-Policy", "same-origin");
 Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 ---
 
@@ -32,7 +37,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="robots" content="noindex, nofollow" />
-		<meta name="referrer" content="no-referrer" />
+		<meta name="referrer" content="same-origin" />
 		<title>Werbung abbestellen</title>
 		<style>
 			body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; padding: 48px 20px; color: #171717; background: #fafafa; }
