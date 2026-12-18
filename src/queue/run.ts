@@ -145,6 +145,8 @@ async function processEntry(entry: QueueEntry, deps: RunDeps, brand: MailBrand, 
 	const state = await approvalState(mail, await loadApproval(mail.id, deps.kv));
 	if (state.state !== "freigegeben") return { status: "ohne_freigabe", note: state.state === "wartet" ? "Freigabe zurückgezogen" : "Text nach der Freigabe als Info geändert" };
 	const werbung = state.art === "werbung";
+	// Freigabe kann nach dem Einplanen von Info auf Werbung geändert worden sein; ältere Einträge ohne Feld = false
+	if (werbung && entry.werbungErlaubt !== true) return { status: "ohne_werbeerlaubnis", note: "Keine Werbeerlaubnis für diesen Vorgang" };
 	if (werbung && (await deps.stores.optout.get(await addressHash(entry.to)))) return { status: "widersprochen", note: "Empfänger:in hat Werbung widersprochen" };
 
 	let rendered;

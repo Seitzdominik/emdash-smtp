@@ -16,10 +16,12 @@ export type QueueStatus =
 	| "abgebrochen"
 	| "fehlgeschlagen"
 	| "widersprochen"
+	/** Werbung, aber für diese Bestellung keine Werbeerlaubnis (ab 0.3.1) */
+	| "ohne_werbeerlaubnis"
 	| "ohne_freigabe"
 	| "pruefen";
 
-export const FINAL_STATUSES: ReadonlySet<QueueStatus> = new Set(["versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_freigabe", "pruefen"]);
+export const FINAL_STATUSES: ReadonlySet<QueueStatus> = new Set(["versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_werbeerlaubnis", "ohne_freigabe", "pruefen"]);
 
 export interface QueueEntry {
 	key: string;
@@ -50,6 +52,11 @@ export interface QueueEntry {
 	error: string | null;
 	note: string | null;
 	art: "info" | "werbung" | null;
+	/**
+	 * Ab 0.3.1: Darf an diese Adresse für diesen Vorgang Werbung gehen (z. B. Widerspruchshinweis beim Kauf
+	 * nachweislich angezeigt)? Fehlt bei älteren Einträgen und gilt dann als false.
+	 */
+	werbungErlaubt?: boolean;
 	templateVersion: string | null;
 	layoutVersion: string | null;
 	createdAt: string;

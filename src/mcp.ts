@@ -102,7 +102,7 @@ export const MCP_TOOLS = {
 			"Geplante und versendete Produktmails (Warteschlange): Status, Produkt, Mail, Zeitpunkt, Fehler. Ohne Empfängeradressen. Filter: status (geplant, versendet, abgebrochen, fehlgeschlagen, widersprochen, pruefen), productId, mailId; cursor für weitere Einträge.",
 		route: "mcp/scheduled",
 		input: z.object({
-			status: z.enum(["geplant", "sendet", "versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_freigabe", "pruefen"]).optional(),
+			status: z.enum(["geplant", "sendet", "versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_werbeerlaubnis", "ohne_freigabe", "pruefen"]).optional(),
 			productId: z.string().max(200).optional(),
 			mailId: z.string().max(40).optional(),
 			cursor: z.string().max(200).optional(),

@@ -52,10 +52,11 @@ const STATUS_LABEL: Record<QueueStatus, string> = {
 	abgebrochen: "Abgebrochen",
 	fehlgeschlagen: "Fehlgeschlagen",
 	widersprochen: "Widerspruch",
+	ohne_werbeerlaubnis: "Keine Werbeerlaubnis",
 	ohne_freigabe: "Ohne Freigabe",
 	pruefen: "Prüfen",
 };
-const STATUS_TONE: Partial<Record<QueueStatus, string>> = { versendet: "ok", geplant: "info", fehlgeschlagen: "error", pruefen: "warn", widersprochen: "warn" };
+const STATUS_TONE: Partial<Record<QueueStatus, string>> = { versendet: "ok", geplant: "info", fehlgeschlagen: "error", pruefen: "warn", widersprochen: "warn", ohne_werbeerlaubnis: "warn" };
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–");
 

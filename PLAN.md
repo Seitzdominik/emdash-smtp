@@ -312,6 +312,15 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
     könnten so abmelden (Folge: weniger Werbung, nicht mehr).
   - Tag v0.3.0 am 18.12.2026 von Dominik freigegeben; die rechtliche Prüfung der Texte steht noch aus.
 
+### Entscheidung 18.12.2026 (über die Commerce-Session, für Commerce 0.9.1)
+
+- Werbemails nur an Kund:innen, bei deren Bestellung der Widerspruchshinweis nachweislich angezeigt wurde;
+  Kund:innen von davor bekommen keine Werbung. Umgesetzt in 0.3.1 als `werbungErlaubt` je Vorgang (Standard
+  false); Commerce speichert den Nachweis je Bestellung und setzt das Feld.
+- Admin-Hinweis bei „Werbung“: nur ähnliche eigene Produkte (§ 7 Abs. 3 UWG), Abmeldelink in jeder Werbemail.
+- Auslöser von Commerce: `commerce.purchase`, `commerce.subscription-renewed`, `commerce.subscription-ended`;
+  Abbruchgruppen `order:<id>` und `subscription:<id>`. „Abgebrochen“ bleibt endgültig.
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert

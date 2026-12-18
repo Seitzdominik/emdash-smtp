@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1 (2026-12-18)
+
+Werbung nur mit Erlaubnis je Vorgang.
+
+- `scheduleMail` und `scheduleProductMails` nehmen `werbungErlaubt` (Standard **false**). Ohne Erlaubnis wird eine
+  als Werbung freigegebene Mail nicht eingeplant (Ergebnis `ohne_werbeerlaubnis`); Info-Mails gehen wie bisher.
+- Der Versand prüft das noch einmal: Wurde eine Mail nach dem Einplanen von Info auf Werbung umgestellt, geht sie
+  ohne Erlaubnis nicht raus (Status `ohne_werbeerlaubnis`). Einträge aus 0.3.0 ohne das Feld gelten als ohne
+  Erlaubnis.
+- Hinweis für Admins bei der Freigabe: Werbung nur für ähnliche eigene Produkte (§ 7 Abs. 3 UWG), Abmeldelink in
+  jeder Werbemail, nur an Kund:innen, denen beim Kauf der Widerspruchshinweis angezeigt wurde.
+- Neuer Status in Übersicht und MCP: „Keine Werbeerlaubnis“.
+
 ## 0.3.0 (2026-12-17)
 
 Eigene Produktmails mit Warteschlange.

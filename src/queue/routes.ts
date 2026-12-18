@@ -26,7 +26,7 @@ import { FINAL_STATUSES, storesOf, type QueueEntry, type QueueStatus } from "./s
 
 type Input = Record<string, unknown>;
 
-const STATUSES: QueueStatus[] = ["geplant", "sendet", "versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_freigabe", "pruefen"];
+const STATUSES: QueueStatus[] = ["geplant", "sendet", "versendet", "abgebrochen", "fehlgeschlagen", "widersprochen", "ohne_werbeerlaubnis", "ohne_freigabe", "pruefen"];
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function stores(ctx: PluginContext) {

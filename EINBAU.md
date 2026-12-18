@@ -282,14 +282,21 @@ await scheduleProductMails({
   vars: { kunde: { vorname }, bestellung: { nummer } },
   at: paidAt,                              // Verzögerung zählt ab hier
   cancelGroups: [`order:${order.id}`],
+  werbungErlaubt,                          // ab 0.3.1, Standard false
 });
 
 // z. B. bei Widerruf oder Erstattung: alle noch geplanten Mails der Bestellung abbrechen
 await cancelMails({ group: `order:${order.id}`, reason: "Widerruf" });
 ```
 
+**Werbeerlaubnis (ab 0.3.1).** `werbungErlaubt` ist standardmäßig `false`; dann gehen nur Mails raus, die als
+„Info zum Produkt“ freigegeben sind. `true` nur setzen, wenn für diesen Vorgang Werbung erlaubt ist, z. B. weil der
+Shop den Hinweis auf das Widerspruchsrecht bei genau dieser Bestellung nachweislich angezeigt hat. Kund:innen aus
+der Zeit davor bekommen keine Werbung. Ohne Erlaubnis lautet das Ergebnis `ohne_werbeerlaubnis`; der Versand
+prüft es noch einmal, falls die Mail nach dem Einplanen als Werbung freigegeben wurde.
+
 Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<productId>:<mailId>:<customerId>`).
-Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe` oder `ungueltig`. Die Funktionen schreiben
+Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe`, `ohne_werbeerlaubnis` oder `ungueltig`. Die Funktionen schreiben
 direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
 
 **Versand.** Fehlversuche werden nach 15 Minuten und 2 Stunden wiederholt, danach `fehlgeschlagen`. Ein Eintrag,

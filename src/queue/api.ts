@@ -37,12 +37,18 @@ export interface ScheduleMailInput {
 	sendAt: Date | string;
 	/** Gruppen für cancelMails, z. B. `order:<id>`, `subscription:<id>` */
 	cancelGroups?: string[];
+	/**
+	 * Ab 0.3.1: Darf für diesen Vorgang Werbung an die Adresse gehen? Standard false: Dann gehen nur Mails raus,
+	 * die ein Admin als „Info zum Produkt“ freigegeben hat. Das auslösende Plugin setzt true nur, wenn die
+	 * Voraussetzungen erfüllt sind (z. B. Widerspruchshinweis bei der Bestellung nachweislich angezeigt).
+	 */
+	werbungErlaubt?: boolean;
 }
 
 export type ScheduleResult =
 	| { status: "geplant"; key: string; sendAt: string }
 	| { status: "vorhanden"; key: string }
-	| { status: "ohne_freigabe" | "inaktiv" | "ungueltig"; key: string; reason: string };
+	| { status: "ohne_freigabe" | "ohne_werbeerlaubnis" | "inaktiv" | "ungueltig"; key: string; reason: string };
 
 export interface QueueOptions {
 	stores?: QueueStores;
@@ -74,6 +80,11 @@ export async function scheduleMail(input: ScheduleMailInput, options: QueueOptio
 		options.log?.info("Produktmail nicht eingeplant", { mailId: mail.id, reason });
 		return { status: "ohne_freigabe", key, reason };
 	}
+	const werbungErlaubt = input.werbungErlaubt === true;
+	if (state.art === "werbung" && !werbungErlaubt) {
+		options.log?.info("Produktmail nicht eingeplant", { mailId: mail.id, reason: "keine Werbeerlaubnis" });
+		return { status: "ohne_werbeerlaubnis", key, reason: "Werbung, aber für diesen Vorgang keine Werbeerlaubnis" };
+	}
 
 	const sendAt = new Date(input.sendAt);
 	if (Number.isNaN(sendAt.getTime())) return bad("sendAt ungültig");
@@ -102,6 +113,7 @@ export async function scheduleMail(input: ScheduleMailInput, options: QueueOptio
 		error: null,
 		note: null,
 		art: state.art,
+		werbungErlaubt,
 		templateVersion: null,
 		layoutVersion: null,
 		createdAt: now,
@@ -130,6 +142,8 @@ export interface ScheduleProductMailsInput {
 	/** Zeitpunkt des Ereignisses (Standard: jetzt); die Verzögerung der Mail zählt ab hier */
 	at?: Date | string;
 	cancelGroups?: string[];
+	/** Ab 0.3.1, Standard false; siehe ScheduleMailInput.werbungErlaubt */
+	werbungErlaubt?: boolean;
 }
 
 /** Alle aktiven Mails der Produkte mit diesem Auslöser einplanen (Verzögerung je Mail) */
@@ -153,6 +167,7 @@ export async function scheduleProductMails(input: ScheduleProductMailsInput, opt
 						produkt: p.produkt,
 						sendAt: new Date(at + mail.tage * DAY),
 						cancelGroups: input.cancelGroups,
+						werbungErlaubt: input.werbungErlaubt,
 					},
 					options,
 				),

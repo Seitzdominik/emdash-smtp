@@ -123,7 +123,7 @@ describe("Einplanen", () => {
 		const changed = { ...MAIL, du: { ...MAIL.du!, betreff: "Jetzt 20 % Rabatt auf {produkt.titel}" } };
 		expect((await scheduleMail(s.input({ mail: changed }), s.opts)).status).toBe("ohne_freigabe");
 		await s.approve("werbung");
-		expect((await scheduleMail(s.input({ mail: changed }), s.opts)).status).toBe("geplant");
+		expect((await scheduleMail(s.input({ mail: changed, werbungErlaubt: true }), s.opts)).status).toBe("geplant");
 	});
 
 	it("scheduleProductMails: Verzögerung je Mail, nur passender Auslöser und aktive Mails", async () => {
@@ -184,8 +184,8 @@ describe("Versandlauf", () => {
 	it("Werbung: Abmeldelink in Fußzeile und Text, List-Unsubscribe-Kopfzeilen; Widerspruch verhindert Versand", async () => {
 		const s = setup();
 		await s.approve("werbung");
-		await scheduleMail(s.input(), s.opts);
-		await scheduleMail(s.input({ customerId: "c2", to: "nein@example.org" }), s.opts);
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		await scheduleMail(s.input({ customerId: "c2", to: "nein@example.org", werbungErlaubt: true }), s.opts);
 		await s.stores.optout.put(await addressHash("NEIN@example.org"), { at: NOW.toISOString(), source: "link" });
 		await runQueue(s.deps());
 		expect(s.sent).toHaveLength(1);
@@ -238,8 +238,8 @@ describe("Versandlauf", () => {
 		const s = setup();
 		const fresh = { ...MAIL, du: { ...MAIL.du!, betreff: "Neu: {produkt.titel}" } };
 		await s.approve("werbung", fresh);
-		await scheduleMail(s.input({ collection: "produkte" }), s.opts);
-		await scheduleMail(s.input({ collection: "produkte", productId: "p2" }), s.opts);
+		await scheduleMail(s.input({ collection: "produkte", werbungErlaubt: true }), s.opts);
+		await scheduleMail(s.input({ collection: "produkte", productId: "p2", werbungErlaubt: true }), s.opts);
 		const products: Record<string, unknown> = { p1: { data: { emails: { v: 1, mails: [fresh] } } }, p2: { data: { emails: { v: 1, mails: [] } } } };
 		await runQueue(s.deps({ content: { get: async (_c, id) => (products[id] as never) ?? null } }));
 		expect(s.sent.map((m) => m.subject)).toEqual(["Neu: Kurs A"]);
@@ -264,6 +264,68 @@ describe("Versandlauf", () => {
 		const e = s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry;
 		expect(e).toMatchObject({ to: null, vars: {}, status: "versendet" });
 		expect(e.templateVersion).toBeTruthy();
+	});
+});
+
+describe("Werbeerlaubnis je Vorgang (0.3.1)", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		registerTriggers([TRIGGER]);
+		restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY });
+	});
+	afterEach(() => restore());
+
+	it("Info geht ohne Werbeerlaubnis raus", async () => {
+		const s = setup();
+		await s.approve("info");
+		expect((await scheduleMail(s.input(), s.opts)).status).toBe("geplant");
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(1);
+		expect(s.sent[0]!.headers).toBeUndefined();
+	});
+
+	it("Werbung wird ohne Erlaubnis nicht eingeplant (Standard false), Log ohne Adresse", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		expect(await scheduleMail(s.input(), s.opts)).toMatchObject({ status: "ohne_werbeerlaubnis" });
+		expect(await scheduleMail(s.input({ werbungErlaubt: false }), s.opts)).toMatchObject({ status: "ohne_werbeerlaubnis" });
+		const res = await scheduleProductMails({ trigger: "commerce.purchase", products: [{ productId: "p1", emails: { v: 1, mails: [MAIL] }, produkt: { titel: "Kurs A" } }], customerId: "c1", to: TO, vars: { bestellung: { nummer: "1" } }, at: NOW }, s.opts);
+		expect(res[0]!.status).toBe("ohne_werbeerlaubnis");
+		expect(s.queue.rows.size).toBe(0);
+		expect(JSON.stringify(s.lines)).not.toContain(TO);
+	});
+
+	it("als Info eingeplant, danach als Werbung freigegeben: ohne Erlaubnis nicht gesendet", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input(), s.opts);
+		await s.approve("werbung");
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(0);
+		expect(s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).toMatchObject({ status: "ohne_werbeerlaubnis", note: "Keine Werbeerlaubnis für diesen Vorgang" });
+	});
+
+	it("ältere Einträge ohne Feld gelten als ohne Erlaubnis", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		const e = s.queue.rows.get("p1:pm_abc12345:c1") as Record<string, unknown>;
+		delete e.werbungErlaubt;
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(0);
+		expect((s.queue.rows.get("p1:pm_abc12345:c1") as unknown as QueueEntry).status).toBe("ohne_werbeerlaubnis");
+	});
+
+	it("mit Erlaubnis: Werbung mit Abmeldelink", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		const res = await scheduleProductMails({ trigger: "commerce.purchase", products: [{ productId: "p1", emails: { v: 1, mails: [MAIL] }, produkt: { titel: "Kurs A" } }], customerId: "c1", to: TO, vars: { bestellung: { nummer: "1" } }, at: NOW, werbungErlaubt: true }, s.opts);
+		expect(res[0]!.status).toBe("geplant");
+		s.at(new Date(NOW.getTime() + 3 * 86_400_000));
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(1);
+		expect(s.sent[0]!.headers!["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+		expect(s.sent[0]!.text).toContain("Keine Werbung mehr erhalten");
 	});
 });
 

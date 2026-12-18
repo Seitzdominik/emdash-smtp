@@ -39,6 +39,10 @@ interface StatesResponse {
 	editorTypes: string[];
 }
 
+/** Hinweis für Admins bei der Freigabe als Werbung (Entscheidung 18.12.2026; rechtlich zu prüfen) */
+export const WERBUNG_HINWEIS =
+	"„Werbung“: nur für ähnliche eigene Produkte (§ 7 Abs. 3 UWG). Jede Werbemail bekommt einen Abmeldelink. Geht nur an Kund:innen, denen beim Kauf der Widerspruchshinweis angezeigt wurde.";
+
 function newId() {
 	const bytes = crypto.getRandomValues(new Uint8Array(10));
 	return `pm_${[...bytes].map((b) => (b % 36).toString(36)).join("")}`;
@@ -94,7 +98,7 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 			<p className="sm-sub">
 				Mails zu diesem Produkt, ausgelöst durch ein Ereignis (z. B. Kauf) und auf Wunsch einige Tage später verschickt. <strong>Info zum Produkt</strong> sind Hinweise, die zur
 				Nutzung nötig sind (Zugang, Anleitung, Termine). <strong>Werbung</strong> ist alles, was zu weiteren Käufen anregen soll; sie bekommt automatisch einen Abmeldelink, geht nicht an
-				Adressen mit Widerspruch und darf nur eigene, ähnliche Produkte bewerben. Die Einordnung legt ein Admin fest; vorher wird nichts verschickt.
+				Adressen mit Widerspruch und nur an Kund:innen, denen beim Kauf der Widerspruchshinweis angezeigt wurde. Die Einordnung legt ein Admin fest; vorher wird nichts verschickt.
 			</p>
 			{mails.map((m, i) => {
 				const t = triggers.find((x) => x.id === m.ausloeser);
@@ -306,6 +310,7 @@ function MailEditor(props: {
 					Entfernen
 				</button>
 			</div>
+			{props.isAdmin && <p className="sm-sub">{WERBUNG_HINWEIS}</p>}
 			{!props.isAdmin && props.state?.state !== "freigegeben" && <p className="sm-sub">Ein Admin muss die Mail als „Info zum Produkt“ oder „Werbung“ freigeben.</p>}
 			{note && <p className={`sm-notice sm-notice--${note.tone}`}>{note.text}</p>}
 			{preview && (
