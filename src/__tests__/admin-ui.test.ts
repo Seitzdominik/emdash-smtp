@@ -13,6 +13,7 @@ import { artIcon, bySubgroup, groupOpen, mailBadges, readClosed } from "../admin
 import { spansToHtml } from "../admin/editor/richtext";
 import { AdminShell, BarChart, ConfirmDialog, confirmRunner, confirmWordMatches, CopyButton, isIconName, ListGroup, ListRow, ListSubgroup, Segmented, StatusList, Toolbar } from "../admin/ui";
 import { UI_CSS } from "../admin/ui/styles";
+import { EDITOR_CSS } from "../admin/editor/styles";
 import { recipientLabel } from "../templates/types";
 
 const h = React.createElement;
@@ -349,5 +350,22 @@ describe("Nachträge 0.5.2", () => {
 
 	it("Icon für Formulare", () => {
 		expect(isIconName("form")).toBe(true);
+	});
+});
+
+describe("Nachträge 0.5.3", () => {
+	it("Textbaustein: Fokus nur über die Randfarbe, ohne outline oder Ring", () => {
+		const rule = (sel: string) => EDITOR_CSS.match(new RegExp(`${sel.replace(/[.:]/g, "\\$&")}\\{([^}]*)\\}`))?.[1] ?? "";
+		expect(rule(".sm-rt:focus-within")).toBe("border-color:var(--sm-brand)");
+		expect(EDITOR_CSS).toContain(".eda .sm-rt-area:focus,.eda .sm-rt-area:focus-visible{outline:none}");
+		expect(EDITOR_CSS).not.toMatch(/\.sm-rt[^{]*\{[^}]*(outline:2px|box-shadow)/);
+		// Knöpfe und andere Bedienelemente behalten den Tastatur-Fokus
+		expect(UI_CSS).toContain(".eda :focus-visible{outline:2px solid var(--eda-brand);outline-offset:2px}");
+	});
+
+	it("Gruppen-Überschrift ohne Linie darunter", () => {
+		const title = UI_CSS.match(/\.eda-group__title\{([^}]*)\}/)?.[1] ?? "";
+		expect(title).not.toContain("border");
+		expect(title).toContain("margin:6px 0 0");
 	});
 });

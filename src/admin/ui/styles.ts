@@ -93,7 +93,7 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 /* Listen */
 .eda-group{display:flex;flex-direction:column;gap:8px;scroll-margin-top:96px}
 .eda-group:focus{outline:none}
-.eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:0 16px 8px;border-bottom:1px solid var(--eda-line);font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
+.eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:0 16px 2px;font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
 .eda-group__count{font-weight:500;text-transform:none;letter-spacing:0}
 .eda-group__toggle{display:inline-flex;align-items:center;gap:8px;margin:-4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
 .eda-group__toggle:hover{color:var(--eda-text);background:var(--eda-fill)}

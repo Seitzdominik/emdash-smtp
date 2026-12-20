@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.3 (2026-12-20)
+
+Zwei Wünsche von Dominik, nur Optik.
+
+- **Textbausteine im Editor**: kein blauer Fokusrahmen mehr. Bisher lagen zwei Rahmen übereinander, einer um den
+  Baustein und einer um die Eingabefläche (allgemeiner Fokus-Stil auf dem contenteditable). Sichtbar bleibt nur die
+  Randfarbe des Bausteins. Knöpfe und andere Bedienelemente behalten den Tastatur-Fokus.
+- **Gruppen-Überschrift** in Listen (z. B. „DEZEMBER 2026 13“): ohne Linie darunter. Der Abstand zur Gruppe ist
+  etwas kleiner, zwischen den Gruppen bleibt er.
+
 ## 0.5.2 (2026-12-20)
 
 Nachträge aus der Abnahme von emdash-forms 0.1.

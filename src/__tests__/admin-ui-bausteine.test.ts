@@ -290,7 +290,8 @@ describe("Listenzeile mit Raster und leerer Zustand", () => {
 		expect(out).toContain('<span class="eda-row__cell">15.12.26</span><span class="eda-row__cell">135,66 €</span><span class="eda-row__badges"></span>');
 		expect(out).toContain('class="eda-row eda-row--noicon"');
 		expect(UI_CSS).toMatch(/\.eda-row\{display:grid;grid-template-columns:var\(--eda-row-cols,[^)]*\)[^}]*min-height:56px;margin:0;padding:12px 16px/);
-		expect(UI_CSS).toMatch(/\.eda-group__title\{[^}]*padding:0 16px 8px/);
+		// seitlich bündig zur ersten Spalte; ab 0.5.3 ohne Linie darunter
+		expect(UI_CSS).toMatch(/\.eda-group__title\{[^}]*padding:0 16px 2px/);
 	});
 
 	it("Pfeil statt Stift mit end=open; ohne Ziel nicht klickbar und ohne Zeichen", () => {

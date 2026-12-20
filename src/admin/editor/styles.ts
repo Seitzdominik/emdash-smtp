@@ -43,7 +43,9 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-err{color:var(--sm-danger);font-size:12px}
 .sm-rt{border:1px solid var(--sm-line);border-radius:var(--sm-r);background:var(--sm-bg)}
 .sm-rt[data-invalid]{border-color:var(--sm-danger)}
-.sm-rt:focus-within{outline:2px solid color-mix(in srgb,var(--sm-brand) 45%,transparent);outline-offset:1px;border-color:var(--sm-brand)}
+.sm-rt:focus-within{border-color:var(--sm-brand)}
+/* Eingabefläche ohne eigenen Fokusrahmen (sonst greift .eda :focus-visible); sichtbar bleibt die Randfarbe am Baustein */
+.eda .sm-rt-area:focus,.eda .sm-rt-area:focus-visible{outline:none}
 .sm-rt-bar{display:flex;gap:4px;padding:2px 4px;border-bottom:1px solid var(--sm-line)}
 .sm-rt-area{min-height:44px;padding:8px 10px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
 .sm-rt-area a{color:var(--sm-brand);text-decoration:underline}
