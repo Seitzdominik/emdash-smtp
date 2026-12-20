@@ -22,21 +22,76 @@ const colsStyle = (columns?: RowColumns) => (columns ? ({ "--eda-row-cols": colu
  * Gruppe mit Überschrift. `anchor`: id des Abschnitts, damit man ihn ansteuern kann (scrollt mit Abstand zur
  * Kopfzeile). Mit `open`/`onToggle` zuklappbar: die Überschrift wird ein Knopf mit Pfeil, aria-expanded und
  * aria-controls. `plain`: Inhalt ohne Card (z. B. für Unterkategorien mit eigenen Cards).
+ *
+ * `variant="card"` (ab 0.5.4, z. B. für Detailseiten): Der ganze Abschnitt ist eine Card, die Überschrift steht darin
+ * (normale Schreibweise), `summary` rechts in derselben Zeile. Zugeklappt bleibt nur die Kopfzeile. Die ganze
+ * Kopfzeile ist der Knopf; die Zusammenfassung gehört zu seinem Namen („Positionen, 1 Position · 29,00 €“).
+ * Inhalt: Zeilen (<ListRow>) ohne weitere Card, mit `plain` beliebiger Inhalt mit Innenabstand. Mehrere Card-Gruppen
+ * untereinander in <ListGroupStack>, dann stehen sie 8 px auseinander.
  */
-export function ListGroup(props: { title: string; count?: number; anchor?: string; open?: boolean; onToggle?: () => void; plain?: boolean; columns?: RowColumns; children: React.ReactNode }) {
+export function ListGroup(props: {
+	title: string;
+	count?: number;
+	anchor?: string;
+	open?: boolean;
+	onToggle?: () => void;
+	plain?: boolean;
+	columns?: RowColumns;
+	variant?: "default" | "card";
+	summary?: React.ReactNode;
+	children: React.ReactNode;
+}) {
 	const id = React.useId();
 	const bodyId = `${id}-inhalt`;
 	const collapsible = props.onToggle !== undefined;
 	const open = !collapsible || props.open !== false;
+	const card = props.variant === "card";
+	const count = props.count !== undefined && (
+		<span className="eda-group__count">
+			<span className="eda-sr">: </span>
+			{props.count}
+		</span>
+	);
+
+	if (card) {
+		const hasSummary = props.summary !== undefined && props.summary !== null && props.summary !== false && props.summary !== "";
+		const inner = (
+			<>
+				{collapsible && <Icon name={open ? "chevronDown" : "chevronRight"} size={16} />}
+				<span className="eda-group__name">
+					{props.title}
+					{count}
+				</span>
+				{hasSummary && (
+					<span className="eda-group__summary">
+						<span className="eda-sr">, </span>
+						{props.summary}
+					</span>
+				)}
+			</>
+		);
+		return (
+			<section className="eda-group eda-group--card" aria-labelledby={id} id={props.anchor} tabIndex={props.anchor ? -1 : undefined} style={colsStyle(props.columns)}>
+				<h3 id={id} className="eda-group__head">
+					{collapsible ? (
+						<button type="button" className="eda-group__headbtn" aria-expanded={open} aria-controls={bodyId} onClick={props.onToggle}>
+							{inner}
+						</button>
+					) : (
+						<span className="eda-group__headbtn">{inner}</span>
+					)}
+				</h3>
+				<div id={bodyId} className="eda-group__cardbody" hidden={!open}>
+					{props.plain ? <div className="eda-group__content">{props.children}</div> : <ul className="eda-rows">{props.children}</ul>}
+				</div>
+			</section>
+		);
+	}
+
 	const label = (
 		<>
 			{props.title}
-			{props.count !== undefined && (
-				<span className="eda-group__count">
-					<span className="eda-sr">: </span>
-					{props.count}
-				</span>
-			)}
+			{count}
 		</>
 	);
 	return (
@@ -55,6 +110,15 @@ export function ListGroup(props: { title: string; count?: number; anchor?: strin
 				{props.plain ? props.children : <ul className="eda-card eda-card--flush eda-rows">{props.children}</ul>}
 			</div>
 		</section>
+	);
+}
+
+/** Mehrere Card-Gruppen untereinander, 8 px Abstand (ab 0.5.4) */
+export function ListGroupStack({ label, children }: { label?: string; children: React.ReactNode }) {
+	return (
+		<div className="eda-groupstack" role={label ? "group" : undefined} aria-label={label}>
+			{children}
+		</div>
 	);
 }
 

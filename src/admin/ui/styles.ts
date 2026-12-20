@@ -100,6 +100,20 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-group__toggle:focus-visible{outline:2px solid var(--eda-brand);outline-offset:2px}
 .eda-group__body{display:flex;flex-direction:column;gap:14px}
 .eda-group__body[hidden]{display:none}
+/* Gruppe als Card (ab 0.5.4): Kopfzeile ist der Knopf, Zusammenfassung rechts, ohne Linie zum Inhalt */
+.eda-group--card{gap:0;border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);overflow:hidden}
+.eda-group__head{margin:0;padding:0;font-size:14px;font-weight:600;color:var(--eda-text);text-transform:none;letter-spacing:0}
+.eda-group__headbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin:0;padding:12px 16px;border:0;border-radius:11px;background:none;color:inherit;font:inherit;text-align:left;box-sizing:border-box}
+button.eda-group__headbtn{cursor:pointer}
+button.eda-group__headbtn:hover{background:var(--eda-fill)}
+button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
+.eda .eda-group__headbtn:focus-visible{outline:2px solid var(--eda-brand);outline-offset:-2px}
+.eda-group__headbtn>svg{flex:none;color:var(--eda-sub)}
+.eda-group__name{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eda-group__summary{flex:0 1 auto;min-width:0;margin-left:auto;padding-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:400;color:var(--eda-sub);text-align:right}
+.eda-group__cardbody[hidden]{display:none}
+.eda-group__content{padding:0 16px 16px}
+.eda-groupstack{display:flex;flex-direction:column;gap:8px}
 .eda-subgroup{display:flex;flex-direction:column;gap:6px}
 .eda-subgroup__title{display:flex;align-items:center;gap:6px;margin:0;padding:0 16px;font-size:12px;font-weight:600;color:var(--eda-sub)}
 .eda-rows{list-style:none;margin:0;padding:0}

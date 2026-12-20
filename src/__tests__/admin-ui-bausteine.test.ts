@@ -21,6 +21,7 @@ import {
 	InfoButton,
 	ListEmpty,
 	ListGroup,
+	ListGroupStack,
 	ListRow,
 	ListToolbar,
 	MainAside,
@@ -414,5 +415,75 @@ describe("Mail-Plugin nach den Mustern", () => {
 		const dash = { setup: { ready: true }, lastTest: { ok: false } } as never;
 		expect(setupProgress(dash, "smtp-mailer")).toEqual({ done: 2, total: 3, label: "Bereit für den Versand" });
 		expect(setupProgress(dash, undefined)).toEqual({ done: 1, total: 2, label: "Bereit für den Versand" });
+	});
+});
+
+describe("Gruppe als Card mit Zusammenfassung (0.5.4)", () => {
+	const accName = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+
+	function CardGroup({ start = true }: { start?: boolean }) {
+		const [open, setOpen] = React.useState(start);
+		return h(
+			ListGroupStack,
+			null,
+			h(ListGroup, { variant: "card", title: "Positionen", summary: "1 Position · 29,00 €", open, onToggle: () => setOpen((o: boolean) => !o) }, h(ListRow, { title: "Kurs", cells: ["29,00 €"] })),
+			h(ListGroup, { variant: "card", title: "Adresse", plain: true, open: false, onToggle: () => {} }, h("p", null, "Musterweg 1")),
+		);
+	}
+
+	it("offen: Card mit Kopfzeile als Knopf, Zeilen ohne zweite Card, keine Linie", () => {
+		const out = html(h(CardGroup, {}));
+		expect(out).toMatch(/^<div class="eda-groupstack">/);
+		expect(out).toContain('<section class="eda-group eda-group--card"');
+		expect(out).toMatch(/<h3 id="[^"]+" class="eda-group__head"><button type="button" class="eda-group__headbtn" aria-expanded="true" aria-controls="[^"]+-inhalt">/);
+		expect(out).toContain('<span class="eda-group__name">Positionen</span><span class="eda-group__summary"><span class="eda-sr">, </span>1 Position · 29,00 €</span>');
+		expect(out).toMatch(/<div id="[^"]+-inhalt" class="eda-group__cardbody"><ul class="eda-rows">/);
+		expect(out).not.toContain("eda-card--flush eda-rows");
+		// zweite Gruppe: zu, nur die Kopfzeile sichtbar; plain mit Innenabstand
+		expect(out).toMatch(/aria-expanded="false"[^>]*>.*?Adresse.*?<div id="[^"]+-inhalt" class="eda-group__cardbody" hidden=""><div class="eda-group__content"><p>Musterweg 1<\/p>/);
+	});
+
+	it("ohne Zusammenfassung kein Trenner im Namen; ohne onToggle kein Knopf", () => {
+		const out = html(h(ListGroup, { variant: "card", title: "Notizen", plain: true }, "x"));
+		expect(out).not.toContain("eda-group__summary");
+		expect(out).not.toContain("<button");
+		expect(out).toContain('<span class="eda-group__headbtn"><span class="eda-group__name">Notizen</span></span>');
+	});
+
+	it("auf- und zuklappen per Klick und Tastatur; Name enthält die Zusammenfassung", async () => {
+		const host = await mount(h(CardGroup, {}));
+		const btn = host.querySelector("button.eda-group__headbtn") as HTMLButtonElement;
+		const body = document.getElementById(btn.getAttribute("aria-controls")!)!;
+		expect(accName(btn)).toBe("Positionen, 1 Position · 29,00 €");
+		expect(host.querySelector("section")!.getAttribute("aria-labelledby")).toBe(btn.parentElement!.id);
+		expect(body.hidden).toBe(false);
+		await act(async () => btn.click());
+		expect(btn.getAttribute("aria-expanded")).toBe("false");
+		expect(body.hidden).toBe(true);
+		expect(btn.querySelector("svg")).not.toBeNull();
+		btn.focus();
+		expect(document.activeElement).toBe(btn);
+		await act(async () => btn.click());
+		expect(btn.getAttribute("aria-expanded")).toBe("true");
+		expect(body.hidden).toBe(false);
+	});
+
+	it("CSS: Card, Kopfzeile 14 px halbfett ohne Großbuchstaben, Zusammenfassung gedämpft mit Auslassung, Fokus an der Kopfzeile, 8 px Abstand", () => {
+		const rule = (sel: string) => UI_CSS.match(new RegExp(`(?:^|\\n)${sel.replace(/[.\[\]=:]/g, "\\$&")}\\{([^}]*)\\}`))?.[1] ?? "";
+		expect(rule(".eda-group--card")).toBe("gap:0;border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);overflow:hidden");
+		expect(rule(".eda-group__head")).toContain("font-size:14px;font-weight:600");
+		expect(rule(".eda-group__head")).toContain("text-transform:none");
+		expect(rule(".eda-group__summary")).toMatch(/margin-left:auto.*overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:400;color:var\(--eda-sub\)/);
+		expect(rule(".eda .eda-group__headbtn:focus-visible")).toBe("outline:2px solid var(--eda-brand);outline-offset:-2px");
+		expect(rule(".eda-groupstack")).toBe("display:flex;flex-direction:column;gap:8px");
+		expect(rule(".eda-group__cardbody[hidden]")).toBe("display:none");
+		// keine Linie zwischen Kopf und Inhalt
+		expect(rule(".eda-group__head") + rule(".eda-group__headbtn")).not.toContain("border-bottom");
+	});
+
+	it("bisherige Gruppe bleibt Standard und unverändert", () => {
+		const out = html(h(ListGroup, { title: "Shop", count: 4 }, h(ListRow, { title: "A" })));
+		expect(out).toMatch(/^<section class="eda-group" aria-labelledby="[^"]+"><h3 id="[^"]+" class="eda-group__title">Shop<span class="eda-group__count">/);
+		expect(out).toContain('<ul class="eda-card eda-card--flush eda-rows">');
 	});
 });

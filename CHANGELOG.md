@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.4 (2026-12-20)
+
+- **`ListGroup` als Card** (`variant="card"`, für Detailseiten):
+  - Der Abschnitt ist eine Card, die Überschrift steht darin in normaler Schreibweise, 14 px halbfett, mit Pfeil.
+  - `summary` steht rechts in derselben Zeile: gedämpft, 13 px, einzeilig mit „…“.
+  - Zwischen Kopf und Inhalt gibt es keine Linie. Zugeklappt bleibt nur die Kopfzeile.
+  - Die ganze Kopfzeile ist der Knopf, mit aria-expanded und aria-controls. Die Zusammenfassung gehört zum Namen
+    („Positionen, 1 Position · 29,00 €“). Der Fokusring liegt auf der Kopfzeile.
+  - Inhalt: Zeilen ohne zweite Card, mit `plain` beliebiger Inhalt mit Innenabstand.
+- **`ListGroupStack`**: mehrere Card-Gruppen untereinander, 8 px Abstand.
+- Die bisherige Gruppe bleibt Standard und ist unverändert. Seiten im Mail-Plugin nutzen die Card-Gruppe nicht, es
+  gibt hier keine passende Detailseite.
+
 ## 0.5.3 (2026-12-20)
 
 Zwei Wünsche von Dominik, nur Optik.
