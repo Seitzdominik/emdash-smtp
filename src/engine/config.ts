@@ -250,8 +250,8 @@ export type BuildResult =
 const COMPARED: FieldKey[] = ["host", "port", "user", "from", "fromName", "replyTo"];
 
 /**
- * Neuen gespeicherten Stand bauen. Ohne neues Passwort bleibt das alte; ändern sich Server oder Benutzer, wird es
- * mit dem neuen Kontext neu verschlüsselt (dafür muss das alte lesbar sein).
+ * Neuen gespeicherten Stand bauen. Ohne neues Passwort bleibt das alte, solange Server und Benutzer gleich bleiben;
+ * ändern sie sich, muss das Passwort neu eingetragen werden (ab 0.5.6, kein Umschlüsseln des alten).
  */
 export async function buildStored(raw: unknown, previous: StoredSmtp | null, deps: SaveDeps): Promise<BuildResult> {
 	const { input, issues } = normalizeInput(raw);
@@ -278,11 +278,8 @@ export async function buildStored(raw: unknown, previous: StoredSmtp | null, dep
 				return { ok: false, error: "PASSWORD_UNREADABLE", message: "Das gespeicherte Passwort lässt sich nicht mehr lesen. Bitte neu eintragen." };
 			}
 		} else {
-			try {
-				password = await sealPassword(key!, input.host, input.user, await openPassword(key!, previous));
-			} catch {
-				return { ok: false, error: "PASSWORD_UNREADABLE", message: "Server oder Benutzer geändert, das gespeicherte Passwort lässt sich aber nicht lesen. Bitte das Passwort neu eintragen." };
-			}
+			// Ab 0.5.6 (S-3): nie das gespeicherte Passwort an einen anderen Server oder Benutzer weitergeben
+			return { ok: false, error: "PASSWORD_REQUIRED", message: "Server oder Benutzer geändert: Bitte das Passwort neu eintragen. Das gespeicherte Passwort geht nicht an einen anderen Server oder Benutzer." };
 		}
 	} else {
 		return { ok: false, error: "PASSWORD_REQUIRED", message: "Bitte das Passwort eintragen." };

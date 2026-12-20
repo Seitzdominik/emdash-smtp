@@ -45,12 +45,17 @@ describe("buildStored", () => {
 		expect(second.changed).toEqual(["fromName"]);
 	});
 
-	it("Server geändert: Passwort mit neuem Kontext neu verschlüsselt", async () => {
+	it("Server oder Benutzer geändert: Passwort muss neu eingetragen werden (S-3, nicht umgeschlüsselt)", async () => {
 		const first = await saved();
-		const second = await saved({ ...INPUT, host: "smtp.strato.de", password: "" }, first.stored);
-		expect(second.stored.password).not.toBe(first.stored.password);
+		expect(await buildStored({ ...INPUT, host: "smtp.angreifer.example", password: "" }, first.stored, deps())).toMatchObject({ ok: false, error: "PASSWORD_REQUIRED" });
+		expect(await buildStored({ ...INPUT, user: "andere@example.com", password: "" }, first.stored, deps())).toMatchObject({ ok: false, error: "PASSWORD_REQUIRED" });
+		// Port allein ändern behält das Passwort
+		const port = await saved({ ...INPUT, port: 587, password: "" }, first.stored);
+		expect(port.stored.password).toBe(first.stored.password);
+		// mit neuem Passwort geht es
+		const second = await saved({ ...INPUT, host: "smtp.strato.de", password: "neu-456" }, first.stored);
 		const r = await resolveConfig(second.stored, memoryEnv({ EMDASH_ENCRYPTION_KEY: KEY }));
-		expect(r.config?.pass).toBe("geheim-123");
+		expect(r.config?.pass).toBe("neu-456");
 		expect(r.config?.host).toBe("smtp.strato.de");
 	});
 
@@ -63,7 +68,7 @@ describe("buildStored", () => {
 		const first = await saved();
 		const other = { EMDASH_ENCRYPTION_KEY: `${KEY}-neu` };
 		expect(await buildStored({ ...INPUT, password: "" }, first.stored, deps(other))).toMatchObject({ ok: false, error: "PASSWORD_UNREADABLE" });
-		expect(await buildStored({ ...INPUT, host: "smtp.strato.de", password: "" }, first.stored, deps(other))).toMatchObject({ ok: false, error: "PASSWORD_UNREADABLE" });
+		expect(await buildStored({ ...INPUT, host: "smtp.strato.de", password: "" }, first.stored, deps(other))).toMatchObject({ ok: false, error: "PASSWORD_REQUIRED" });
 		expect((await buildStored(INPUT, first.stored, deps(other))).ok).toBe(true);
 	});
 });

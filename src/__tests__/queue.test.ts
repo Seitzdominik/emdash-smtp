@@ -5,6 +5,7 @@ import { createPlugin } from "../plugin";
 import { cancelMails, scheduleMail, scheduleProductMails, type ScheduleMailInput } from "../queue/api";
 import { kvApprovalKey } from "../queue/approval";
 import { addressHash, unsubscribeToken, validUnsubscribePage, verifyUnsubscribeToken } from "../queue/optout";
+import { purgeUnsubscribeRate } from "../queue/routes";
 import { runQueue, type RunDeps } from "../queue/run";
 import { storesOf, type QueueEntry } from "../queue/store";
 import { productMailHash, productMailManifest, validateProductEmails, type ProductMail } from "../templates/product";
@@ -355,7 +356,7 @@ describe("Abmeldung", () => {
 	});
 
 	it("Link trägt ein, Antwort ohne Daten; ungültiger Link 400; Grenze 429", async () => {
-		const { ctx, optout } = fakeCtx({ role: 0 });
+		const { ctx, optout, kv } = fakeCtx({ role: 0 });
 		const call = async (url: string, method = "GET") => {
 			Object.assign(ctx, { request: { url, method }, requestMeta: { ip: "203.0.113.9" }, input: "" });
 			return plugin.routes.unsubscribe!.handler(ctx as never);
@@ -366,9 +367,25 @@ describe("Abmeldung", () => {
 		expect(ok.body.value).toContain("Abgemeldet");
 		expect(ok.body.value).not.toContain("kundin");
 		expect(optout.rows.has(await addressHash(TO))).toBe(true);
-		expect((await call("https://www.example.com/x?t=kaputt")).status).toBe(400);
-		for (let i = 0; i < 30; i++) await call("https://www.example.com/x?t=kaputt");
+		// S-4 (0.5.6): ungültige Links schreiben nichts, auch keinen Zähler
+		const keys = () => [...kv.keys()].filter((k) => k.startsWith("ratelimit:unsubscribe:"));
+		expect(keys()).toHaveLength(1);
+		const before = JSON.stringify(kv.get(keys()[0]!));
+		for (let i = 0; i < 40; i++) expect((await call("https://www.example.com/x?t=kaputt")).status).toBe(400);
+		expect(JSON.stringify(kv.get(keys()[0]!))).toBe(before);
+		// gültige Aufrufe zählen weiter bis zur Grenze
+		for (let i = 0; i < 29; i++) await call(`https://www.example.com/x?t=${t}`, "POST");
 		expect((await call(`https://www.example.com/x?t=${t}`)).status).toBe(429);
+	});
+
+	it("Cron räumt abgelaufene Abmelde-Zähler auf", async () => {
+		const { ctx, kv } = fakeCtx({ role: 0 });
+		const now = Date.parse("2026-12-20T12:00:00Z");
+		kv.set("ratelimit:unsubscribe:alt", { value: { start: now - 11 * 60_000, n: 3 }, revision: "1" });
+		kv.set("ratelimit:unsubscribe:neu", { value: { start: now - 60_000, n: 3 }, revision: "1" });
+		kv.set("ratelimit:test", { value: { start: 0 }, revision: "1" });
+		expect(await purgeUnsubscribeRate(ctx.kv as never, now)).toBe(1);
+		expect([...kv.keys()].sort()).toEqual(["ratelimit:test", "ratelimit:unsubscribe:neu"]);
 	});
 });
 

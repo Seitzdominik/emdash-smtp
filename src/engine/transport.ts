@@ -83,11 +83,55 @@ export interface SmtpSession {
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 const MAX_RECIPIENTS = 50;
 
+/**
+ * Innenleben von worker-mailer 1.3.1, das die strenge Anmeldung braucht. Die Version ist exakt gepinnt; ein Canary-Test
+ * (src/__tests__/transport-tls.test.ts) prüft die Namen im installierten Paket.
+ */
+export interface SmtpInternals {
+	secure: boolean;
+	supportsStartTls: boolean;
+	allowAuth: boolean;
+	authTypeSupported: string[];
+	supportsDSN: boolean;
+	active: boolean;
+	waitForSocketConnected(): Promise<void>;
+	greet(): Promise<void>;
+	ehlo(): Promise<void>;
+	tls(): Promise<void>;
+	auth(): Promise<void>;
+}
+
+const INTERNAL_METHODS = ["waitForSocketConnected", "greet", "ehlo", "tls", "auth", "start"] as const;
+
+/**
+ * Sitzung aufbauen wie worker-mailer, aber ohne STARTTLS-Downgrade (ab 0.5.6): Ohne SSL/TLS (Port 587) muss der Server
+ * STARTTLS anbieten, sonst Abbruch, bevor Benutzer oder Passwort gesendet werden. Nach STARTTLS gelten nur die
+ * Fähigkeiten aus dem neuen EHLO (Angaben aus dem unverschlüsselten Teil werden verworfen).
+ */
+export async function strictSmtpInit(m: SmtpInternals): Promise<void> {
+	await m.waitForSocketConnected();
+	await m.greet();
+	await m.ehlo();
+	if (!m.secure) {
+		if (!m.supportsStartTls) {
+			throw new SmtpError("connection", "STARTTLS nicht angeboten", "Der Mailserver bietet auf diesem Port keine Verschlüsselung (STARTTLS) an. Ohne sie sendet das Plugin keine Zugangsdaten. Bitte Port 465 (SSL/TLS) nutzen.");
+		}
+		await m.tls();
+		m.allowAuth = false;
+		m.authTypeSupported = [];
+		m.supportsStartTls = false;
+		m.supportsDSN = false;
+		await m.ehlo();
+	}
+	await m.auth();
+	m.active = true;
+}
+
 /** worker-mailer erst beim ersten Versand laden: so bleibt das Modul ohne Workers-Laufzeit importierbar (Tests). */
 export const connectWorkerMailer: Connect = async (cfg) => {
 	if (cfg.port === 25) throw new SmtpError("connection", null, "Port 25 ist bei Cloudflare gesperrt. Bitte 465 (SSL/TLS) oder 587 (STARTTLS) nutzen.");
-	const { WorkerMailer } = await import("worker-mailer");
-	return WorkerMailer.connect({
+	const { WorkerMailer, LogLevel } = await import("worker-mailer");
+	const options = {
 		host: cfg.host,
 		port: cfg.port,
 		secure: cfg.port === 465,
@@ -96,7 +140,25 @@ export const connectWorkerMailer: Connect = async (cfg) => {
 		authType: ["plain", "login"],
 		socketTimeoutMs: 15000,
 		responseTimeoutMs: 15000,
-	}) as unknown as Promise<Mailer>;
+		// worker-mailer loggt sonst u. a. „Invalid RCPT TO: <adresse>“ (S-5)
+		logLevel: LogLevel.NONE,
+	};
+	// Nicht WorkerMailer.connect(): das meldet sich auch ohne STARTTLS an. Der Konstruktor öffnet nur den Socket.
+	const mailer = Reflect.construct(WorkerMailer as unknown as new (o: unknown) => object, [options]) as SmtpInternals & { start(): Promise<void>; socket?: { close(): Promise<void> } };
+	for (const name of INTERNAL_METHODS) {
+		if (typeof (mailer as unknown as Record<string, unknown>)[name] !== "function") {
+			await mailer.socket?.close().catch(() => {});
+			throw new SmtpError("config", `worker-mailer: ${name} fehlt`, "Die installierte Version von worker-mailer passt nicht zu emdash-smtp. Bitte das Paket aktualisieren.");
+		}
+	}
+	try {
+		await strictSmtpInit(mailer);
+	} catch (error) {
+		await mailer.socket?.close().catch(() => {});
+		throw error;
+	}
+	mailer.start().catch(() => {});
+	return mailer as unknown as Mailer;
 };
 
 function list(v: string | string[] | undefined): string[] {

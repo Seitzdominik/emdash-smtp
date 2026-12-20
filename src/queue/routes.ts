@@ -254,6 +254,20 @@ export async function optoutChange(ctx: RouteContext, input: Input) {
 
 const UNSUB_LIMIT = 30;
 const UNSUB_WINDOW_MS = 10 * 60_000;
+const UNSUB_RATE_PREFIX = "ratelimit:unsubscribe:";
+
+/** Wartung im Cron: abgelaufene Zähler der Abmelde-Route löschen (ab 0.5.6). Gibt die Anzahl zurück. */
+export async function purgeUnsubscribeRate(kv: Pick<RouteContext["kv"], "list" | "delete">, now = Date.now()): Promise<number> {
+	let n = 0;
+	for (const { key, value } of await kv.list(UNSUB_RATE_PREFIX)) {
+		const start = (value as { start?: unknown } | null)?.start;
+		if (typeof start !== "number" || now - start > UNSUB_WINDOW_MS) {
+			await kv.delete(key);
+			n++;
+		}
+	}
+	return n;
+}
 
 function text(status: number, body: string) {
 	return pluginResponse({ status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }, body: { kind: "text", value: body } });
@@ -282,14 +296,7 @@ export function unsubscribeHandler(page: string | null) {
 }
 
 export async function unsubscribe(ctx: RouteContext, page: string | null = null) {
-	const meta = (ctx as unknown as { requestMeta?: { ip?: string | null } }).requestMeta;
-	const bucket = `ratelimit:unsubscribe:${(await addressHash(meta?.ip ?? "unbekannt")).slice(0, 16)}`;
-	const now = Date.now();
-	const rate = ((await ctx.kv.get<{ start: number; n: number }>(bucket)) ?? { start: now, n: 0 }) as { start: number; n: number };
-	const cur = now - rate.start > UNSUB_WINDOW_MS ? { start: now, n: 0 } : rate;
-	if (cur.n >= UNSUB_LIMIT) return text(429, "Zu viele Anfragen. Bitte später erneut versuchen.");
-	await ctx.kv.set(bucket, { start: cur.start, n: cur.n + 1 });
-
+	// Zuerst das Token prüfen (HMAC, keine Datenbank): ungültige Aufrufe schreiben nichts (S-4, ab 0.5.6)
 	let token: string | null = null;
 	try {
 		token = new URL(ctx.request.url).searchParams.get("t");
@@ -298,6 +305,15 @@ export async function unsubscribe(ctx: RouteContext, page: string | null = null)
 	}
 	const hash = await verifyUnsubscribeToken(token);
 	if (!hash) return text(400, "Dieser Abmeldelink ist ungültig oder unvollständig.");
+
+	const meta = (ctx as unknown as { requestMeta?: { ip?: string | null } }).requestMeta;
+	const bucket = `${UNSUB_RATE_PREFIX}${(await addressHash(meta?.ip ?? "unbekannt")).slice(0, 16)}`;
+	const now = Date.now();
+	const rate = ((await ctx.kv.get<{ start: number; n: number }>(bucket)) ?? { start: now, n: 0 }) as { start: number; n: number };
+	const cur = now - rate.start > UNSUB_WINDOW_MS ? { start: now, n: 0 } : rate;
+	if (cur.n >= UNSUB_LIMIT) return text(429, "Zu viele Anfragen. Bitte später erneut versuchen.");
+	await ctx.kv.set(bucket, { start: cur.start, n: cur.n + 1 });
+
 	const post = ctx.request.method === "POST";
 	const oneClick = post && isOneClick(ctx.input);
 	// Mit Abmeldeseite: Aufruf des Links (GET) trägt nichts ein, sondern zeigt die Seite mit dem Knopf

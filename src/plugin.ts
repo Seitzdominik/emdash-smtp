@@ -25,7 +25,7 @@ import { purgeStats, recordSend, summary } from "./stats";
 import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
 import { UNSUBSCRIBE_ROUTE, validUnsubscribePage } from "./queue/optout";
 import { APPROVAL_PREFIX, asApproval } from "./queue/approval";
-import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, queueCancel, queueList, queueRetry, unsubscribeHandler } from "./queue/routes";
+import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, purgeUnsubscribeRate, queueCancel, queueList, queueRetry, unsubscribeHandler } from "./queue/routes";
 import { runQueue, type RunDeps } from "./queue/run";
 import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
@@ -264,6 +264,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 						await runQueue(queueDeps(ctx), { budgetMs: CRON_TIMEOUT_MS - 15_000 });
 						// Wartung: Tageszähler älter als 400 Tage löschen (Fehler nur loggen)
 						await purgeStats(ctx.storage.stats as never).catch((e) => ctx.log.warn("Tageszähler: Wartung fehlgeschlagen", { error: e instanceof Error ? e.name : "Error" }));
+						await purgeUnsubscribeRate(ctx.kv).catch((e) => ctx.log.warn("Abmelde-Zähler: Wartung fehlgeschlagen", { error: e instanceof Error ? e.name : "Error" }));
 					} finally {
 						for (const s of openSessions) await s.close().catch(() => {});
 						openSessions.clear();

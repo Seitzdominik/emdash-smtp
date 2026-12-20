@@ -40,11 +40,14 @@ Anbieter gewählt ist.
 
 Zwei Wege, **E-Mails › Versand** zeigt, welcher gerade gilt:
 
-**a) Im Admin** (E-Mails › Versand, nur Administrator:innen): Server, Port (465 oder 587), Benutzer,
+**a) Im Admin** (E-Mails › Versand, nur Administrator:innen): Server, Port (465 empfohlen oder 587), Benutzer,
 Passwort, Absender, Anzeigename, Antwort-Adresse. Vorlagen für Proton, IONOS, Strato und Gmail füllen Server und
 Port und sagen, welches Passwort gemeint ist (Proton: SMTP-Token, nur mit bezahltem Tarif und eigener Domain;
 Gmail: App-Passwort). Microsoft 365 hat keine Vorlage, weil Microsoft die Anmeldung mit Passwort für SMTP
 abschaltet.
+
+**Port:** 465 (SSL/TLS von Anfang an) ist der empfohlene Standard. Auf 587 verlangt das Plugin seit 0.5.6
+STARTTLS: Bietet der Server es nicht an, bricht der Versand ab, bevor Benutzer oder Passwort gesendet werden.
 
 Das Passwort wird mit `emdash-secrets` verschlüsselt gespeichert und nie wieder angezeigt (nur „gesetzt“,
 „nicht gesetzt“ oder „nicht lesbar“). Dafür muss das Secret **`EMDASH_ENCRYPTION_KEY`** gesetzt sein:
@@ -62,7 +65,7 @@ Passwort neu eingetragen ist (kein stilles Ausweichen auf die Secrets).
 | Secret | Inhalt |
 |---|---|
 | `SMTP_HOST` | z. B. `smtp.ionos.de` |
-| `SMTP_PORT` | `465` (SSL/TLS) oder `587` (STARTTLS); Port 25 ist auf Workers gesperrt |
+| `SMTP_PORT` | `465` (SSL/TLS, empfohlen) oder `587` (STARTTLS, Pflicht); Port 25 ist auf Workers gesperrt |
 | `SMTP_USER` | Benutzer, meist die E-Mail-Adresse |
 | `SMTP_PASS` | Passwort, App-Passwort oder Token |
 | `SMTP_FROM` | Absenderadresse (ohne Angabe `SMTP_USER`) |
@@ -416,4 +419,11 @@ Einzelfall reichen, ist rechtlich zu prüfen.
   die Einstellungs-API noch über MCP, Sicherungen oder den Site-Export aus. Ein Test im Paket prüft das an der
   installierten EmDash-Version.
 - Das Passwort ist an Server und Benutzer gebunden: Wer nur den Server in der Datenbank ändert, bekommt kein
-  lesbares Passwort, das an einen fremden Server ginge.
+  lesbares Passwort, das an einen fremden Server ginge. Ändert ein Admin im Formular Server oder Benutzer, muss er
+  das Passwort neu eintragen; das alte wird nicht umgeschlüsselt (ab 0.5.6).
+- Kein STARTTLS-Downgrade: Auf Port 587 sendet das Plugin Zugangsdaten nur nach STARTTLS, und es nutzt nur die
+  Fähigkeiten aus dem verschlüsselten EHLO. `worker-mailer` ist exakt gepinnt; ein Test prüft dessen Innenleben.
+- Keine Empfängeradressen im Log: Der Logger von `worker-mailer` ist stumm, Fehlermeldungen werden ohne Adressen
+  weitergegeben.
+- Die Abmelde-Route prüft zuerst das Token (ohne Datenbank) und zählt erst dann je IP; der Cron löscht
+  abgelaufene Zähler.

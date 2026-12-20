@@ -5,7 +5,7 @@
 
 export type Port = 465 | 587;
 export const PORTS: readonly Port[] = [465, 587];
-export const PORT_LABELS: Record<Port, string> = { 465: "465 (SSL/TLS)", 587: "587 (STARTTLS)" };
+export const PORT_LABELS: Record<Port, string> = { 465: "465 (SSL/TLS, empfohlen)", 587: "587 (STARTTLS)" };
 
 export interface Preset {
 	id: string;
