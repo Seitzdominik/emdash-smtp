@@ -1,0 +1,306 @@
+/**
+ * Kleine Bedienelemente für alle EmDash-Plugins: Speicherstatus, Umschalter, Popover/Menü, Kopierknopf,
+ * Baustein-Auswahl mit Icons, Format-Leiste, Feld mit Knopf. Ohne Abhängigkeit zum Plugin.
+ */
+import * as React from "react";
+import { Icon, type IconName } from "./icons";
+
+// ------------------------------------------------------------------ Speicherstatus
+
+export function SaveStatus({ dirty }: { dirty: boolean }) {
+	return (
+		<span className={`eda-status${dirty ? " eda-status--dirty" : ""}`} role="status">
+			{dirty ? "Ungespeicherte Änderungen" : "Alles gespeichert"}
+		</span>
+	);
+}
+
+// ------------------------------------------------------------------ Umschalter (Segmente)
+
+export function Segmented<T extends string>(props: { label: string; value: T; options: { value: T; label: string; badge?: string; disabled?: boolean }[]; onChange: (v: T) => void; size?: "sm" }) {
+	const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
+	const enabled = props.options.filter((o) => !o.disabled);
+	const onKey = (e: React.KeyboardEvent, i: number) => {
+		if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+		e.preventDefault();
+		const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+		const cur = enabled.findIndex((o) => o.value === props.options[i]!.value);
+		const next = enabled[(cur + dir + enabled.length) % enabled.length]!;
+		props.onChange(next.value);
+		refs.current[props.options.indexOf(next)]?.focus();
+	};
+	return (
+		<div className={`eda-seg${props.size === "sm" ? " eda-seg--sm" : ""}`} role="radiogroup" aria-label={props.label}>
+			{props.options.map((o, i) => (
+				<button
+					key={o.value}
+					ref={(el) => void (refs.current[i] = el)}
+					type="button"
+					role="radio"
+					aria-checked={o.value === props.value}
+					tabIndex={o.value === props.value ? 0 : -1}
+					disabled={o.disabled}
+					className={o.value === props.value ? "is-active" : undefined}
+					onClick={() => props.onChange(o.value)}
+					onKeyDown={(e) => onKey(e, i)}
+				>
+					{o.label}
+					{o.badge && <span className="eda-chip eda-chip--mini">{o.badge}</span>}
+				</button>
+			))}
+		</div>
+	);
+}
+
+// ------------------------------------------------------------------ Popover
+
+/**
+ * Kleines Popover an einem Knopf: Escape und Klick daneben schließen, der Fokus springt ins Popover und danach
+ * zurück zum Knopf.
+ */
+export function Popover(props: {
+	trigger: (p: { open: boolean; toggle: () => void; ref: React.Ref<HTMLButtonElement>; "aria-expanded": boolean; "aria-haspopup": "dialog" | "menu" }) => React.ReactNode;
+	children: (close: () => void) => React.ReactNode;
+	label: string;
+	role?: "dialog" | "menu";
+	align?: "start" | "end";
+	className?: string;
+}) {
+	const [open, setOpen] = React.useState(false);
+	const btn = React.useRef<HTMLButtonElement>(null);
+	const box = React.useRef<HTMLDivElement>(null);
+	const close = React.useCallback(() => {
+		setOpen(false);
+		requestAnimationFrame(() => btn.current?.focus());
+	}, []);
+	React.useEffect(() => {
+		if (!open) return;
+		const first = box.current?.querySelector<HTMLElement>("button:not(:disabled),select,input,[tabindex='0']");
+		first?.focus();
+		const onDown = (e: MouseEvent) => {
+			if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false);
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				e.stopPropagation();
+				close();
+			}
+		};
+		document.addEventListener("mousedown", onDown);
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("mousedown", onDown);
+			document.removeEventListener("keydown", onKey);
+		};
+	}, [open, close]);
+	const role = props.role ?? "dialog";
+	return (
+		<span className="eda-pop-wrap">
+			{props.trigger({ open, toggle: () => setOpen((o) => !o), ref: btn, "aria-expanded": open, "aria-haspopup": role })}
+			{open && (
+				<div ref={box} className={`eda-pop eda-pop--${props.align ?? "start"}${props.className ? ` ${props.className}` : ""}`} role={role} aria-label={props.label}>
+					{props.children(close)}
+				</div>
+			)}
+		</span>
+	);
+}
+
+export interface MenuItem {
+	label: string;
+	icon?: IconName;
+	onSelect: () => void;
+	danger?: boolean;
+	disabled?: boolean;
+}
+
+/** Menü hinter einem Knopf (z. B. „…“ mit weiteren Aktionen); Pfeiltasten wandern durch die Einträge */
+export function MenuButton(props: { label: string; icon?: IconName; text?: string; items: MenuItem[]; align?: "start" | "end"; size?: "sm" }) {
+	const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+		e.preventDefault();
+		const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+		const i = items.indexOf(document.activeElement as HTMLButtonElement);
+		items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+	};
+	return (
+		<Popover
+			label={props.label}
+			role="menu"
+			align={props.align ?? "end"}
+			trigger={(t) => (
+				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="menu" className={`eda-btn${props.size === "sm" ? " eda-btn--sm" : ""}${props.text ? "" : " eda-btn--icon"}`} aria-label={props.text ? undefined : props.label} title={props.label} onClick={t.toggle}>
+					<Icon name={props.icon ?? "more"} />
+					{props.text}
+				</button>
+			)}
+		>
+			{(close) => (
+				<div className="eda-menu" onKeyDown={onKey}>
+					{props.items.map((it) => (
+						<button
+							key={it.label}
+							type="button"
+							role="menuitem"
+							className={`eda-menu__item${it.danger ? " eda-menu__item--danger" : ""}`}
+							disabled={it.disabled}
+							onClick={() => {
+								close();
+								it.onSelect();
+							}}
+						>
+							{it.icon && <Icon name={it.icon} size={16} />}
+							{it.label}
+						</button>
+					))}
+				</div>
+			)}
+		</Popover>
+	);
+}
+
+// ------------------------------------------------------------------ Kopierknopf
+
+export function CopyButton({ text, label }: { text: string; label: string }) {
+	const [done, setDone] = React.useState(false);
+	React.useEffect(() => {
+		if (!done) return;
+		const t = setTimeout(() => setDone(false), 1500);
+		return () => clearTimeout(t);
+	}, [done]);
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			// Ohne Clipboard-API (z. B. ohne https): über ein verstecktes Feld
+			const ta = document.createElement("textarea");
+			ta.value = text;
+			ta.style.position = "fixed";
+			ta.style.opacity = "0";
+			document.body.appendChild(ta);
+			ta.select();
+			document.execCommand("copy");
+			ta.remove();
+		}
+		setDone(true);
+	};
+	return (
+		<button type="button" className={`eda-btn eda-btn--icon eda-btn--ghost eda-copy${done ? " is-done" : ""}`} aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={() => void copy()}>
+			<Icon name={done ? "check" : "copy"} size={16} />
+			<span className="eda-copy__done" aria-live="polite">
+				{done ? "Kopiert" : ""}
+			</span>
+		</button>
+	);
+}
+
+// ------------------------------------------------------------------ Auswahl mit Icons (z. B. Baustein hinzufügen)
+
+export interface PickItem<T extends string> {
+	id: T;
+	label: string;
+	icon: IconName;
+	hint?: string;
+}
+
+/** Popup mit zwei Spalten und Icons. `trigger` bekommt die Props für den auslösenden Knopf. */
+export function IconPicker<T extends string>(props: { label: string; items: PickItem<T>[]; onPick: (id: T) => void; trigger: Parameters<typeof Popover>[0]["trigger"]; align?: "start" | "end" }) {
+	const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+		const i = items.indexOf(document.activeElement as HTMLButtonElement);
+		const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : e.key === "ArrowDown" ? 2 : e.key === "ArrowUp" ? -2 : 0;
+		if (!step || i < 0) return;
+		e.preventDefault();
+		items[Math.min(items.length - 1, Math.max(0, i + step))]?.focus();
+	};
+	return (
+		<Popover label={props.label} align={props.align} trigger={props.trigger}>
+			{(close) => (
+				<div className="eda-picker" onKeyDown={onKey}>
+					<p className="eda-picker__title">{props.label}</p>
+					<div className="eda-picker__grid">
+						{props.items.map((it) => (
+							<button
+								key={it.id}
+								type="button"
+								className="eda-picker__item"
+								title={it.hint}
+								onClick={() => {
+									close();
+									props.onPick(it.id);
+								}}
+							>
+								<Icon name={it.icon} />
+								<span>{it.label}</span>
+							</button>
+						))}
+					</div>
+				</div>
+			)}
+		</Popover>
+	);
+}
+
+// ------------------------------------------------------------------ Format-Leiste
+
+export interface ToolbarButton {
+	icon: IconName;
+	label: string;
+	shortcut?: string;
+	pressed?: boolean;
+	onClick: () => void;
+	/** Fokus im Editor behalten (Auswahl nicht verlieren) */
+	keepFocus?: boolean;
+	onMouseDown?: () => void;
+}
+
+export function Toolbar({ label, buttons }: { label: string; buttons: ToolbarButton[] }) {
+	return (
+		<div className="eda-toolbar" role="toolbar" aria-label={label}>
+			{buttons.map((b) => (
+				<button
+					key={b.label}
+					type="button"
+					className={`eda-btn eda-btn--icon eda-btn--ghost${b.pressed ? " is-on" : ""}`}
+					aria-label={b.label}
+					aria-pressed={b.pressed}
+					title={b.shortcut ? `${b.label} (${b.shortcut})` : b.label}
+					onMouseDown={(e) => {
+						if (b.keepFocus !== false) e.preventDefault();
+						b.onMouseDown?.();
+					}}
+					onClick={b.onClick}
+				>
+					<Icon name={b.icon} size={16} />
+				</button>
+			))}
+		</div>
+	);
+}
+
+// ------------------------------------------------------------------ Feld mit Beschriftung und Knopf daneben
+
+export function LabeledField(props: { label: string; hint?: string; error?: string | null; children: (id: string, describedBy: string | undefined) => React.ReactNode; actions?: React.ReactNode }) {
+	const id = React.useId();
+	const hintId = props.hint || props.error ? `${id}-hint` : undefined;
+	return (
+		<div className={`eda-field${props.error ? " eda-field--error" : ""}`}>
+			<label className="eda-label" htmlFor={id}>
+				{props.label}
+			</label>
+			<div className="eda-field__row">
+				{props.children(id, hintId)}
+				{props.actions}
+			</div>
+			{props.error ? (
+				<p id={hintId} className="eda-error">
+					{props.error}
+				</p>
+			) : props.hint ? (
+				<p id={hintId} className="eda-help">
+					{props.hint}
+				</p>
+			) : null}
+		</div>
+	);
+}
