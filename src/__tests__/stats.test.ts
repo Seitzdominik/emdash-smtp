@@ -8,11 +8,11 @@ import { createPlugin } from "../plugin";
 import { runQueue } from "../queue/run";
 import { storesOf } from "../queue/store";
 import { sendTemplate } from "../server";
-import { countSend, purgeStats, recordSend, setForeignStats, summarize, summary, type StatEntry } from "../stats";
+import { STATS_KEEP_DAYS, countSend, purgeStats, recordSend, setForeignStats, summarize, summary, type StatEntry } from "../stats";
 import { deliverStatsId } from "../systemmail";
-import { ART_BY_ID, herkunftOf, mailArtOf } from "../templates/arten";
+import { ART_BY_ID, MAIL_ARTEN, herkunftOf, mailArtOf } from "../templates/mail-kinds";
 import { renderMail } from "../templates/render";
-import { MAIL_ARTEN, type MailContent } from "../templates/types";
+import type { MailContent } from "../templates/types";
 import { validateContent } from "../templates/validate";
 import { BRAND, ORDER, SETTINGS, VARS } from "./fixtures";
 import { fakeCtx, KEY, memoryCollection, withProcessEnv } from "./helpers";
@@ -26,7 +26,7 @@ describe("Tageszähler", () => {
 		await countSend(store as never, "commerce.order-confirmation", true, null, NOW);
 		await countSend(store as never, "commerce.order-confirmation", false, "auth", NOW);
 		const row = (await store.get("2026-12-20|commerce.order-confirmation")) as unknown as StatEntry;
-		expect(row).toMatchObject({ day: "2026-12-20", mailId: "commerce.order-confirmation", sent: 2, failed: 1, lastErrorKind: "auth", lastErrorAt: NOW.toISOString(), purgeAt: "2028-01-24" });
+		expect(row).toMatchObject({ day: "2026-12-20", mailId: "commerce.order-confirmation", sent: 2, failed: 1, lastErrorKind: "auth", lastErrorAt: NOW.toISOString(), purgeAt: "2027-03-20" });
 		expect(Object.keys(row).sort()).toEqual(["day", "failed", "lastErrorAt", "lastErrorKind", "mailId", "purgeAt", "sent"]);
 	});
 
@@ -56,12 +56,15 @@ describe("Tageszähler", () => {
 		expect(s.lastError).toEqual({ at: "2026-12-20T09:00:00Z", kind: "auth", mailId: "a.b" });
 	});
 
-	it("Wartung löscht nach 400 Tagen", async () => {
+	it("Wartung löscht nach 90 Tagen", async () => {
+		expect(STATS_KEEP_DAYS).toBe(90);
 		const store = memoryCollection<Record<string, unknown>>();
-		await countSend(store as never, "a.b", true, null, new Date("2025-11-01T10:00:00Z"));
+		await countSend(store as never, "a.b", true, null, new Date("2026-09-01T10:00:00Z"));
+		await countSend(store as never, "a.b", true, null, new Date("2026-10-01T10:00:00Z"));
 		await countSend(store as never, "a.b", true, null, NOW);
 		expect(await purgeStats(store as never, NOW)).toBe(1);
 		expect((await summary(store as never, 14, NOW)).sent).toBe(1);
+		expect(store.rows.size).toBe(2);
 	});
 
 	it("sendTemplate zählt Erfolg und Fehler, ohne das Ergebnis zu ändern", async () => {
@@ -90,19 +93,29 @@ describe("Tageszähler", () => {
 });
 
 describe("Art der Mails", () => {
-	it("alle bekannten Mails haben eine gültige Art", () => {
-		expect(Object.keys(ART_BY_ID)).toHaveLength(35);
-		for (const [id, art] of Object.entries(ART_BY_ID)) {
-			expect(Object.keys(MAIL_ARTEN), id).toContain(art);
-			expect(mailArtOf(id)).toBe(art);
-		}
+	// Kopie von COMMERCE_MAIL_IDS (emdash-commerce/src/emails/ids.ts, Stand 0.13.1) plus EmDash und Mustermail.
+	// Kommt eine Mail dazu, hier und in mail-kinds.ts eintragen.
+	const ALLE_IDS = [
+		"commerce.order-confirmation", "commerce.login-link", "commerce.invoice", "commerce.refund", "commerce.receipt",
+		"commerce.live-key-changed", "commerce.withdrawal-confirmation", "commerce.withdrawal-notice", "commerce.renewal",
+		"commerce.payment-failed", "commerce.amount-change", "commerce.access-ended", "commerce.cancellation-confirmation",
+		"commerce.shop-notice", "commerce.payment-received", "commerce.payment-reminder", "commerce.dunning-1",
+		"commerce.dunning-2", "commerce.chargeback", "commerce.contract-invite", "commerce.contract-active",
+		"commerce.contract-invoice", "commerce.contract-prenotice", "commerce.contract-change", "commerce.shipped",
+		"commerce.order-canceled", "commerce.shipping-delay", "commerce.return-refund",
+		"emdash.login-link", "emdash.invite", "emdash.signup", "smtp.muster",
+	];
+
+	it("alle 32 bekannten Mail-IDs haben eine gültige Art, die Tabelle hat keine weiteren", () => {
+		expect(new Set(ALLE_IDS).size).toBe(32);
+		for (const id of ALLE_IDS) expect(Object.keys(MAIL_ARTEN), id).toContain(mailArtOf(id));
+		expect(Object.keys(ART_BY_ID).sort()).toEqual([...ALLE_IDS].sort());
 	});
 
-	it("Feld art gewinnt, ungültiger Wert zählt nicht, Muster und neutral als Rückfall", () => {
-		expect(mailArtOf("commerce.order-confirmation", "rechnung")).toBe("rechnung");
-		expect(mailArtOf("commerce.order-confirmation", "icon-glocke")).toBe("bestaetigung");
-		expect(mailArtOf("forms.reminder-x")).toBe("erinnerung");
+	it("unbekannte ID: keine Art (neutrales Icon), auch nicht über Object-Eigenschaften", () => {
 		expect(mailArtOf("forms.neue-anfrage")).toBeNull();
+		expect(mailArtOf("toString")).toBeNull();
+		expect(mailArtOf("__proto__")).toBeNull();
 	});
 
 	it("Herkunft: Shop, Kurse, Konto & System, sonst Plugin-Name", () => {

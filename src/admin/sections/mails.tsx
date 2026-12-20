@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import type { MailsList } from "../../mails";
-import { MAIL_ARTEN, type MailArt } from "../../templates/types";
+import { MAIL_ARTEN, type MailArt } from "../../templates/mail-kinds";
 import { errorText, get } from "../api";
 import { Chip, ListGroup, ListRow, PageHeader, SectionHead, type IconName } from "../ui";
 import type { Anrede } from "../route";
@@ -31,7 +31,9 @@ export function artIcon(art: MailArt | null): { icon: IconName; label: string } 
 	return art ? { icon: art, label: MAIL_ARTEN[art] } : { icon: "mail", label: "Mail" };
 }
 
-export function MailListSection({ go, dash, intro }: SectionProps) {
+export const groupAnchor = (key: string) => `sm-gruppe-${key}`;
+
+export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gruppe?: string }) {
 	const [data, setData] = React.useState<MailsList | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 	const [filter, setFilter] = React.useState("");
@@ -42,7 +44,15 @@ export function MailListSection({ go, dash, intro }: SectionProps) {
 			.catch((e) => setError(errorText(e)));
 	}, []);
 
-	const header = <PageHeader crumbs={[rootCrumb(go), { label: "E-Mails" }]} title="E-Mails" status={sendStatus(dash)} />;
+	// Aus dem Pfad im Editor („E-Mails › Shop“): zur Gruppe springen
+	React.useEffect(() => {
+		if (!data || !gruppe) return;
+		const el = document.getElementById(groupAnchor(gruppe));
+		el?.scrollIntoView({ block: "start" });
+		el?.focus({ preventScroll: true });
+	}, [data, gruppe]);
+
+	const header = <PageHeader crumbs={[{ label: "E-Mails" }]} title="E-Mails" status={sendStatus(dash)} />;
 	if (error)
 		return (
 			<>
@@ -60,9 +70,9 @@ export function MailListSection({ go, dash, intro }: SectionProps) {
 
 	const q = filter.trim().toLowerCase();
 	const mails = data.mails.filter((m) => !q || `${m.titel} ${m.beschreibung} ${m.id}`.toLowerCase().includes(q));
-	const groups = new Map<string, { label: string; order: number; list: Mail[] }>();
+	const groups = new Map<string, { key: string; label: string; order: number; list: Mail[] }>();
 	for (const m of mails) {
-		const g = groups.get(m.herkunft.key) ?? { label: m.herkunft.label, order: m.herkunft.order, list: [] };
+		const g = groups.get(m.herkunft.key) ?? { key: m.herkunft.key, label: m.herkunft.label, order: m.herkunft.order, list: [] };
 		g.list.push(m);
 		groups.set(m.herkunft.key, g);
 	}
@@ -98,7 +108,7 @@ export function MailListSection({ go, dash, intro }: SectionProps) {
 			)}
 			{data.mails.length > 0 && mails.length === 0 && <p className="sm-sub">Keine Mail passt zu „{filter}“.</p>}
 			{sorted.map((g) => (
-				<ListGroup key={g.label} title={g.label} count={g.list.length}>
+				<ListGroup key={g.key} anchor={groupAnchor(g.key)} title={g.label} count={g.list.length}>
 					{g.list.map((m) => {
 						const a = artIcon(m.art);
 						return (
