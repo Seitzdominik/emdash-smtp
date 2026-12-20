@@ -9,17 +9,19 @@ import { ADMIN_PAGES } from "../meta";
 import { pages } from "../admin/index";
 import { allowedRoute, buildHash, canonicalUrl, NAV, parseHash, sectionForPath, visibleSections } from "../admin/route";
 import { dashboardStatus } from "../admin/sections/status";
-import { artIcon, mailBadges } from "../admin/sections/mails";
+import { artIcon, bySubgroup, groupOpen, mailBadges, readClosed } from "../admin/sections/mails";
 import { spansToHtml } from "../admin/editor/richtext";
-import { AdminShell, BarChart, CopyButton, ListRow, Segmented, StatusList, Toolbar } from "../admin/ui";
+import { AdminShell, BarChart, CopyButton, ListGroup, ListRow, ListSubgroup, Segmented, StatusList, Toolbar } from "../admin/ui";
+import { UI_CSS } from "../admin/ui/styles";
 
 const h = React.createElement;
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 
 describe("Bereiche und Adressen", () => {
-	it("Reihenfolge: Dashboard zuerst, nach der Linie Versand, Protokoll, Einstellungen ganz unten", () => {
+	it("Reihenfolge: Dashboard zuerst; unter der Linie höchstens zwei Punkte (Protokoll, Einstellungen ganz unten)", () => {
 		expect(NAV.map((n) => n.id)).toEqual(["dashboard", "mails", "geplant", "versand", "protokoll", "einstellungen"]);
-		expect(NAV.filter((n) => n.bottom).map((n) => n.id)).toEqual(["versand", "protokoll", "einstellungen"]);
+		expect(NAV.filter((n) => n.bottom).map((n) => n.id)).toEqual(["protokoll", "einstellungen"]);
+		expect(NAV.filter((n) => n.bottom).length).toBeLessThanOrEqual(2);
 		expect(NAV.at(-1)!.label).toBe("Einstellungen");
 	});
 
@@ -119,6 +121,43 @@ describe("Mail-Liste", () => {
 	it("Icon je Art, ohne Art ein neutrales", () => {
 		expect(artIcon("rechnung")).toEqual({ icon: "rechnung", label: "Rechnung & Beleg" });
 		expect(artIcon(null)).toEqual({ icon: "mail", label: "Mail" });
+	});
+
+	it("Gruppen zuklappbar: Zustand fehlerfest aus dem localStorage, bei Suche eigener Zustand", () => {
+		expect([...readClosed('["commerce","kurse"]')]).toEqual(["commerce", "kurse"]);
+		expect(readClosed("kaputt").size).toBe(0);
+		expect(readClosed('{"a":1}').size).toBe(0);
+		expect(readClosed(null).size).toBe(0);
+		const zu = new Set(["commerce"]);
+		expect(groupOpen("commerce", zu, false, new Set())).toBe(false);
+		expect(groupOpen("commerce", zu, true, new Set())).toBe(true);
+		expect(groupOpen("commerce", zu, true, new Set(["commerce"]))).toBe(false);
+	});
+
+	it("Unterkategorien in fester Reihenfolge, Mails ohne Unterkategorie zuletzt („Weitere“)", () => {
+		const m = (id: string, untergruppe: string | null) => ({ id, untergruppe });
+		const out = bySubgroup([m("a", "Zahlungen & Mahnungen"), m("b", "Allgemein"), m("c", null), m("d", "Allgemein")]);
+		expect(out.map((p) => [p.title, p.list.map((x) => x.id)])).toEqual([
+			["Allgemein", ["b", "d"]],
+			["Zahlungen & Mahnungen", ["a"]],
+			[null, ["c"]],
+		]);
+	});
+
+	it("Gruppe: Überschrift als Knopf mit aria-expanded und aria-controls; zu = Inhalt hidden", () => {
+		const auf = html(h(ListGroup, { title: "Shop", count: 28, open: true, onToggle: () => {}, plain: true, children: h(ListSubgroup, { title: "Allgemein", count: 1, children: h("li", null, "x") }) }));
+		expect(auf).toMatch(/<button type="button" class="eda-group__toggle" aria-expanded="true" aria-controls="([^"]+)">/);
+		const ctrl = /aria-controls="([^"]+)"/.exec(auf)![1];
+		expect(auf).toContain(`<div id="${ctrl}" class="eda-group__body">`);
+		expect(auf).toMatch(/<h4 id="[^"]+" class="eda-subgroup__title">Allgemein/);
+		const zu = html(h(ListGroup, { title: "Shop", open: false, onToggle: () => {}, children: h("li", null, "x") }));
+		expect(zu).toContain('aria-expanded="false"');
+		expect(zu).toContain('class="eda-group__body" hidden=""');
+		expect(html(h(ListGroup, { title: "Fest", children: null }))).not.toContain("<button");
+	});
+
+	it("Umschalter so breit wie der Inhalt, auch in Flex-Spalten", () => {
+		expect(UI_CSS).toMatch(/\.eda-seg\{display:inline-flex;align-self:flex-start;width:auto;/);
 	});
 });
 

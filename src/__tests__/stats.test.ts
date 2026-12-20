@@ -11,6 +11,7 @@ import { sendTemplate } from "../server";
 import { countSend, purgeStats, recordSend, setForeignStats, summarize, summary, type StatEntry } from "../stats";
 import { deliverStatsId } from "../systemmail";
 import { ART_BY_ID, herkunftOf, mailArtOf } from "../templates/arten";
+import { SUBGROUP_BY_ID, SUBGROUPS, subgroupOf } from "../templates/mail-groups";
 import { renderMail } from "../templates/render";
 import { MAIL_ARTEN, type MailContent } from "../templates/types";
 import { validateContent } from "../templates/validate";
@@ -111,6 +112,24 @@ describe("Art der Mails", () => {
 			expect(mailArtOf(id)).toBe(art);
 		}
 		expect(mailArtOf("toString")).toBeNull();
+	});
+
+	it("Unterkategorien: alle 28 Commerce-Mails haben eine, sonst keine Mail", () => {
+		const commerce = ALLE_IDS.filter((id) => id.startsWith("commerce."));
+		expect(commerce).toHaveLength(28);
+		expect(Object.keys(SUBGROUP_BY_ID).sort()).toEqual([...commerce].sort());
+		for (const id of commerce) expect(SUBGROUPS).toContain(subgroupOf(id));
+		for (const g of SUBGROUPS) expect(Object.values(SUBGROUP_BY_ID), g).toContain(g);
+		expect(subgroupOf("emdash.invite")).toBeNull();
+		expect(subgroupOf("toString")).toBeNull();
+	});
+
+	it("Feld gruppe gewinnt (getrimmt), ungültiger Wert zählt nicht", () => {
+		expect(subgroupOf("commerce.invoice", "  Abos   & Raten ")).toBe("Abos & Raten");
+		expect(subgroupOf("forms.anfrage", "Formulare")).toBe("Formulare");
+		expect(subgroupOf("commerce.invoice", "")).toBe("Allgemein");
+		expect(subgroupOf("commerce.invoice", 42)).toBe("Allgemein");
+		expect(subgroupOf("commerce.invoice", "x".repeat(41))).toBe("Allgemein");
 	});
 
 	it("Feld art gewinnt, ungültiger Wert zählt nicht, Muster und neutral als Rückfall", () => {

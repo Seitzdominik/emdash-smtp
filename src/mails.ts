@@ -6,6 +6,7 @@
  * mit denselben Funktionen wie beim Versand.
  */
 import { herkunftOf, mailArtOf } from "./templates/arten";
+import { subgroupOf } from "./templates/mail-groups";
 import type { PluginContext, RouteContext } from "emdash";
 import { audit } from "./engine/audit";
 import { classifySmtpError } from "./engine/errors";
@@ -86,6 +87,7 @@ export async function mailsList(ctx: RouteContext) {
 			plugin: m.plugin,
 			art: mailArtOf(m.id, m.art),
 			herkunft: herkunftOf(m.plugin),
+			untergruppe: subgroupOf(m.id, m.gruppe),
 			titel: m.titel,
 			beschreibung: m.beschreibung,
 			empfaenger: m.empfaenger,

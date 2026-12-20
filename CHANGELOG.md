@@ -5,8 +5,9 @@
 Neue Admin-Oberfläche: ein Eintrag „E-Mails“ in der Seitenleiste mit Bereichen, Tageszähler für den Versand,
 kursiv im Text, Feld `art` im Manifest.
 
-- **Ein Bereich „E-Mails“** statt drei Seiten. Navigation: Dashboard · E-Mails · Geplant, darunter Versand ·
-  Protokoll · Einstellungen (nur Admins; die Routen prüfen das auch auf dem Server). Adresse je Bereich im Hash
+- **Ein Bereich „E-Mails“** statt drei Seiten. Navigation: Dashboard · E-Mails · Geplant · Versand, unter der Linie
+  Protokoll · Einstellungen (Versand, Protokoll, Einstellungen nur Admins; die Routen prüfen das auch auf dem
+  Server). Unter der Linie stehen höchstens zwei Punkte. Adresse je Bereich im Hash
   (`#bereich=versand`); Links auf den Editor (`#mail=<id>&anrede=du|sie`) gelten weiter. Die Seiten `/mails` und
   `/geplant` bleiben registriert und leiten ohne Neuladen auf die Startseite mit Bereich im Hash um (Tab-Titel
   „E-Mails“), alte Lesezeichen funktionieren.
@@ -19,7 +20,13 @@ kursiv im Text, Feld `art` im Manifest.
   keine Betreffs. 400 Tage, dann löscht der Cron. Ein Fehler beim Zählen hält den Versand nie auf. Gezählt werden
   `sendTemplate`, geplante Produktmails und alle Mails über `email:deliver`. API von `sendTemplate` unverändert.
 - **Liste**: gruppiert nach Herkunft (Shop, Kurse, Konto & System …), Icon nach Art, Suche, die ganze Zeile
-  öffnet den Editor; Hinweise nur bei Abweichungen („angepasst“, „Vorlage neu“, „Fehler“).
+  öffnet den Editor; Hinweise nur bei Abweichungen („angepasst“, „Vorlage neu“, „Fehler“). Gruppen mit Pfeil
+  zuklappbar (Zustand im Browser gespeichert; bei Suche sind alle Gruppen mit Treffern offen; „Shop“ im Pfad öffnet
+  die Gruppe aufgeklappt). Der Shop ist in Unterkategorien geteilt: Allgemein, Abos & Raten, Verträge (Firmen),
+  Zahlungen & Mahnungen, Widerruf & Kündigung, An Shop & Buchhaltung.
+- **Manifest-Feld `gruppe`** (optional, kurzer Text bis 40 Zeichen): Unterkategorie in der Liste. Ohne Feld gilt die
+  Tabelle `src/templates/mail-groups.ts` (alle 28 Mails von Commerce, Test gleicht ab), sonst „Weitere“.
+- **Umschalter** (Du|Sie, Logo, Hintergrund …) so breit wie ihr Inhalt, überall gleich.
 - **Editor**: Du/Sie als Umschalter mit „Verschickt wird: …“; kompakte Bausteine mit Icons; Bedingung als
   Auswahl im Kopf des Bausteins; „Baustein hinzufügen“ als Raster; Formatleiste Fett, **Kursiv**, Link
   (Tastenkürzel ⌘B, ⌘I); der Titel eines Bausteins bleibt ganz sichtbar, eine lange Bedingung wird gekürzt (voller

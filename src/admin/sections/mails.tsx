@@ -1,12 +1,14 @@
 /**
  * Bereich „E-Mails“: Mails nach Herkunft gruppiert (Shop, Kurse, Konto & System …), Zeile mit Icon für die Art,
  * ganze Zeile öffnet den Editor. Badges nur für Abweichungen („angepasst“, „Vorlage neu“, „Fehler“).
+ * Gruppen zuklappbar (Zustand im localStorage), große Gruppen mit Unterkategorien (templates/mail-groups.ts).
  */
 import * as React from "react";
 import type { MailsList } from "../../mails";
 import { MAIL_ARTEN, type MailArt } from "../../templates/types";
 import { errorText, get } from "../api";
-import { Chip, ListGroup, ListRow, PageHeader, SectionHead, type IconName } from "../ui";
+import { subgroupOrder } from "../../templates/mail-groups";
+import { Chip, ListGroup, ListRow, ListSubgroup, PageHeader, SectionHead, type IconName } from "../ui";
 import type { Anrede } from "../route";
 import { sendStatus, type SectionProps } from "./types";
 
@@ -33,10 +35,59 @@ export function artIcon(art: MailArt | null): { icon: IconName; label: string } 
 
 export const groupAnchor = (key: string) => `sm-gruppe-${key}`;
 
+const CLOSED_KEY = "emdash-smtp:gruppen-zu";
+
+/** Zugeklappte Gruppen aus dem localStorage (fehlerfest: privater Modus, kaputter Wert) */
+export function readClosed(raw: string | null): Set<string> {
+	try {
+		const v: unknown = raw ? JSON.parse(raw) : [];
+		return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+	} catch {
+		return new Set();
+	}
+}
+
+/** Offen ist eine Gruppe, wenn sie nicht zugeklappt ist; bei Suche jede Gruppe mit Treffern (eigener Zustand) */
+export function groupOpen(key: string, closed: Set<string>, searching: boolean, closedInSearch: Set<string>): boolean {
+	return searching ? !closedInSearch.has(key) : !closed.has(key);
+}
+
+/** Mails einer Gruppe nach Unterkategorie; `null` = ohne Unterüberschrift */
+export function bySubgroup<T extends { untergruppe: string | null }>(list: T[]): { title: string | null; list: T[] }[] {
+	const map = new Map<string | null, T[]>();
+	for (const m of list) map.set(m.untergruppe, [...(map.get(m.untergruppe) ?? []), m]);
+	return [...map.entries()].sort((a, b) => subgroupOrder(a[0]) - subgroupOrder(b[0]) || String(a[0]).localeCompare(String(b[0]))).map(([title, l]) => ({ title, list: l }));
+}
+
 export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gruppe?: string }) {
 	const [data, setData] = React.useState<MailsList | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 	const [filter, setFilter] = React.useState("");
+	const [closed, setClosed] = React.useState<Set<string>>(() => {
+		try {
+			const s = readClosed(window.localStorage.getItem(CLOSED_KEY));
+			if (gruppe) s.delete(gruppe); // „Shop“ im Pfad öffnet die Gruppe aufgeklappt
+			return s;
+		} catch {
+			return new Set();
+		}
+	});
+	const [closedInSearch, setClosedInSearch] = React.useState<Set<string>>(new Set());
+	React.useEffect(() => setClosedInSearch(new Set()), [filter]);
+	React.useEffect(() => {
+		try {
+			window.localStorage.setItem(CLOSED_KEY, JSON.stringify([...closed]));
+		} catch {
+			// localStorage nicht verfügbar: Zustand gilt nur bis zum Neuladen
+		}
+	}, [closed]);
+	const toggleIn = (set: React.Dispatch<React.SetStateAction<Set<string>>>, key: string) =>
+		set((prev) => {
+			const next = new Set(prev);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
 
 	React.useEffect(() => {
 		get<MailsList>("mails/list")
@@ -107,29 +158,48 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 				</div>
 			)}
 			{data.mails.length > 0 && mails.length === 0 && <p className="sm-sub">Keine Mail passt zu „{filter}“.</p>}
-			{sorted.map((g) => (
-				<ListGroup key={g.key} anchor={groupAnchor(g.key)} title={g.label} count={g.list.length}>
-					{g.list.map((m) => {
-						const a = artIcon(m.art);
-						return (
-							<ListRow
-								key={m.id}
-								icon={a.icon}
-								iconLabel={a.label}
-								title={m.titel}
-								sub={`${m.beschreibung} · ${EMPF_LABEL[m.empfaenger] ?? m.empfaenger}`}
-								actionLabel="bearbeiten"
-								badges={mailBadges(m).map((b) => (
-									<span key={b.text} title={b.title}>
-										<Chip tone={b.tone}>{b.text}</Chip>
-									</span>
-								))}
-								onClick={() => open(m)}
-							/>
-						);
-					})}
-				</ListGroup>
-			))}
+			{sorted.map((g) => {
+				const parts = bySubgroup(g.list);
+				const row = (m: Mail) => {
+					const a = artIcon(m.art);
+					return (
+						<ListRow
+							key={m.id}
+							icon={a.icon}
+							iconLabel={a.label}
+							title={m.titel}
+							sub={`${m.beschreibung} · ${EMPF_LABEL[m.empfaenger] ?? m.empfaenger}`}
+							actionLabel="bearbeiten"
+							badges={mailBadges(m).map((b) => (
+								<span key={b.text} title={b.title}>
+									<Chip tone={b.tone}>{b.text}</Chip>
+								</span>
+							))}
+							onClick={() => open(m)}
+						/>
+					);
+				};
+				const withSub = parts.some((p) => p.title !== null);
+				return (
+					<ListGroup
+						key={g.key}
+						anchor={groupAnchor(g.key)}
+						title={g.label}
+						count={g.list.length}
+						open={groupOpen(g.key, closed, Boolean(q), closedInSearch)}
+						onToggle={() => toggleIn(q ? setClosedInSearch : setClosed, g.key)}
+						plain={withSub}
+					>
+						{withSub
+							? parts.map((p) => (
+									<ListSubgroup key={p.title ?? ""} title={p.title ?? "Weitere"} count={p.list.length}>
+										{p.list.map(row)}
+									</ListSubgroup>
+								))
+							: g.list.map(row)}
+					</ListGroup>
+				);
+			})}
 		</>
 	);
 }

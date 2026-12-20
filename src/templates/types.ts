@@ -183,6 +183,9 @@ export interface MailManifest {
 	beschreibung: string;
 	/** Art der Mail (ab 0.4.0, optional). Fehlt sie, ordnet emdash-smtp sie über die ID zu. */
 	art?: MailArt;
+	/** Unterkategorie in der Mail-Liste (ab 0.4.0, optional, kurzer Text, z. B. „Abos & Raten“). Fehlt sie, ordnet
+	 * emdash-smtp sie über die ID zu. */
+	gruppe?: string;
 	empfaenger: MailRecipient;
 	/** Dateien im Anhang (vom Versand, nicht aus der Vorlage) */
 	anhaenge?: readonly string[];

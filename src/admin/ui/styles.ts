@@ -79,6 +79,13 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-group:focus{outline:none}
 .eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding-bottom:8px;border-bottom:1px solid var(--eda-line);font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
 .eda-group__count{font-weight:500;text-transform:none;letter-spacing:0}
+.eda-group__toggle{display:inline-flex;align-items:center;gap:8px;margin:-4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
+.eda-group__toggle:hover{color:var(--eda-text);background:var(--eda-fill)}
+.eda-group__toggle:focus-visible{outline:2px solid var(--eda-brand);outline-offset:2px}
+.eda-group__body{display:flex;flex-direction:column;gap:14px}
+.eda-group__body[hidden]{display:none}
+.eda-subgroup{display:flex;flex-direction:column;gap:6px}
+.eda-subgroup__title{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:var(--eda-sub)}
 .eda-rows{list-style:none;margin:0}
 .eda-rows li+li{border-top:1px solid color-mix(in srgb,var(--eda-line) 70%,transparent)}
 .eda-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;width:100%;padding:11px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -94,7 +101,7 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 @container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row__badges{grid-column:2/-1;justify-content:flex-start}}
 
 /* Umschalter */
-.eda-seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--eda-fill);max-width:100%;flex-wrap:wrap}
+.eda-seg{display:inline-flex;align-self:flex-start;width:auto;gap:2px;padding:3px;border-radius:10px;background:var(--eda-fill);max-width:100%;flex-wrap:wrap}
 .eda-seg button{display:inline-flex;align-items:center;border:0;border-radius:7px;background:none;color:var(--eda-sub);padding:5px 14px;min-height:30px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .eda-seg button:hover:not(:disabled){color:var(--eda-text)}
 .eda-seg button:disabled{opacity:.5;cursor:not-allowed}

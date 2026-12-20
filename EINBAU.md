@@ -188,6 +188,9 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
   Ohne Feld: feste Zuordnung für die bekannten Mails von Commerce und EmDash (`src/templates/arten.ts`),
   dann ein Muster in der ID (z. B. `invoice` → Rechnung), sonst ein neutrales Icon. Ein unbekannter Wert gilt
   als nicht gesetzt; die Mail wird deshalb nicht abgelehnt. Neue Mails sollten `art` setzen.
+- **`gruppe`** (optional, ab 0.4.0, kurzer Text bis 40 Zeichen, z. B. `"Abos & Raten"`): Unterkategorie innerhalb
+  der Herkunft in der Liste. Ohne Feld gilt `src/templates/mail-groups.ts` (Commerce), sonst „Weitere“. Bekannte
+  Unterkategorien stehen in fester Reihenfolge, eigene danach. Ein ungültiger Wert wird ignoriert.
 - Die Prüfung läuft beim Laden des Manifests und bei jedem Versand. Ein falsches Manifest steht mit Grund in der
   Liste unter **E-Mails** und unter **E-Mails › Einstellungen**.
 - Anrede, Logo-Position und Hintergrund stellen Admins unter **E-Mails › Einstellungen** ein. Vorschau und Testmail nutzen
@@ -195,8 +198,8 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
 
 ### Admin-Bereich „E-Mails“ (ab 0.4.0)
 
-Ein Eintrag in der Seitenleiste mit Bereichen: **Dashboard · E-Mails · Geplant**, darunter **Versand ·
-Protokoll · Einstellungen**. Redakteur:innen sehen nur die ersten drei; die Routen der anderen prüfen die Rolle
+Ein Eintrag in der Seitenleiste mit Bereichen: **Dashboard · E-Mails · Geplant · Versand**, unter der
+Linie **Protokoll · Einstellungen**. Redakteur:innen sehen nur die ersten drei; die Routen der anderen prüfen die Rolle
 auch auf dem Server. Direkt verlinken: `/_emdash/admin/plugins/smtp-mailer/#bereich=versand` (Werte `dashboard`,
 `mails`, `geplant`, `versand`, `protokoll`, `einstellungen`) oder auf eine Mail mit `#mail=<id>&anrede=du`.
 Die bisherigen Seiten `/mails` und `/geplant` leiten ohne Neuladen auf die Startseite mit dem passenden Bereich um.

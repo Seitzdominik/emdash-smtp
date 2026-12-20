@@ -337,6 +337,9 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - Manifest-Feld `art`; Commerce und Kurse können es in ihren Manifesten nachtragen (Zuordnung über die ID
   greift bis dahin).
 - `src/admin/ui/` als Vorlage für die Admin-Seiten der anderen Plugins (Präfix `eda-`, keine Plugin-Importe).
+- Nachtrag nach Dominiks Ansicht (20.12.2026): Umschalter so breit wie der Inhalt, Gruppen zuklappbar,
+  Unterkategorien im Shop (Feld `gruppe`, Tabelle `mail-groups.ts`), Navigation mit höchstens zwei Punkten unter
+  der Linie (Regel im Leitfaden für alle Plugins).
 - Tag erst nach Browser-Test der Koordination auf dem Test-Worker.
 
 ## Bekannt (nicht in diesem Plugin)
