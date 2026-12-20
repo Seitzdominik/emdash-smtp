@@ -13,14 +13,15 @@ import { definePlugin } from "emdash";
 import type { PluginContext, ResolvedPlugin } from "emdash";
 import { audit, recent, savedMessage } from "./engine/audit";
 import { adminView, buildStored, resolveConfig, secretsView } from "./engine/config";
-import { classifySmtpError, KIND_MESSAGES } from "./engine/errors";
+import { classifySmtpError, KIND_MESSAGES, SmtpError } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
 import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
 import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, KV_CONFIG_KEY, PLUGIN_ID, STORAGE, VERSION } from "./meta";
 import { isEmail } from "./engine/config";
 import { activeConfig, ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
-import { systemMessage } from "./systemmail";
+import { deliverStatsId, systemMessage } from "./systemmail";
+import { purgeStats, recordSend, summary } from "./stats";
 import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
 import { UNSUBSCRIBE_ROUTE, validUnsubscribePage } from "./queue/optout";
 import { APPROVAL_PREFIX, asApproval } from "./queue/approval";
@@ -30,7 +31,7 @@ import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
 import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
-import { asTemplateSettings, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, registerTriggers, rejectedManifests } from "./templates/registry";
+import { asTemplateSettings, getManifest, getTrigger, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, registerTriggers, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import type { Anrede, MailManifest, TemplateSettings } from "./templates/types";
@@ -54,6 +55,7 @@ export function queueDeps(ctx: PluginContext): RunDeps {
 		stores: storesOf(ctx.storage as unknown as Record<string, unknown>),
 		kv: ctx.kv,
 		log: ctx.log,
+		stats: (ctx.storage as unknown as Record<string, unknown>).stats,
 		content: (ctx as unknown as { content?: RunDeps["content"] }).content ?? null,
 		brand: () => loadBrand({ origin: ctx.site?.url ?? null, log: ctx.log }),
 		settings: async () => asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS)),
@@ -116,6 +118,66 @@ async function werbungState(ctx: PluginContext): Promise<{ freigegeben: number; 
 }
 
 export type AdminState = Awaited<ReturnType<typeof adminState>>;
+
+/** Titel einer Mail-ID im Tageszähler (für Dashboard und Protokoll) */
+export function statsTitle(mailId: string): string {
+	const m = getManifest(mailId);
+	if (m) return m.titel;
+	if (mailId.startsWith("produktmail.")) {
+		const tr = getTrigger(mailId.slice("produktmail.".length).replace(/-/, "."));
+		return `Produktmails: ${tr?.titel ?? mailId.slice("produktmail.".length)}`;
+	}
+	if (mailId === "emdash.andere") return "Weitere EmDash-Mails";
+	if (mailId.endsWith(".direkt")) return `Direkt verschickt (${mailId.slice(0, -".direkt".length)})`;
+	return mailId;
+}
+
+/**
+ * Dashboard (ab 0.4.0, Rolle ab 40). Redakteur:innen sehen nur, ob der Versand läuft; Quelle, Zugangsprobleme,
+ * Testmails und Protokoll nur Admins. Keine Empfänger, nur Zahlen.
+ */
+export async function dashboardState(ctx: PluginContext) {
+	const admin = isAdmin(ctx as never);
+	const { stored } = await loadStored(ctx);
+	const storage = ctx.storage as unknown as Record<string, unknown>;
+	const s = storesOf(storage);
+	const [resolved, key, geplant, fehlgeschlagen, pruefen, widersprochen, stats, settings] = await Promise.all([
+		resolveConfig(stored, env),
+		env("EMDASH_ENCRYPTION_KEY"),
+		s.queue.count({ status: "geplant" }),
+		s.queue.count({ status: "fehlgeschlagen" }),
+		s.queue.count({ status: "pruefen" }),
+		s.queue.count({ status: "widersprochen" }),
+		summary(storage.stats as never).catch((e) => {
+			ctx.log.warn("Tageszähler nicht lesbar", { error: e instanceof Error ? e.name : "Error" });
+			return null;
+		}),
+		ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS).then(asTemplateSettings),
+	]);
+	const lastTest = admin ? ((await recent(logStore(ctx), 100)).find((e) => e.action === "test_ok" || e.action === "test_failed") ?? null) : null;
+	return {
+		ok: true as const,
+		isAdmin: admin,
+		version: VERSION,
+		setup: {
+			ready: Boolean(resolved.config),
+			source: admin ? resolved.source : null,
+			problem: admin ? resolved.problem : null,
+			encryptionReady: admin ? Boolean(key) : null,
+		},
+		queue: { geplant, fehlgeschlagen, pruefen, widersprochen },
+		stats: stats && {
+			...stats,
+			topMails: stats.topMails.map((m) => ({ ...m, titel: statsTitle(m.mailId) })),
+			lastError: stats.lastError && { ...stats.lastError, titel: statsTitle(stats.lastError.mailId), message: KIND_MESSAGES[stats.lastError.kind as keyof typeof KIND_MESSAGES] ?? null },
+		},
+		settings: { anrede: settings.anrede, logo: settings.logo, background: settings.background, systemMails: settings.systemMails },
+		werbung: admin ? await werbungState(ctx) : null,
+		lastTest: lastTest && { at: lastTest.at, ok: lastTest.action === "test_ok", message: lastTest.message },
+	};
+}
+
+export type DashboardState = Awaited<ReturnType<typeof dashboardState>>;
 
 // ------------------------------------------------------------------ Vorlagen (0.2)
 
@@ -200,6 +262,8 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 					if ((event as { name?: string }).name !== QUEUE_CRON) return;
 					try {
 						await runQueue(queueDeps(ctx), { budgetMs: CRON_TIMEOUT_MS - 15_000 });
+						// Wartung: Tageszähler älter als 400 Tage löschen (Fehler nur loggen)
+						await purgeStats(ctx.storage.stats as never).catch((e) => ctx.log.warn("Tageszähler: Wartung fehlgeschlagen", { error: e instanceof Error ? e.name : "Error" }));
 					} finally {
 						for (const s of openSessions) await s.close().catch(() => {});
 						openSessions.clear();
@@ -217,6 +281,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 					const { stored } = await loadStored(ctx);
 					const resolved = await resolveConfig(stored, env);
 					if (!resolved.config) {
+						await recordSend({ store: ctx.storage.stats, log: ctx.log }, deliverStatsId(original.text, source), false, "config");
 						throw new Error(
 							resolved.problem
 								? "SMTP: Das Passwort im Admin lässt sich nicht lesen (EMDASH_ENCRYPTION_KEY fehlt oder wurde gewechselt). Bitte unter SMTP-Versand neu eintragen."
@@ -226,8 +291,13 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 					// EmDash-eigene Mails (Anmeldelink, Einladung …) im Layout der Website; bei Problemen unverändert
 					const message = await systemMessage(original, source, ctx);
 					const session = createSession(resolved.config, { log: ctx.log });
+					const statsId = deliverStatsId(original.text, source);
 					try {
 						await session.send({ to: message.to, cc: message.cc, replyTo: message.replyTo, subject: message.subject, text: message.text, html: message.html });
+						await recordSend({ store: ctx.storage.stats, log: ctx.log }, statsId, true);
+					} catch (error) {
+						await recordSend({ store: ctx.storage.stats, log: ctx.log }, statsId, false, error instanceof SmtpError ? error.kind : "unknown");
+						throw error;
 					} finally {
 						await session.close();
 					}
@@ -236,6 +306,8 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 		},
 		routes: {
 			// Seite „E-Mails“ (Redakteur:innen und Admins)
+			"mails/dashboard": { permission: PERMISSION_EDITOR, handler: editorRoute((ctx) => dashboardState(ctx as never)) },
+			"admin/log": { permission: PERMISSION_ADMIN, handler: async (ctx) => (isAdmin(ctx) ? { ok: true as const, log: await recent(logStore(ctx), 200) } : ADMIN_ONLY) },
 			"mails/list": { permission: PERMISSION_EDITOR, handler: editorRoute((ctx) => mailsList(ctx)) },
 			"mails/get": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mailGet(ctx, i.id, i.anrede)) },
 			"mails/save": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailSave) },

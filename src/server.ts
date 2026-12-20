@@ -18,6 +18,7 @@
  * Fehler kommen als SmtpError mit `kind` (auth, connection, sender, recipient, message, config, unknown) und einer
  * deutschen Meldung. Ins Log kommen Dauer und Anzahlen, nie Adressen oder Inhalte.
  */
+import { recordSend } from "./stats";
 import { readEnv } from "emdash-secrets";
 import { asStored, resolveConfig, type Env, type Problem, type Source, type StoredSmtp } from "./engine/config";
 import { SmtpError } from "./engine/errors";
@@ -156,6 +157,13 @@ export interface SendTemplateOptions extends SmtpOptions, Omit<TemplateContext, 
 export async function sendTemplate(id: string, input: TemplateSendInput, options: SendTemplateOptions = {}): Promise<TemplateSendResult> {
 	const log = options.log === null ? null : (options.log ?? consoleLog);
 	const ctx: TemplateContext = { ...options, log };
-	if (options.session) return sendTemplateWith(options.session, id, input, ctx);
-	return withSmtpSession((s) => sendTemplateWith(s, id, input, ctx), options);
+	try {
+		const result = options.session ? await sendTemplateWith(options.session, id, input, ctx) : await withSmtpSession((s) => sendTemplateWith(s, id, input, ctx), options);
+		await recordSend({ log }, id, true);
+		return result;
+	} catch (error) {
+		// Zählen nur fürs Dashboard; der Fehler geht unverändert an den Aufrufer
+		await recordSend({ log }, id, false, error instanceof SmtpError ? error.kind : "unknown");
+		throw error;
+	}
 }

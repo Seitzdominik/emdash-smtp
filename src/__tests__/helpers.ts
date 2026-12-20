@@ -57,13 +57,14 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 			revs.set(id, revision);
 			return { applied: true, revision };
 		},
-		async updateIf(id: string, args: { where: Record<string, unknown>; set?: Partial<T> }) {
+		async updateIf(id: string, args: { where: Record<string, unknown>; set?: Partial<T>; delta?: Record<string, { inc?: number; dec?: number }> }) {
 			const cur = rows.get(id);
 			if (!cur || !matches(cur, args.where)) return { applied: false };
-			const next = { ...cur, ...structuredClone(args.set ?? {}) } as T;
-			rows.set(id, next);
+			const next = { ...cur, ...structuredClone(args.set ?? {}) } as Record<string, unknown>;
+			for (const [k, d] of Object.entries(args.delta ?? {})) next[k] = (Number(next[k]) || 0) + (d.inc ?? 0) - (d.dec ?? 0);
+			rows.set(id, next as T);
 			revs.set(id, String(++rev));
-			return { applied: true, data: next };
+			return { applied: true, data: next as T };
 		},
 		async query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number; cursor?: string }) {
 			let items = [...rows].map(([id, data]) => ({ id, data })).filter((i) => matches(i.data, o.where));
@@ -86,6 +87,7 @@ export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 	const queue = memoryCollection<Record<string, unknown>>();
 	const queueGroups = memoryCollection<Record<string, unknown>>();
 	const optout = memoryCollection<Record<string, unknown>>();
+	const stats = memoryCollection<Record<string, unknown>>();
 	let rev = 0;
 	const logs: AuditEntry[] = [];
 	const lines: Array<{ level: string; message: string; data?: unknown }> = [];
@@ -142,9 +144,10 @@ export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 			queue,
 			queueGroups,
 			optout,
+			stats,
 		},
 	};
-	return { ctx, kv, logs, lines, versions, queue, queueGroups, optout };
+	return { ctx, kv, logs, lines, versions, queue, queueGroups, optout, stats };
 }
 
 /** Prozess-Umgebung für die Dauer eines Tests setzen. */

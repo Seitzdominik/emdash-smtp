@@ -8,6 +8,7 @@
  * - Nach 90 Tagen im Endstatus wird die Adresse gelöscht; ID, Version und Zeit bleiben.
  * Im Log stehen nie Adressen oder Variablen.
  */
+import { recordSend } from "../stats";
 import { classifySmtpError } from "../engine/errors";
 import type { MailLog, MailMessage } from "../engine/transport";
 import type { MailBrand } from "../templates/brand";
@@ -36,6 +37,8 @@ export interface RunDeps {
 	sender: () => Promise<((m: MailMessage) => Promise<unknown>) | null>;
 	now?: () => Date;
 	secret?: string;
+	/** Tageszähler fürs Dashboard (ab 0.4.0); fehlt er, wird nicht gezählt */
+	stats?: unknown;
 }
 
 export interface RunResult {
@@ -102,7 +105,11 @@ export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?:
 						set.templateVersion = out.templateVersion ?? null;
 						set.layoutVersion = out.layoutVersion ?? null;
 						result.versendet++;
-					} else if (status === "fehlgeschlagen") result.fehlgeschlagen++;
+						if (deps.stats) await recordSend({ store: deps.stats, log: deps.log }, statsIdOf(entry), true);
+					} else if (status === "fehlgeschlagen") {
+						result.fehlgeschlagen++;
+						if (deps.stats) await recordSend({ store: deps.stats, log: deps.log }, statsIdOf(entry), false, out.error ?? null);
+					}
 					else result.uebersprungen++;
 				}
 				await queue.updateIf(id, { where: { status: "sendet", claimedAt }, set });
@@ -119,6 +126,11 @@ export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?:
 
 	if (result.versendet || result.wiederholung || result.fehlgeschlagen || result.uebersprungen || result.pruefen) deps.log.info("Warteschlange: Lauf beendet", { ...result });
 	return result;
+}
+
+/** Mail-ID im Tageszähler: alle Produktmails eines Auslösers zusammen, z. B. produktmail.commerce-purchase */
+export function statsIdOf(entry: Pick<QueueEntry, "trigger">): string {
+	return `produktmail.${String(entry.trigger ?? "unbekannt").replace(/\./g, "-")}`;
 }
 
 async function currentMail(entry: QueueEntry, deps: RunDeps): Promise<{ mail: ProductMail } | Outcome> {

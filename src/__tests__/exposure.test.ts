@@ -118,6 +118,23 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		}
 	});
 
+	it("Dashboard und Protokoll (ab 0.4.0): kein Passwort, auch nicht verschlüsselt, keine Empfänger", async () => {
+		const { ctx, kv } = fakeCtx();
+		await call("admin/save", ctx, { config: { host: "smtp.ionos.de", port: 465, user: "info@example.com", password: PASSWORD, from: "", fromName: "", replyTo: "" }, revision: null });
+		await call("admin/test", ctx, { to: "empfaenger@example.org" });
+		const sealed = (kv.get(KV_CONFIG_KEY)!.value as { password: string }).password;
+		const admin = JSON.stringify([await call("mails/dashboard", ctx), await call("admin/log", ctx)]);
+		const { ctx: ed } = fakeCtx({ role: 40 });
+		const editor = JSON.stringify(await call("mails/dashboard", ed));
+		for (const out of [admin, editor]) {
+			expect(out).not.toContain(PASSWORD);
+			expect(out).not.toContain(sealed);
+			expect(out).not.toContain("empfaenger@example.org");
+		}
+		expect(admin).toMatch(/"log":\[\{/);
+		expect(editor).toContain('"source":null');
+	});
+
 	it("Testmail ist begrenzt", async () => {
 		const { ctx } = fakeCtx();
 		for (let i = 0; i < 10; i++) await call("admin/test", ctx, { to: "a@example.org" });

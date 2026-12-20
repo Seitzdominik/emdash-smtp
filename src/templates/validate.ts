@@ -72,6 +72,7 @@ function checkSpans(scope: Scope, at: string, spans: unknown) {
 		if (!s || typeof s !== "object") return push(scope, here, "Ungültiges Textstück.");
 		checkText(scope, here, s.text);
 		if (s.bold !== undefined && typeof s.bold !== "boolean") push(scope, here, "fett muss ja/nein sein.");
+		if (s.italic !== undefined && typeof s.italic !== "boolean") push(scope, here, "kursiv muss ja/nein sein.");
 		if (s.link !== undefined) checkUrl(scope, `${here}.link`, s.link);
 	});
 }

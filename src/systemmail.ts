@@ -37,3 +37,13 @@ export async function systemMessage<M extends DeliverMessage>(message: M, source
 		return message;
 	}
 }
+
+/**
+ * Mail-ID im Tageszähler für Mails über email:deliver (ab 0.4.0): EmDash-Mails über ihre erkannte Art, sonst die
+ * Quelle (`<source>.direkt`). Nie aus Betreff oder Empfänger.
+ */
+export function deliverStatsId(text: string | undefined, source: string | undefined): string {
+	if (source === SYSTEM_SOURCE) return detectSystemMail(text ?? "")?.id ?? "emdash.andere";
+	const s = String(source ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+	return `${s || "andere"}.direkt`;
+}

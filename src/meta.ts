@@ -5,7 +5,7 @@
  * unter Einstellungen → E-Mail die ID des gewählten Anbieters; mit derselben ID bleibt die Auswahl erhalten.
  */
 export const PLUGIN_ID = "smtp-mailer";
-export const VERSION = "0.3.3";
+export const VERSION = "0.4.0";
 
 /** Nur der E-Mail-Transport. Speicher (Protokoll) braucht keine Capability. */
 /** content:read ab 0.3.0: Der Versandlauf liest beim Senden die aktuellen Texte der Produktmail am Produkt. */
@@ -15,11 +15,11 @@ export const CAPABILITIES = ["hooks.email-transport:register", "content:read"] a
 /** Feld-Widgets (im Schema: widget "smtp-mailer:emails") */
 export const FIELD_WIDGETS = [{ name: "emails", label: "E-Mails (Bestellbestätigung)", fieldTypes: ["json"] }] as const;
 
-export const ADMIN_PAGES = [
-	{ path: "/", label: "SMTP-Versand", icon: "envelope-simple" },
-	{ path: "/mails", label: "E-Mails", icon: "envelope-open" },
-	{ path: "/geplant", label: "Geplante Mails", icon: "clock" },
-] as const;
+/**
+ * Ab 0.4.0 ein Eintrag (UI-Leitfaden §1); die Bereiche stehen in der Navigation der Seite. Die Seiten /mails und
+ * /geplant bleiben im Admin-Export registriert (alte Links), stehen aber nicht mehr in der Seitenleiste.
+ */
+export const ADMIN_PAGES = [{ path: "/", label: "E-Mails", icon: "envelope-simple" }] as const;
 
 /**
  * Zugangsdaten aus dem Admin: Plugin-Einstellung „smtp“ (ctx.kv "settings:smtp"). Bewusst nicht im
@@ -42,5 +42,7 @@ export const STORAGE = {
 	versions: { indexes: ["key", "version", ["key", "version"]] },
 	queue: { indexes: ["status", "sendAt", "productId", "mailId", "purgeAt", "createdAt", "claimedAt", ["status", "sendAt"]] },
 	queueGroups: { indexes: ["group"] },
+	/** Tageszähler fürs Dashboard (ab 0.4.0): Tag, Mail-ID, Anzahl; keine Empfänger */
+	stats: { indexes: ["day", "mailId", "purgeAt"] },
 	optout: { indexes: ["at"] },
 } as const;

@@ -86,6 +86,7 @@ function toneColor(ctx: Ctx, tone: NoticeTone): string {
 function spanHtml(ctx: Ctx, s: Span): string {
 	const text = escapeHtml(fill(s.text, ctx.src)).replace(/\n/g, "<br>");
 	let out = s.bold ? `<strong>${text}</strong>` : text;
+	if (s.italic) out = `<em>${out}</em>`;
 	if (s.link) {
 		const href = safeUrl(fill(s.link, ctx.src));
 		if (href) out = `<a href="${escapeHtml(href)}" class="em-link" style="color:${ctx.link};text-decoration:underline">${out}</a>`;
