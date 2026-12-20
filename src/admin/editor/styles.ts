@@ -26,7 +26,10 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-block[data-over="after"]{box-shadow:0 3px 0 var(--sm-brand)}
 .sm-block-head{display:flex;gap:6px;align-items:center;min-height:32px;margin:0 -4px}
 .sm-block-icon{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--sm-fill);color:var(--sm-sub);flex:none}
-.sm-block-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Bausteintitel schrumpft nie; gekürzt wird die Bedingung. Nur lange Titel gesperrter Bausteine dürfen kürzen (mit title). */
+.sm-block-title{font-size:13px;font-weight:600;white-space:nowrap;flex:none}
+.sm-block-head .eda-chip,.sm-block-head .eda-btn--icon{flex:none}
+.sm-block-title--long{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sm-grip{cursor:grab;color:var(--sm-sub);display:grid;place-items:center;padding:2px;user-select:none;opacity:.6}
 .sm-grip:hover{opacity:1}
 .sm-grip:active{cursor:grabbing}
@@ -34,9 +37,11 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-add-wrap{display:flex;justify-content:center}
 .sm-add{display:inline-flex;align-items:center;gap:4px;border:1px dashed transparent;background:none;color:var(--sm-sub);font:inherit;font-size:12px;padding:2px 10px;border-radius:999px;cursor:pointer;opacity:.55}
 .sm-add:hover,.sm-add:focus-visible,.sm-add[aria-expanded=true]{opacity:1;border-color:var(--sm-line);color:var(--sm-brand)}
-.sm-cond-btn{max-width:220px;font-weight:400}
+.sm-cond-wrap{flex:0 1 auto;min-width:0;max-width:260px}
+.sm-cond-btn{max-width:100%;min-width:0;font-weight:400}
+.sm-cond-btn svg{flex:none}
+.sm-cond-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-cond-btn.is-on{color:var(--sm-brand);background:color-mix(in srgb,var(--sm-brand) 9%,transparent)}
-.sm-cond-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-cond-pop{display:flex;flex-direction:column;gap:10px;padding:4px;width:300px;max-width:80vw}
 .sm-cond-pop select{width:100%}
 .sm-err{color:var(--sm-danger);font-size:12px}

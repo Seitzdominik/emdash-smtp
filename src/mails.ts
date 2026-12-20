@@ -5,7 +5,7 @@
  * Layout-Schalter bleiben Admins vorbehalten (Routen admin/template-*). Alles wird serverseitig geprüft,
  * mit denselben Funktionen wie beim Versand.
  */
-import { herkunftOf, mailArtOf } from "./templates/mail-kinds";
+import { herkunftOf, mailArtOf } from "./templates/arten";
 import type { PluginContext, RouteContext } from "emdash";
 import { audit } from "./engine/audit";
 import { classifySmtpError } from "./engine/errors";
@@ -84,7 +84,7 @@ export async function mailsList(ctx: RouteContext) {
 		mails.push({
 			id: m.id,
 			plugin: m.plugin,
-			art: mailArtOf(m.id),
+			art: mailArtOf(m.id, m.art),
 			herkunft: herkunftOf(m.plugin),
 			titel: m.titel,
 			beschreibung: m.beschreibung,
@@ -116,7 +116,7 @@ export async function mailGet(ctx: RouteContext, idValue: unknown, anredeValue: 
 	return {
 		ok: true as const,
 		isAdmin: isAdmin(ctx),
-		mail: { id: manifest.id, plugin: manifest.plugin, art: mailArtOf(manifest.id), herkunft: herkunftOf(manifest.plugin), titel: manifest.titel, beschreibung: manifest.beschreibung, empfaenger: manifest.empfaenger, anhaenge: [...(manifest.anhaenge ?? [])], version: manifest.version, formen: manifest.standard.sie ? ["du", "sie"] : ["du"] },
+		mail: { id: manifest.id, plugin: manifest.plugin, art: mailArtOf(manifest.id, manifest.art), herkunft: herkunftOf(manifest.plugin), titel: manifest.titel, beschreibung: manifest.beschreibung, empfaenger: manifest.empfaenger, anhaenge: [...(manifest.anhaenge ?? [])], version: manifest.version, formen: manifest.standard.sie ? ["du", "sie"] : ["du"] },
 		anrede,
 		variablen: [
 			{ name: "seite.name", beschreibung: "Name der Website", beispiel: brand.siteName, optional: false, kind: "text" as const },

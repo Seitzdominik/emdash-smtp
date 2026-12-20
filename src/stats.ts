@@ -3,12 +3,12 @@
  * fehlgeschlagenen Mails, dazu Zeit und Art des letzten Fehlers. Kein Empfänger, kein Betreff, kein Inhalt.
  *
  * Zählen ist Nebensache: Jeder Fehler beim Zählen wird nur geloggt und verhindert oder verändert nie den Versand.
- * Aufbewahrung 90 Tage; die Wartung im Cron löscht ältere Einträge.
+ * Aufbewahrung 400 Tage; die Wartung im Cron löscht ältere Einträge.
  */
 import { PLUGIN_ID, STORAGE } from "./meta";
 import type { MailLog } from "./engine/transport";
 
-export const STATS_KEEP_DAYS = 90;
+export const STATS_KEEP_DAYS = 400;
 
 export interface StatEntry {
 	day: string;
@@ -139,7 +139,7 @@ export function summarize(rows: StatEntry[], from: string, n: number): StatsSumm
 	};
 }
 
-/** Wartung: Einträge älter als 90 Tage löschen (höchstens `max` pro Lauf) */
+/** Wartung: Einträge älter als 400 Tage löschen (höchstens `max` pro Lauf) */
 export async function purgeStats(store: StatsStore, now = new Date(), max = 500): Promise<number> {
 	const r = await store.query({ where: { purgeAt: { lte: dayOf(now) } }, limit: max });
 	if (!r.items.length) return 0;

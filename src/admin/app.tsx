@@ -6,7 +6,7 @@
 import * as React from "react";
 import type { DashboardState } from "../plugin";
 import { post, errorText } from "./api";
-import { allowedRoute, buildHash, NAV, navSectionOf, parseHash, SUBVIEWS, visibleSections, type Route, type Section } from "./route";
+import { allowedRoute, buildHash, NAV, parseHash, visibleSections, type Route, type Section } from "./route";
 import { ADMIN_CSS } from "./styles";
 import { EDITOR_CSS } from "./editor/styles";
 import { AdminShell, UI_CSS, type NavItem } from "./ui";
@@ -91,12 +91,12 @@ export function MailApp({ start }: { start: Section }) {
 		bottom: n.bottom,
 		badge: n.id === "geplant" ? dash.queue.fehlgeschlagen + dash.queue.pruefen || undefined : undefined,
 	}));
-	const props: SectionProps = { go, isAdmin, dash, reloadDash, intro: NAV.find((n) => n.id === current.section)?.intro ?? SUBVIEWS[current.section]?.intro ?? "" };
+	const props: SectionProps = { go, isAdmin, dash, reloadDash, intro: NAV.find((n) => n.id === current.section)!.intro };
 
 	return (
 		<div className="sm sm-app eda">
 			{css}
-			<AdminShell items={items} active={navSectionOf(current.section)} navLabel="Bereiche der E-Mails" onNavigate={(id) => go({ section: id })}>
+			<AdminShell items={items} active={current.section} navLabel="Bereiche der E-Mails" onNavigate={(id) => go({ section: id })}>
 				{current.section === "dashboard" && <DashboardSection {...props} />}
 				{current.section === "mails" && (current.mail ? <Editor key={`${current.mail.id}:${current.mail.anrede}`} id={current.mail.id} anrede={current.mail.anrede} {...props} /> : <MailListSection key={current.gruppe ?? ""} gruppe={current.gruppe} {...props} />)}
 				{current.section === "geplant" && <QueueSection {...props} />}

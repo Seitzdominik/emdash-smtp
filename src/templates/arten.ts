@@ -1,23 +1,13 @@
 /**
- * Art einer Mail für Icon und Gruppierung im Admin (ab 0.4.0).
+ * Art einer Mail für Icon und Herkunft im Admin (ab 0.4.0).
  *
- * Feste Zuordnung über die Mail-ID; unbekannte IDs bekommen keine Art (neutrales Icon „Mail“). Gleiche Arten in
- * allen Plugins, damit die Icons überall gleich sind. Ein Feld `art` im Manifest ist für später vorgesehen
- * (PLAN.md), bis dahin kommt eine neue Mail hier in die Tabelle.
+ * Reihenfolge: Feld `art` aus der Mail-Definition → feste Zuordnung über die ID (Mails von Commerce, Kurse und EmDash,
+ * die das Feld noch nicht setzen) → Muster in der ID → keine Art (neutrales Icon). Ein ungültiger Wert im Feld gilt
+ * als nicht gesetzt; die Mail wird deshalb nie abgelehnt.
  */
+import { isMailArt, type MailArt } from "./types";
 
-export const MAIL_ARTEN = {
-	bestaetigung: "Bestätigung",
-	rechnung: "Rechnung & Beleg",
-	erinnerung: "Erinnerung",
-	zugang: "Zugang",
-	werbung: "Werbung",
-	konto: "Konto & Anmeldung",
-	hinweis: "Hinweis",
-} as const;
-export type MailArt = keyof typeof MAIL_ARTEN;
-
-/** Alle Mails von Commerce (`COMMERCE_MAIL_IDS`, Stand 0.13.1), EmDash und die Mustermail; Kurse hat noch keine eigenen */
+/** Alle Mails ohne Feld `art`: Commerce (`COMMERCE_MAIL_IDS`, Stand 0.13.1), EmDash, Mustermail. Kurse hat noch keine eigenen. */
 export const ART_BY_ID: Readonly<Record<string, MailArt>> = {
 	"commerce.cancellation-confirmation": "bestaetigung",
 	"commerce.contract-active": "bestaetigung",
@@ -53,8 +43,22 @@ export const ART_BY_ID: Readonly<Record<string, MailArt>> = {
 	"smtp.muster": "hinweis",
 };
 
-export function mailArtOf(id: string): MailArt | null {
-	return Object.hasOwn(ART_BY_ID, id) ? ART_BY_ID[id]! : null;
+const PATTERNS: [RegExp, MailArt][] = [
+	[/invoice|rechnung|receipt|beleg/, "rechnung"],
+	[/remind|erinner|prenotice|inactive|failed|overdue/, "erinnerung"],
+	[/login|signup|invite|password|konto|account/, "konto"],
+	[/access|zugang|unlock/, "zugang"],
+	[/newsletter|werbung|promo/, "werbung"],
+	[/confirm|bestaet|receipt/, "bestaetigung"],
+	[/notice|hinweis|info/, "hinweis"],
+];
+
+export function mailArtOf(id: string, art?: unknown): MailArt | null {
+	if (isMailArt(art)) return art;
+	const known = Object.hasOwn(ART_BY_ID, id) ? ART_BY_ID[id] : undefined;
+	if (known) return known;
+	const name = id.slice(id.indexOf(".") + 1);
+	return PATTERNS.find(([re]) => re.test(name))?.[1] ?? null;
 }
 
 /** Überschrift der Herkunft in der Mail-Liste */

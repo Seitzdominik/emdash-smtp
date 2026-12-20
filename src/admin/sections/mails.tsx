@@ -4,11 +4,11 @@
  */
 import * as React from "react";
 import type { MailsList } from "../../mails";
-import { MAIL_ARTEN, type MailArt } from "../../templates/mail-kinds";
+import { MAIL_ARTEN, type MailArt } from "../../templates/types";
 import { errorText, get } from "../api";
 import { Chip, ListGroup, ListRow, PageHeader, SectionHead, type IconName } from "../ui";
 import type { Anrede } from "../route";
-import { rootCrumb, sendStatus, type SectionProps } from "./types";
+import { sendStatus, type SectionProps } from "./types";
 
 const EMPF_LABEL: Record<string, string> = { kunde: "an Kund:innen", admin: "an das Team", shop: "an den Shop", nutzer: "an Nutzer:innen", buchhaltung: "an die Buchhaltung" };
 

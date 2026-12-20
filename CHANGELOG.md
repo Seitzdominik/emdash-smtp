@@ -3,34 +3,33 @@
 ## 0.4.0 (2026-12-20)
 
 Neue Admin-Oberfläche: ein Eintrag „E-Mails“ in der Seitenleiste mit Bereichen, Tageszähler für den Versand,
-kursiv im Text, Icons nach Art der Mail.
+kursiv im Text, Feld `art` im Manifest.
 
 - **Ein Bereich „E-Mails“** statt drei Seiten. Navigation: Dashboard · E-Mails · Geplant, darunter Versand ·
-  Einstellungen (nur Admins; die Routen prüfen das auch auf dem Server). Adresse je Bereich im Hash
+  Protokoll · Einstellungen (nur Admins; die Routen prüfen das auch auf dem Server). Adresse je Bereich im Hash
   (`#bereich=versand`); Links auf den Editor (`#mail=<id>&anrede=du|sie`) gelten weiter. Die Seiten `/mails` und
-  `/geplant` bleiben registriert und öffnen den passenden Bereich, alte Lesezeichen funktionieren.
-- **Kopfzeile** je Bereich: Pfad ohne Dopplung (z. B. „E-Mails › Shop › Bestellbestätigung“; „Shop“ springt zur
-  Gruppe in der Liste), Titel, Status links; „Alles gespeichert / Ungespeicherte Änderungen“ und die
+  `/geplant` bleiben registriert und leiten ohne Neuladen auf die Startseite mit Bereich im Hash um (Tab-Titel
+  „E-Mails“), alte Lesezeichen funktionieren.
+- **Kopfzeile** je Bereich: Pfad ohne Dopplung (Liste „E-Mails“, Editor „E-Mails › Shop › Bestellbestätigung“;
+  „Shop“ öffnet die Liste an der Gruppe), Titel, Status links; „Alles gespeichert / Ungespeicherte Änderungen“ und die
   Aktionen rechts. Nachfrage beim Verlassen mit ungespeicherten Änderungen (Bereich, Mail, Du/Sie, Tab).
 - **Dashboard**: was zu tun ist (mit Sprung an die Stelle), Zahlen und Diagramm der letzten 14 Tage, häufigste
-  Mails, letzter Fehler. Für Admins „Letzte Aktivitäten“ (8 Einträge des Protokolls); „Alle anzeigen“ öffnet das
-  volle Protokoll mit Suche als Unteransicht („E-Mails › Protokoll“, `#bereich=protokoll`, kein eigener
-  Navigationspunkt). Redakteur:innen sehen nur Status und Zahlen, keine Zugangsdaten und kein Protokoll.
+  Mails, letzter Fehler. Redakteur:innen sehen nur Status und Zahlen, keine Zugangsdaten.
 - **Tageszähler** (Speicher `stats`): je Tag und Mail-ID nur „versendet“ und „fehlgeschlagen“, keine Empfänger,
-  keine Betreffs; beim letzten Fehler nur Zeit und Art. 90 Tage, dann löscht der Cron. Ein Fehler beim Zählen hält den Versand nie auf. Gezählt werden
+  keine Betreffs. 400 Tage, dann löscht der Cron. Ein Fehler beim Zählen hält den Versand nie auf. Gezählt werden
   `sendTemplate`, geplante Produktmails und alle Mails über `email:deliver`. API von `sendTemplate` unverändert.
 - **Liste**: gruppiert nach Herkunft (Shop, Kurse, Konto & System …), Icon nach Art, Suche, die ganze Zeile
   öffnet den Editor; Hinweise nur bei Abweichungen („angepasst“, „Vorlage neu“, „Fehler“).
 - **Editor**: Du/Sie als Umschalter mit „Verschickt wird: …“; kompakte Bausteine mit Icons; Bedingung als
   Auswahl im Kopf des Bausteins; „Baustein hinzufügen“ als Raster; Formatleiste Fett, **Kursiv**, Link
-  (Tastenkürzel ⌘B, ⌘I); Platzhalter zum Kopieren; „Auf Standard zurücksetzen“ und „Versionen“ im Menü „…“.
+  (Tastenkürzel ⌘B, ⌘I); der Titel eines Bausteins bleibt ganz sichtbar, eine lange Bedingung wird gekürzt (voller
+  Text als Tooltip); Platzhalter zum Kopieren; „Auf Standard zurücksetzen“ und „Versionen“ im Menü „…“.
 - **Kursiv** im Format: `{ text, italic: true }` in Texten, Listen, Schritten, Hinweisboxen. Ausgabe `<em>` innerhalb
   von `<strong>` und `<a>`. Bestehende Inhalte rendern unverändert (Test). Unterstreichen bewusst noch nicht;
   in `richtext.tsx` ist das eine Zeile in der Tabelle `MARKS` plus Prüfung und Ausgabe.
-- **Arten** für die Icons: `bestaetigung`, `rechnung`, `erinnerung`, `zugang`, `werbung`, `konto`, `hinweis`.
-  Zuordnung über eine feste Tabelle der Mail-IDs (`src/templates/mail-kinds.ts`: alle 28 Mails von Commerce, die
-  3 von EmDash, die Mustermail; Test prüft die Liste). Unbekannte IDs bekommen das neutrale Icon „Mail“. Ein
-  Feld `art` im Manifest ist für später vorgesehen.
+- **Manifest-Feld `art`** (optional): `bestaetigung`, `rechnung`, `erinnerung`, `zugang`, `werbung`, `konto`,
+  `hinweis`. Ohne Feld gilt eine feste Zuordnung (`src/templates/arten.ts`: alle 28 Mails von Commerce, die 3 von
+  EmDash und die Mustermail; ein Test gleicht die Liste ab), dann ein Muster in der ID, sonst ein neutrales Icon. Ein ungültiger Wert lehnt die Mail nicht ab.
 - **Widerspruchsliste**: Feld „E-Mail-Adresse“ mit „Prüfen“ und „Adresse eintragen“; „Entfernen“ erscheint erst,
   wenn die Prüfung die Adresse gefunden hat.
 - **Bausteine der Oberfläche** in `src/admin/ui/` (ohne Abhängigkeit vom Plugin, CSS-Präfix `eda-`): Shell mit
@@ -46,7 +45,7 @@ Nichts entfällt. Wo die Funktionen jetzt sind:
 | Seite „SMTP-Versand“: Zugangsdaten, Vorlagen, Quelle (Admin/Secrets), „Im Admin entfernen“ | Versand |
 | Testmail mit Dauer und verständlichem Fehler | Versand (Kopfzeile „Testmail senden“) |
 | Warnung anderer Anbieter, Werbung ohne Website-URL | Versand und Dashboard |
-| Protokoll der Änderungen | Dashboard („Letzte Aktivitäten“, „Alle anzeigen“ mit Suche) |
+| Protokoll der Änderungen | Protokoll (mit Suche) |
 | Karte „E-Mail-Layout“: Anrede, Logo, Hintergrund, EmDash-Mails, Beispielmail und Vorschau | Einstellungen |
 | Abgelehnte Manifeste mit Grund | E-Mails (Liste) und Einstellungen |
 | Seite „E-Mails“: Liste, Editor, Vorschau (Desktop/Handy, hell/dunkel, Textfassung), Testmail an sich selbst, Versionen, Zurücksetzen | E-Mails |

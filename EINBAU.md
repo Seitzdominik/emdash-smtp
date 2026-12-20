@@ -172,22 +172,22 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
   Werte bleiben neutral (keine Du/Sie-Sätze in Variablen); die Anrede steckt in den Texten.
 - `when: "anmeldung"` zeigt einen Baustein nur, wenn der Wert gesetzt ist, `"!anmeldung"` nur, wenn nicht.
 - Text als Spans: `{ text, bold?, italic?, link? }` (kursiv ab 0.4.0; ältere emdash-smtp-Versionen ignorieren
-  `italic` und zeigen den Text normal).
-- **Art der Mail** (ab 0.4.0) bestimmt das Icon in der Liste. emdash-smtp ordnet sie über die Mail-ID zu
-  (`src/templates/mail-kinds.ts`); unbekannte IDs bekommen das neutrale Icon „Mail“. Wer eine neue Mail anmeldet,
-  trägt sie dort mit einer dieser Arten ein:
+  `italic` und zeigen den Text normal, ebenso das Feld `art`).
+- **`art`** (optional, ab 0.4.0) bestimmt das Icon in der Liste:
 
-  | Art | Bedeutung |
+  | Wert | Bedeutung |
   | --- | --- |
   | `bestaetigung` | Bestätigung (Bestellung, Zahlung, Kündigung …) |
   | `rechnung` | Rechnung & Beleg |
-  | `erinnerung` | Erinnerung (Zahlung offen, Mahnung, Vorankündigung) |
+  | `erinnerung` | Erinnerung (Zahlung offen, Vorankündigung, inaktiv) |
   | `zugang` | Zugang (freigeschaltet, beendet) |
   | `werbung` | Werbung |
   | `konto` | Konto & Anmeldung |
   | `hinweis` | Hinweis |
 
-  Ein Feld `art` im Manifest ist für später vorgesehen.
+  Ohne Feld: feste Zuordnung für die bekannten Mails von Commerce und EmDash (`src/templates/arten.ts`),
+  dann ein Muster in der ID (z. B. `invoice` → Rechnung), sonst ein neutrales Icon. Ein unbekannter Wert gilt
+  als nicht gesetzt; die Mail wird deshalb nicht abgelehnt. Neue Mails sollten `art` setzen.
 - Die Prüfung läuft beim Laden des Manifests und bei jedem Versand. Ein falsches Manifest steht mit Grund in der
   Liste unter **E-Mails** und unter **E-Mails › Einstellungen**.
 - Anrede, Logo-Position und Hintergrund stellen Admins unter **E-Mails › Einstellungen** ein. Vorschau und Testmail nutzen
@@ -196,13 +196,13 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
 ### Admin-Bereich „E-Mails“ (ab 0.4.0)
 
 Ein Eintrag in der Seitenleiste mit Bereichen: **Dashboard · E-Mails · Geplant**, darunter **Versand ·
-Einstellungen**. Redakteur:innen sehen nur die ersten drei; die Routen der anderen prüfen die Rolle auch auf dem
-Server. Das Protokoll steht für Admins im Dashboard („Letzte Aktivitäten“, „Alle anzeigen“). Direkt verlinken: `/_emdash/admin/plugins/smtp-mailer/#bereich=versand` (Werte `dashboard`,
+Protokoll · Einstellungen**. Redakteur:innen sehen nur die ersten drei; die Routen der anderen prüfen die Rolle
+auch auf dem Server. Direkt verlinken: `/_emdash/admin/plugins/smtp-mailer/#bereich=versand` (Werte `dashboard`,
 `mails`, `geplant`, `versand`, `protokoll`, `einstellungen`) oder auf eine Mail mit `#mail=<id>&anrede=du`.
-Die bisherigen Seiten `/mails` und `/geplant` öffnen den passenden Bereich.
+Die bisherigen Seiten `/mails` und `/geplant` leiten ohne Neuladen auf die Startseite mit dem passenden Bereich um.
 
 Das Dashboard zählt den Versand je Tag und Mail-ID (nur Anzahl versendet/fehlgeschlagen, keine Empfänger oder
-Betreffs, 90 Tage). Gezählt wird erst ab 0.4.0.
+Betreffs, 400 Tage). Gezählt wird erst ab 0.4.0.
 
 ### Texte anpassen (ab 0.2.1)
 

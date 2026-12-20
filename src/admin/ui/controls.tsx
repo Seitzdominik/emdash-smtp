@@ -64,7 +64,10 @@ export function Popover(props: {
 	label: string;
 	role?: "dialog" | "menu";
 	align?: "start" | "end";
+	/** Klasse des Fensters */
 	className?: string;
+	/** Klasse der Hülle um Auslöser und Fenster (z. B. damit sie in einer Flex-Zeile schrumpfen darf) */
+	wrapClassName?: string;
 }) {
 	const [open, setOpen] = React.useState(false);
 	const btn = React.useRef<HTMLButtonElement>(null);
@@ -95,7 +98,7 @@ export function Popover(props: {
 	}, [open, close]);
 	const role = props.role ?? "dialog";
 	return (
-		<span className="eda-pop-wrap">
+		<span className={`eda-pop-wrap${props.wrapClassName ? ` ${props.wrapClassName}` : ""}`}>
 			{props.trigger({ open, toggle: () => setOpen((o) => !o), ref: btn, "aria-expanded": open, "aria-haspopup": role })}
 			{open && (
 				<div ref={box} className={`eda-pop eda-pop--${props.align ?? "start"}${props.className ? ` ${props.className}` : ""}`} role={role} aria-label={props.label}>

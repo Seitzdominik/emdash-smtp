@@ -133,8 +133,9 @@ function Condition({ block, vars, onChange }: { block: Block; vars: Variable[]; 
 		<Popover
 			label="Anzeigen"
 			align="end"
+			wrapClassName="sm-cond-wrap"
 			trigger={(t) => (
-				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="dialog" className={`eda-btn eda-btn--sm eda-btn--ghost sm-cond-btn${when ? " is-on" : ""}`} onClick={t.toggle} aria-label={`Anzeigen: ${conditionLabel(block.when, options)}`} title="Wann dieser Baustein erscheint">
+				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="dialog" className={`eda-btn eda-btn--sm eda-btn--ghost sm-cond-btn${when ? " is-on" : ""}`} onClick={t.toggle} aria-label={`Anzeigen: ${conditionLabel(block.when, options)}`} title={`Anzeigen: ${conditionLabel(block.when, options)}`}>
 					<Icon name="eye" size={14} />
 					<span className="sm-cond-text">{conditionLabel(block.when, options)}</span>
 					<Icon name="chevronDown" size={14} />
@@ -426,7 +427,9 @@ export function BlockList(props: {
 								<span className="sm-block-icon">
 									<Icon name={BLOCK_ICONS[b.type]} size={16} />
 								</span>
-								<strong className="sm-block-title">{req ? req.titel : BLOCK_LABELS[b.type]}</strong>
+								<strong className={`sm-block-title${req ? " sm-block-title--long" : ""}`} title={req ? req.titel : undefined}>
+									{req ? req.titel : BLOCK_LABELS[b.type]}
+								</strong>
 								{locked && <span className="eda-chip eda-chip--mini">gesperrt</span>}
 								<span style={{ flex: 1 }} />
 								{!locked && <Condition block={b} vars={props.vars} onChange={(x) => update(i, x)} />}

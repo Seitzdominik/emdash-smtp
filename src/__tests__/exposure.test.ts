@@ -133,6 +133,11 @@ describe("Plugin gibt das Passwort nicht aus", () => {
 		}
 		expect(admin).toMatch(/"log":\[\{/);
 		expect(editor).toContain('"source":null');
+		// Rolle 40: keine SMTP-Details (Server, Benutzer); Admins bekommen sie auch hier nicht, nur unter Versand
+		for (const out of [admin, editor]) {
+			expect(out).not.toContain("smtp.ionos.de");
+			expect(out).not.toContain("info@example.com");
+		}
 	});
 
 	it("Testmail ist begrenzt", async () => {

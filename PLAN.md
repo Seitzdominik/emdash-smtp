@@ -332,10 +332,10 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 ### 0.4.0 (20.12.2026, UI-Pilot für alle Plugins)
 
 - Ein Bereich „E-Mails“ mit Hash-Navigation, Kopfzeile mit Aktionen, Nachfrage bei ungespeicherten Änderungen.
-- Tageszähler `stats` (Mail-ID, versendet/fehlgeschlagen, 90 Tage), Dashboard mit Status, Diagramm und
-  „Letzte Aktivitäten“ (Protokoll als Unteransicht, kein Navigationspunkt).
+- Tageszähler `stats` (Mail-ID, versendet/fehlgeschlagen, 400 Tage), Dashboard mit Status und Diagramm.
 - Kursiv im Format; Unterstreichen offen (Entscheidung bei Dominik).
-- Arten der Mails über die Tabelle `mail-kinds.ts` (32 IDs). Neue Mails von Commerce oder Kurse dort eintragen.
+- Manifest-Feld `art`; Commerce und Kurse können es in ihren Manifesten nachtragen (Zuordnung über die ID
+  greift bis dahin).
 - `src/admin/ui/` als Vorlage für die Admin-Seiten der anderen Plugins (Präfix `eda-`, keine Plugin-Importe).
 - Tag erst nach Browser-Test der Koordination auf dem Test-Worker.
 
@@ -347,9 +347,6 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
   loggt keine Adressen. Issue an emdash-cms ist entworfen (2026-12-17), Abschicken übernimmt Dominik.
 
 ## Später
-
-- Optionales Manifest-Feld `art` (Werte wie in `mail-kinds.ts`), damit Plugins die Art selbst angeben; die
-  Tabelle bleibt Rückfall. Vorgemerkt von der Koordination (20.12.2026).
 
 - OAuth (XOAUTH2) für Microsoft 365 und Google, falls Kund:innen das brauchen.
 - Mail-Warteschlange mit Wiederholung für den Hook (bisher wiederholt nur Commerce selbst per Cron). Mit der

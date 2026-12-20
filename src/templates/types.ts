@@ -153,6 +153,25 @@ export interface MailRequiredBlock {
 
 export type MailRecipient = "kunde" | "shop" | "buchhaltung" | (string & {});
 
+/**
+ * Art einer Mail (ab 0.4.0) für Icon und Gruppierung im Admin. Gleiche Arten in allen Plugins, damit die Icons überall
+ * gleich sind. Das Plugin gibt nur die Art an, nie ein Icon.
+ */
+export const MAIL_ARTEN = {
+	bestaetigung: "Bestätigung",
+	rechnung: "Rechnung & Beleg",
+	erinnerung: "Erinnerung",
+	zugang: "Zugang",
+	werbung: "Werbung",
+	konto: "Konto & Anmeldung",
+	hinweis: "Hinweis",
+} as const;
+export type MailArt = keyof typeof MAIL_ARTEN;
+
+export function isMailArt(v: unknown): v is MailArt {
+	return typeof v === "string" && Object.hasOwn(MAIL_ARTEN, v);
+}
+
 export interface MailManifest {
 	/** `<plugin>.<name>`, nie umbenennen */
 	id: string;
@@ -162,6 +181,8 @@ export interface MailManifest {
 	version: string;
 	titel: string;
 	beschreibung: string;
+	/** Art der Mail (ab 0.4.0, optional). Fehlt sie, ordnet emdash-smtp sie über die ID zu. */
+	art?: MailArt;
 	empfaenger: MailRecipient;
 	/** Dateien im Anhang (vom Versand, nicht aus der Vorlage) */
 	anhaenge?: readonly string[];

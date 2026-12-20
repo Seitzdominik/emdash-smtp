@@ -7,10 +7,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ADMIN_PAGES } from "../meta";
 import { pages } from "../admin/index";
-import { allowedRoute, allowedSections, buildHash, NAV, navSectionOf, parseHash, sectionForPath, visibleSections } from "../admin/route";
+import { allowedRoute, buildHash, canonicalUrl, NAV, parseHash, sectionForPath, visibleSections } from "../admin/route";
 import { dashboardStatus } from "../admin/sections/status";
 import { artIcon, mailBadges } from "../admin/sections/mails";
-import { LogList, RECENT_COUNT, RecentActivity } from "../admin/sections/protokoll";
 import { spansToHtml } from "../admin/editor/richtext";
 import { AdminShell, BarChart, CopyButton, ListRow, Segmented, StatusList, Toolbar } from "../admin/ui";
 
@@ -18,22 +17,16 @@ const h = React.createElement;
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 
 describe("Bereiche und Adressen", () => {
-	it("Reihenfolge: Dashboard zuerst, nach der Linie Versand, Einstellungen ganz unten; Protokoll ohne Navigationspunkt", () => {
-		expect(NAV.map((n) => n.id)).toEqual(["dashboard", "mails", "geplant", "versand", "einstellungen"]);
-		expect(NAV.filter((n) => n.bottom).map((n) => n.id)).toEqual(["versand", "einstellungen"]);
-		expect(navSectionOf("protokoll")).toBe("dashboard");
-		expect(navSectionOf("versand")).toBe("versand");
+	it("Reihenfolge: Dashboard zuerst, nach der Linie Versand, Protokoll, Einstellungen ganz unten", () => {
+		expect(NAV.map((n) => n.id)).toEqual(["dashboard", "mails", "geplant", "versand", "protokoll", "einstellungen"]);
+		expect(NAV.filter((n) => n.bottom).map((n) => n.id)).toEqual(["versand", "protokoll", "einstellungen"]);
 		expect(NAV.at(-1)!.label).toBe("Einstellungen");
 	});
 
 	it("Redakteur:innen sehen Versand, Protokoll und Einstellungen nicht", () => {
 		expect(visibleSections(false)).toEqual(["dashboard", "mails", "geplant"]);
-		expect(visibleSections(true)).toHaveLength(5);
-		expect(allowedSections(true)).toContain("protokoll");
-		expect(allowedSections(false)).toEqual(["dashboard", "mails", "geplant"]);
+		expect(visibleSections(true)).toHaveLength(6);
 		expect(allowedRoute({ section: "versand" }, false)).toEqual({ section: "dashboard" });
-		expect(allowedRoute({ section: "protokoll" }, false)).toEqual({ section: "dashboard" });
-		expect(allowedRoute({ section: "protokoll" }, true)).toEqual({ section: "protokoll" });
 		expect(allowedRoute({ section: "einstellungen" }, true)).toEqual({ section: "einstellungen" });
 	});
 
@@ -57,6 +50,14 @@ describe("Bereiche und Adressen", () => {
 		expect(ADMIN_PAGES).toEqual([{ path: "/", label: "E-Mails", icon: "envelope-simple" }]);
 		expect(Object.keys(pages)).toEqual(["/", "/mails", "/geplant"]);
 		expect([sectionForPath("/"), sectionForPath("/mails"), sectionForPath("/geplant")]).toEqual(["dashboard", "mails", "geplant"]);
+		// Umleitung auf die Startseite (Tab-Titel „E-Mails“), Editor-Links bleiben
+		const base = "/_emdash/admin/plugins/smtp-mailer";
+		expect(canonicalUrl(`${base}/mails`, "", "")).toBe(`${base}/#bereich=mails`);
+		expect(canonicalUrl(`${base}/geplant/`, "?x=1", "")).toBe(`${base}/?x=1#bereich=geplant`);
+		expect(canonicalUrl(`${base}/mails`, "", "#mail=commerce.invoice&anrede=sie")).toBe(`${base}/#mail=commerce.invoice&anrede=sie`);
+		expect(canonicalUrl(`${base}/mails`, "", "#bereich=unsinn")).toBe(`${base}/#bereich=mails`);
+		expect(canonicalUrl(`${base}/`, "", "#bereich=versand")).toBeNull();
+		expect(canonicalUrl(`${base}/mailsx`, "", "")).toBeNull();
 	});
 });
 
@@ -118,18 +119,6 @@ describe("Mail-Liste", () => {
 	it("Icon je Art, ohne Art ein neutrales", () => {
 		expect(artIcon("rechnung")).toEqual({ icon: "rechnung", label: "Rechnung & Beleg" });
 		expect(artIcon(null)).toEqual({ icon: "mail", label: "Mail" });
-	});
-});
-
-describe("Protokoll im Dashboard", () => {
-	it("„Letzte Aktivitäten“ mit 8 Einträgen und „Alle anzeigen“", () => {
-		expect(RECENT_COUNT).toBe(8);
-		const card = html(h(RecentActivity, { onAll: () => {} }));
-		expect(card).toContain("<h3>Letzte Aktivitäten</h3>");
-		expect(card).toContain("Alle anzeigen");
-		const list = html(h(LogList, { entries: [{ at: "2026-12-20T10:00:00Z", message: "Testmail gesendet", by: "admin@example.com" }] as never }));
-		expect(list).toContain('<time dateTime="2026-12-20T10:00:00Z">');
-		expect(list).toContain("Testmail gesendet");
 	});
 });
 
