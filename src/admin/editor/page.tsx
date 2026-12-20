@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import type { MailEditorState } from "../../mails";
-import type { Anrede, Block, MailContent } from "../../templates/types";
+import { recipientLabel, type Anrede, type Block, type MailContent } from "../../templates/types";
 import { dateTime, errorText, post, seconds, type Failure as ApiFailure } from "../api";
 import { artIcon } from "../sections/mails";
 import { rootCrumb, type SectionProps } from "../sections/types";
@@ -19,7 +19,6 @@ type Failure = Omit<ApiFailure, "issues"> & { issues?: BlockIssue[] };
 const call = post as unknown as <T>(route: string, body?: unknown) => Promise<T | Failure>;
 
 const ANREDE_LABEL: Record<Anrede, string> = { du: "Du", sie: "Sie" };
-const EMPF_LABEL = { kunde: "an Kund:innen", admin: "an das Team", nutzer: "an Nutzer:innen", shop: "an den Shop", buchhaltung: "an die Buchhaltung" } as Record<string, string>;
 
 // ------------------------------------------------------------------ Editor
 
@@ -204,7 +203,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 						<Icon name={art.icon} size={16} />
 						<span className="eda-sr">{art.label}:</span>
 					</span>
-					{state.mail.beschreibung} · {EMPF_LABEL[state.mail.empfaenger] ?? state.mail.empfaenger}
+					{[state.mail.beschreibung, recipientLabel(state.mail.empfaenger)].filter(Boolean).join(" · ")}
 					{state.mail.anhaenge.length > 0 && <> · Anhang: {state.mail.anhaenge.join(", ")}</>}
 				</p>
 				{state.mail.formen.length > 1 && (

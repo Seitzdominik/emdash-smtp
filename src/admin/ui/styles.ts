@@ -252,7 +252,7 @@ a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--e
 .eda-bar--0{fill:var(--eda-brand);background:var(--eda-brand)}
 .eda-bar--1{fill:var(--eda-danger);background:var(--eda-danger)}
 .eda-chart__labels{display:flex;font-size:11px;color:var(--eda-sub);font-variant-numeric:tabular-nums}
-.eda-chart__labels span{flex:1;text-align:center}
+.eda-chart__labels span{flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap}
 .eda-chart__legend{display:flex;gap:14px;font-size:12px;color:var(--eda-sub)}
 .eda-chart__legend span{display:inline-flex;align-items:center;gap:6px}
 .eda-chart__legend i{display:inline-block;width:10px;height:10px;border-radius:3px}

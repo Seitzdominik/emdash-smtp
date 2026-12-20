@@ -153,6 +153,30 @@ export interface MailRequiredBlock {
 
 export type MailRecipient = "kunde" | "shop" | "buchhaltung" | (string & {});
 
+/** Lesbare Empfänger für die Admin-Liste und den Editor (ab 0.5.2 an einer Stelle) */
+export const MAIL_RECIPIENT_LABELS: Readonly<Record<string, string>> = {
+	kunde: "an Kund:innen",
+	admin: "an das Team",
+	shop: "an den Shop",
+	nutzer: "an Nutzer:innen",
+	buchhaltung: "an die Buchhaltung",
+	betreiber: "an die Betreiber:in",
+};
+
+/**
+ * Empfänger einer Mail als Text. Unbekannte Schlüssel werden lesbar gemacht statt roh gezeigt:
+ * "projekt_team" → "an Projekt Team". Leer bleibt leer.
+ */
+export function recipientLabel(key: string | null | undefined): string {
+	const k = (key ?? "").trim();
+	if (!k) return "";
+	const known = Object.prototype.hasOwnProperty.call(MAIL_RECIPIENT_LABELS, k) ? MAIL_RECIPIENT_LABELS[k] : undefined;
+	if (known) return known;
+	const words = k.replace(/[_\-.]+/g, " ").replace(/([a-zäöü])([A-ZÄÖÜ])/g, "$1 $2").trim().split(/\s+/).filter(Boolean);
+	if (!words.length) return "";
+	return `an ${words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}`;
+}
+
 /**
  * Art einer Mail (ab 0.4.0) für Icon und Gruppierung im Admin. Gleiche Arten in allen Plugins, damit die Icons überall
  * gleich sind. Das Plugin gibt nur die Art an, nie ein Icon.

@@ -6,14 +6,13 @@
  */
 import * as React from "react";
 import type { MailsList } from "../../mails";
-import { MAIL_ARTEN, type MailArt } from "../../templates/types";
+import { MAIL_ARTEN, recipientLabel, type MailArt } from "../../templates/types";
 import { errorText, get } from "../api";
 import { subgroupOrder } from "../../templates/mail-groups";
 import { Chip, ListEmpty, ListGroup, ListRow, ListSubgroup, ListToolbar, PageHeader, SectionHead, useListHash, type FilterDef, type IconName, type ListSpec } from "../ui";
 import type { Anrede } from "../route";
 import { sendStatus, type SectionProps } from "./types";
 
-const EMPF_LABEL: Record<string, string> = { kunde: "an Kund:innen", admin: "an das Team", shop: "an den Shop", nutzer: "an Nutzer:innen", buchhaltung: "an die Buchhaltung" };
 
 type Mail = MailsList["mails"][number];
 
@@ -197,7 +196,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 							icon={a.icon}
 							iconLabel={a.label}
 							title={m.titel}
-							sub={`${m.beschreibung} · ${EMPF_LABEL[m.empfaenger] ?? m.empfaenger}`}
+							sub={[m.beschreibung, recipientLabel(m.empfaenger)].filter(Boolean).join(" · ")}
 							actionLabel="bearbeiten"
 							badges={mailBadges(m).map((b) => (
 								<span key={b.text} title={b.title}>

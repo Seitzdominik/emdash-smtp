@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.2 (2026-12-20)
+
+Nachträge aus der Abnahme von emdash-forms 0.1.
+
+- **Empfänger** in Mail-Liste und Editor kommen aus einer Stelle (`recipientLabel()` in `templates/types.ts`):
+  - neu ist `betreiber` („an die Betreiber:in“);
+  - unbekannte Schlüssel werden lesbar statt roh gezeigt („projekt_team“ → „an Projekt Team“).
+- **Textfassung von Listen** (Baustein `items`): ohne Betrags-Spalte steht jetzt „Label: Wert“, etwa bei Frage und
+  Antwort eines Formulars (bisher „Label (Wert)“). Positionen mit Betrag bleiben „Label (Detail): Betrag“, die Mails
+  von Commerce ändern sich also nicht.
+- **Diagramm**: Die Beschriftung unter den Balken bleibt in der Card, auch bei 30 Balken in schmalen Spalten.
+- **Icon** `form` für Formulare.
+
 ## 0.5.1 (2026-12-20)
 
 - **`mailAnrede()`** in `emdash-smtp/server`: liefert die unter E-Mails › Einstellungen gewählte Anrede (`"du"` oder

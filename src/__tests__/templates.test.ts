@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { contrast, countryLabel, footerLines, neutralBrand, readableOn, type MailBrand } from "../templates/brand";
 import { previewTemplate, renderTemplate, sendTemplateWith } from "../templates/api";
 import { getManifest, listManifests, registerManifests } from "../templates/registry";
-import { LAYOUT_VERSION, safeUrl } from "../templates/render";
+import { LAYOUT_VERSION, renderMail, safeUrl } from "../templates/render";
 import { SAMPLE_ID, SAMPLE_MANIFEST } from "../templates/sample";
 import type { MailManifest } from "../templates/types";
 import { validateBlocks, validateContent, validateManifest } from "../templates/validate";
@@ -162,6 +162,26 @@ describe("Renderer", () => {
 		const tinted = await render(VARS, { settings: { ...SETTINGS, logo: "center", background: "tinted" } });
 		expect(tinted.html).toMatch(/<td align="center" class="em-text"/);
 		expect(tinted.html.match(/class="em-body" style="[^"]*background:(#[0-9a-f]{6})/)?.[1]).not.toBe(light.html.match(/class="em-body" style="[^"]*background:(#[0-9a-f]{6})/)?.[1]);
+	});
+
+	it("Textversion einer Liste ohne Betrag: „Label: Wert“ (Formular), mit Betrag weiter „Label (Detail): Betrag“", () => {
+		const vars = {
+			...VARS,
+			antworten: [{ frage: "Name", antwort: "Koordination Testlauf" }, { frage: "Leer", antwort: "" }],
+			positionen: [{ titel: "Kurs", option: "Jahr", betrag: "119,00 €" }],
+		};
+		const content = {
+			betreff: "Test",
+			bloecke: [
+				{ type: "items" as const, from: "antworten", label: "{.frage}", detail: "{.antwort}" },
+				{ type: "items" as const, from: "positionen", label: "{.titel}", detail: "{.option}", amount: "{.betrag}" },
+			],
+		};
+		const r = renderMail({ content, manifest: ORDER, brand: BRAND, settings: SETTINGS, vars, anrede: "du" } as never);
+		expect(r.text).toContain("Name: Koordination Testlauf");
+		expect(r.text).not.toContain("Name (Koordination Testlauf)");
+		expect(r.text).toMatch(/^Leer$/m);
+		expect(r.text).toContain("Kurs (Jahr): 119,00 €");
 	});
 
 	it("Textversion aus den Bausteinen: Positionen, Button mit Adresse, Fußzeile", async () => {

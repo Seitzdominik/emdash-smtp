@@ -64,6 +64,8 @@ const P = {
 	// Listen und Hinweise (ab 0.5.0)
 	search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
 	arrowRight: "M5 12h14M13 6l6 6-6 6",
+	// Formulare (ab 0.5.2): Blatt mit zwei beschrifteten Eingabefeldern
+	form: "M5 3h14v18H5zM8 6.5h4M8 9h8v2.5H8zM8 14h4M8 16.5h8V19H8z",
 } as const;
 
 export type IconName = keyof typeof P;

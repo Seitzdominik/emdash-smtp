@@ -13,6 +13,7 @@ import { artIcon, bySubgroup, groupOpen, mailBadges, readClosed } from "../admin
 import { spansToHtml } from "../admin/editor/richtext";
 import { AdminShell, BarChart, ConfirmDialog, confirmRunner, confirmWordMatches, CopyButton, isIconName, ListGroup, ListRow, ListSubgroup, Segmented, StatusList, Toolbar } from "../admin/ui";
 import { UI_CSS } from "../admin/ui/styles";
+import { recipientLabel } from "../templates/types";
 
 const h = React.createElement;
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
@@ -319,5 +320,34 @@ describe("Bestätigungsdialog (0.4.1)", () => {
 describe("Icons (0.4.1)", () => {
 	it("Warenkorb, Paket, Wiederholen, Personen, Tabelle, LKW", () => {
 		for (const n of ["cart", "package", "repeat", "users", "table", "truck"]) expect(isIconName(n), n).toBe(true);
+	});
+});
+
+describe("Nachträge 0.5.2", () => {
+	it("Empfänger an einer Stelle: bekannte Schlüssel, Betreiber:in, lesbarer Rückfall statt Rohwert", () => {
+		expect(recipientLabel("kunde")).toBe("an Kund:innen");
+		expect(recipientLabel("betreiber")).toBe("an die Betreiber:in");
+		expect(recipientLabel("projekt_team")).toBe("an Projekt Team");
+		expect(recipientLabel("vereinsVorstand")).toBe("an Vereins Vorstand");
+		expect(recipientLabel("")).toBe("");
+		expect(recipientLabel(undefined)).toBe("");
+		expect(recipientLabel("constructor")).toBe("an Constructor");
+	});
+
+	it("Mail-Liste und Editor nutzen dieselbe Beschriftung", async () => {
+		const { readFileSync } = await import("node:fs");
+		for (const f of ["../admin/sections/mails.tsx", "../admin/editor/page.tsx"]) {
+			const src = readFileSync(new URL(f, import.meta.url), "utf8");
+			expect(src, f).toContain("recipientLabel(");
+			expect(src, f).not.toContain("EMPF_LABEL");
+		}
+	});
+
+	it("Diagramm-Beschriftung bleibt in der Card (viele Balken, schmale Spalten)", () => {
+		expect(UI_CSS).toContain(".eda-chart__labels span{flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap}");
+	});
+
+	it("Icon für Formulare", () => {
+		expect(isIconName("form")).toBe(true);
 	});
 });

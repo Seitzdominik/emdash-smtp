@@ -255,6 +255,9 @@ function blockText(ctx: Ctx, b: Block): string {
 				const src = { ...ctx.src, item };
 				const detail = b.detail ? fill(b.detail, src) : "";
 				const amount = b.amount ? fill(b.amount, src) : "";
+				// Ohne Betrags-Spalte ist detail der Wert (z. B. Frage und Antwort eines Formulars): „Label: Wert“.
+				// Mit Betrag bleibt es eine Position: „Label (Detail): Betrag“.
+				if (!b.amount) return `${fill(b.label, src)}${detail ? `: ${detail}` : ""}`;
 				return `${fill(b.label, src)}${detail ? ` (${detail})` : ""}${amount ? `: ${amount}` : ""}`;
 			});
 			for (const t of b.totals ?? []) {

@@ -168,6 +168,11 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
 }
 ```
 
+`empfaenger` wird im Admin lesbar gezeigt: `kunde`, `admin`, `shop`, `nutzer`, `buchhaltung`, `betreiber` haben feste
+Texte, andere Schlüssel werden aus dem Wort gebildet („projekt_team“ → „an Projekt Team“). Ein `items`-Baustein ohne
+`amount` erscheint in der Textfassung als „Label: Wert“ (z. B. Frage und Antwort), mit `amount` als
+„Label (Detail): Betrag“.
+
 - Platzhalter `{gruppe.feld}`; `{undt.*}` aus den Firmendaten, `{seite.name}` und `{seite.url}` immer da.
   Werte bleiben neutral (keine Du/Sie-Sätze in Variablen); die Anrede steckt in den Texten.
 - `when: "anmeldung"` zeigt einen Baustein nur, wenn der Wert gesetzt ist, `"!anmeldung"` nur, wenn nicht.
