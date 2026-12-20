@@ -9,7 +9,7 @@ import type { Anrede, Block, MailContent } from "../../templates/types";
 import { dateTime, errorText, post, seconds, type Failure as ApiFailure } from "../api";
 import { artIcon } from "../sections/mails";
 import { rootCrumb, type SectionProps } from "../sections/types";
-import { Chip, Icon, MenuButton, PageHeader, Segmented, useGuard, type MenuItem } from "../ui";
+import { Chip, Icon, MenuButton, PageHeader, Segmented, useConfirm, useGuard, type MenuItem } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
@@ -37,6 +37,7 @@ function same(a: unknown, b: unknown): boolean {
 
 export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: string; anrede: Anrede }) {
 	const guard = useGuard();
+	const [confirmDialog, ask] = useConfirm();
 	const [state, setState] = React.useState<MailEditorState | null>(null);
 	const [draft, setDraft] = React.useState<MailContent | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
@@ -121,7 +122,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	};
 
 	const reset = async () => {
-		if (!window.confirm("Eigene Fassung verwerfen und wieder den Standardtext verschicken? Die bisherigen Versionen bleiben in der Liste.")) return;
+		if (!(await ask({ title: "Eigene Fassung verwerfen?", text: "Die Website verschickt dann wieder den Standardtext. Die bisherigen Versionen bleiben in der Liste.", confirmLabel: "Verwerfen", tone: "danger" }))) return;
 		setBusy("reset");
 		setNotice(null);
 		try {
@@ -134,7 +135,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	};
 
 	const restore = async (version: number) => {
-		if (dirty && !window.confirm("Ungespeicherte Änderungen verwerfen und diese Version wiederherstellen?")) return;
+		if (dirty && !(await ask({ title: "Ungespeicherte Änderungen verwerfen?", text: `Danach wird Version ${version} wiederhergestellt.`, confirmLabel: "Verwerfen und wiederherstellen", tone: "danger" }))) return;
 		setBusy("restore");
 		setNotice(null);
 		try {
@@ -147,7 +148,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	};
 
 	const loadVersion = async (version: number) => {
-		if (dirty && !window.confirm("Ungespeicherte Änderungen durch diese Version ersetzen?")) return;
+		if (dirty && !(await ask({ title: "Ungespeicherte Änderungen ersetzen?", text: `Version ${version} wird in den Editor geladen.`, confirmLabel: "Ersetzen", tone: "danger" }))) return;
 		const r: { ok: true; content: MailContent } | Failure = await call<{ ok: true; content: MailContent }>("mails/version", { id, anrede, version });
 		if (r.ok) {
 			setDraft(r.content);
@@ -183,6 +184,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 
 	return (
 		<TargetContext.Provider value={targets}>
+			{confirmDialog}
 			<PageHeader
 				crumbs={[...crumbs, { label: state.mail.herkunft.label, onClick: () => go({ section: "mails", gruppe: state.mail.herkunft.key }) }, { label: state.mail.titel }]}
 				title={state.mail.titel}

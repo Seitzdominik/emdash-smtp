@@ -20,7 +20,7 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
   Warteschlange mit Cron, Abmeldelink und Widerspruchsliste, Seite „Geplante Mails“.
 - Ab 0.4.0: ein Admin-Bereich „E-Mails“ (Dashboard, E-Mails, Geplant; für Admins Versand, Protokoll,
   Einstellungen), Tageszähler ohne Empfänger, kursiv im Text, Feld `art` im Manifest (Werte in
-  [EINBAU.md](EINBAU.md#7-mails-aus-vorlagen-ab-02)). Wiederverwendbare Oberflächen-Bausteine in `src/admin/ui/`.
+  [EINBAU.md](EINBAU.md#7-mails-aus-vorlagen-ab-02)). Wiederverwendbare Oberflächen-Bausteine in `src/admin/ui/` (ab 0.4.1 mit ConfirmDialog statt window.confirm).
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
 

@@ -10,7 +10,7 @@ import { PORT_LABELS, PORTS, presetFor, type Preset } from "../../engine/presets
 import { PLUGIN_ID } from "../../meta";
 import type { AdminState } from "../../plugin";
 import { dateTime, EMAIL_RE, errorText, post, seconds } from "../api";
-import { Icon, PageHeader, SectionHead } from "../ui";
+import { Icon, PageHeader, SectionHead, useConfirm } from "../ui";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 const FORM_ID = "sm-versand-form";
@@ -183,6 +183,7 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 	const [preset, setPreset] = React.useState<Preset | null>(() => (state.admin ? (presetFor(state.admin.host, state.admin.port) ?? null) : null));
 	const [busy, setBusy] = React.useState(false);
 	const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
+	const [confirmDialog, ask] = useConfirm();
 	const [serverIssues, setServerIssues] = React.useState<FieldIssue[]>([]);
 	const [touched, setTouched] = React.useState(false);
 
@@ -242,7 +243,7 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 	};
 
 	const remove = async () => {
-		if (!window.confirm("Zugangsdaten im Admin wirklich entfernen? Danach gelten die Secrets SMTP_*, falls gesetzt.")) return;
+		if (!(await ask({ title: "Zugangsdaten im Admin entfernen?", text: "Danach gelten die Secrets SMTP_*, falls gesetzt.", confirmLabel: "Entfernen", tone: "danger" }))) return;
 		setBusy(true);
 		setMessage(null);
 		try {
@@ -268,6 +269,7 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 
 	return (
 		<form id={FORM_ID} className="sm-card" onSubmit={save} noValidate>
+			{confirmDialog}
 			{header({ dirty, busy, canSave, reset })}
 			<div className="sm-between">
 				<h3>Zugangsdaten</h3>

@@ -53,6 +53,8 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-btn--primary{background:var(--eda-brand);border-color:var(--eda-brand);color:#fff;min-width:110px}
 .eda-btn--primary:hover:not(:disabled){background:var(--eda-brand);filter:brightness(1.08)}
 .eda-btn--danger{color:var(--eda-danger)}
+.eda-btn--danger-solid{background:var(--eda-danger);border-color:var(--eda-danger);color:#fff;min-width:110px}
+.eda-btn--danger-solid:hover:not(:disabled){background:var(--eda-danger);filter:brightness(1.08)}
 .eda-btn--ghost{border-color:transparent;background:transparent;color:var(--eda-sub)}
 .eda-btn--ghost:hover:not(:disabled){color:var(--eda-text);background:var(--eda-fill)}
 .eda-btn--sm{min-height:30px;padding:3px 10px;font-size:13px}
@@ -175,4 +177,18 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-shortcut__text{display:flex;flex-direction:column;gap:1px;min-width:0}
 .eda-shortcut__text span{font-size:13px;color:var(--eda-sub)}
 .eda-shortcut__go{color:var(--eda-sub)}
+
+/* Bestätigungsdialog (ab 0.4.1) */
+.eda-confirm{width:min(440px,calc(100vw - 32px));padding:0;border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);color:var(--eda-text);
+box-shadow:0 24px 64px rgb(0 0 0/.24)}
+.eda-confirm::backdrop{background:rgb(0 0 0/.4)}
+.eda-confirm form{display:flex;flex-direction:column;gap:12px;padding:20px}
+.eda-confirm .eda-confirm__title{margin:0;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:0}
+.eda-confirm__text{margin:0;color:var(--eda-sub)}
+.eda-confirm__text p{margin:0 0 6px}
+.eda-confirm__word{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.eda-confirm__word strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600}
+.eda-confirm__word input{min-height:36px;padding:6px 10px;border:1px solid var(--eda-line);border-radius:var(--eda-r);background:var(--eda-bg);color:var(--eda-text);font:inherit}
+.eda-confirm__error{margin:0;padding:8px 10px;border-radius:var(--eda-r);background:color-mix(in srgb,var(--eda-danger) 10%,transparent);color:var(--eda-danger)}
+.eda-confirm__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:4px}
 `;

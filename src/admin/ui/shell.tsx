@@ -7,6 +7,7 @@
  */
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { useConfirm } from "./confirm";
 import { SaveStatus } from "./controls";
 import { Icon, type IconName } from "./icons";
 
@@ -24,11 +25,11 @@ interface ShellCtx {
 	left: HTMLElement | null;
 	right: HTMLElement | null;
 	setDirty(d: boolean): void;
-	/** Wechsel mit Nachfrage bei ungespeicherten Änderungen; true = gewechselt */
-	guard(go: () => void): boolean;
+	/** Wechsel mit Nachfrage (Dialog) bei ungespeicherten Änderungen */
+	guard(go: () => void): void;
 }
 
-const Ctx = React.createContext<ShellCtx>({ left: null, right: null, setDirty: () => {}, guard: (go) => (go(), true) });
+const Ctx = React.createContext<ShellCtx>({ left: null, right: null, setDirty: () => {}, guard: (go) => go() });
 
 export const DISCARD_QUESTION = "Ungespeicherte Änderungen verwerfen?";
 
@@ -41,6 +42,7 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 	const [left, setLeft] = React.useState<HTMLElement | null>(null);
 	const [right, setRight] = React.useState<HTMLElement | null>(null);
 	const dirty = React.useRef(false);
+	const [dialog, ask] = useConfirm();
 
 	React.useEffect(() => {
 		const h = (e: BeforeUnloadEvent) => {
@@ -58,13 +60,15 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 			right,
 			setDirty: (d) => void (dirty.current = d),
 			guard: (go) => {
-				if (dirty.current && !window.confirm(DISCARD_QUESTION)) return false;
-				dirty.current = false;
-				go();
-				return true;
+				const leave = () => {
+					dirty.current = false;
+					go();
+				};
+				if (!dirty.current) return leave();
+				void ask({ title: DISCARD_QUESTION, text: "Die Änderungen auf dieser Seite sind noch nicht gespeichert.", confirmLabel: "Verwerfen", cancelLabel: "Weiter bearbeiten", tone: "danger" }).then((ok) => ok && leave());
 			},
 		}),
-		[left, right],
+		[left, right, ask],
 	);
 
 	const navButton = (t: NavItem<T>) => (
@@ -95,6 +99,7 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 				</nav>
 				<main className="eda-main">{props.children}</main>
 			</div>
+			{dialog}
 		</Ctx.Provider>
 	);
 }

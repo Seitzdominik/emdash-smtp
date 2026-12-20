@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.1 (2026-12-20)
+
+Nachtrag an den Bausteinen in `src/admin/ui/`, die Commerce unverändert übernimmt.
+
+- **Icons**: `cart` (Warenkorb), `package` (Paket), `repeat` (Wiederholen), `users` (Personen), `table` (Tabelle),
+  `truck` (LKW), im Stil der vorhandenen (24er-Raster, Linie 1,75, aria-hidden).
+- **ConfirmDialog** statt window.confirm:
+  - Props: Titel, Text, Knopfbeschriftung, Ton (`normal` oder `danger`), optional `confirmWord`, `onConfirm` (auch
+    async), `busy`, Fehlertext.
+  - Natives `<dialog>` mit role, aria-modal und aria-labelledby. Der Fokus springt ins Eingabefeld bzw. auf
+    „Abbrechen“ und bleibt im Dialog. Escape und „Abbrechen“ schließen ihn, danach kehrt der Fokus zum Auslöser
+    zurück.
+  - Mit `confirmWord` ist der Knopf erst aktiv, wenn die Eingabe genau passt (Rand egal, Groß- und Kleinschreibung
+    zählt). Die Eingabe ist sichtbar beschriftet („Zur Bestätigung … eingeben“).
+  - Während `onConfirm` läuft, sind beide Knöpfe gesperrt; ein Fehler erscheint im Dialog, der dann offen bleibt.
+  - `useConfirm()` für einfache Nachfragen: `if (!(await ask({ title, confirmLabel }))) return;`.
+- **Im Mail-Plugin** ersetzt der Dialog alle sieben Nachfragen per window.confirm: ungespeicherte Änderungen beim
+  Wechseln, eigene Fassung verwerfen, Version laden bzw. wiederherstellen, geplante Mail nicht verschicken,
+  Widerspruch entfernen, Zugangsdaten entfernen, Produktmail entfernen. Ein Test stellt sicher, dass kein
+  window.confirm zurückkommt.
+
 ## 0.4.0 (2026-12-20)
 
 Neue Admin-Oberfläche: ein Eintrag „E-Mails“ in der Seitenleiste mit Bereichen, Tageszähler für den Versand,

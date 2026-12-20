@@ -8,7 +8,7 @@ import * as React from "react";
 import type { QueueStatus } from "../queue/store";
 import { EMAIL_RE, errorText, post } from "./api";
 import { rootCrumb, sendStatus, type SectionProps } from "./sections/types";
-import { Icon, LabeledField, PageHeader, SectionHead } from "./ui";
+import { Icon, LabeledField, PageHeader, SectionHead, useConfirm } from "./ui";
 
 interface Item {
 	key: string;
@@ -55,6 +55,7 @@ const STATUS_TONE: Partial<Record<QueueStatus, string>> = { versendet: "ok", gep
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–");
 
 export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
+	const [confirmDialog, ask] = useConfirm();
 	const [status, setStatus] = React.useState<QueueStatus | "">("");
 	const [data, setData] = React.useState<ListResponse | null>(null);
 	const [more, setMore] = React.useState<Item[]>([]);
@@ -75,7 +76,7 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 		if (r.ok) setMore(r.items);
 	};
 	const cancel = async (item: Item) => {
-		if (!confirm(`„${item.titel || item.mailId}“ für ${item.produkt || item.productId} nicht verschicken?`)) return;
+		if (!(await ask({ title: "Mail nicht verschicken?", text: `„${item.titel || item.mailId}“ für ${item.produkt || item.productId} wird nicht verschickt.`, confirmLabel: "Nicht verschicken", cancelLabel: "Behalten", tone: "danger" }))) return;
 		const r = await post<{ ok: true }>("mails/queue-cancel", { key: item.key });
 		setNote(r.ok ? { tone: "ok", text: "Abgebrochen." } : { tone: "error", text: r.message ?? r.error });
 		load();
@@ -91,6 +92,7 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 	const items = [...(data?.items ?? []), ...more];
 	return (
 		<>
+			{confirmDialog}
 			<PageHeader
 				crumbs={[rootCrumb(go), { label: "Geplant" }]}
 				title="Geplant"
@@ -186,6 +188,7 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 }
 
 function OptoutCard() {
+	const [confirmDialog, ask] = useConfirm();
 	const [state, setState] = React.useState<{ count: number } | null>(null);
 	const [address, setAddress] = React.useState("");
 	/** Ergebnis der letzten Prüfung für genau diese Adresse */
@@ -216,6 +219,7 @@ function OptoutCard() {
 	const listed = checked?.address === address && checked.listed;
 	return (
 		<div className="sm-card">
+			{confirmDialog}
 			<div>
 				<h3>Widerspruch gegen Werbung</h3>
 				<p className="sm-sub">
@@ -242,7 +246,7 @@ function OptoutCard() {
 								Adresse eintragen
 							</button>
 							{listed && (
-								<button type="button" className="eda-btn eda-btn--danger" disabled={busy} onClick={() => confirm("Widerspruch wirklich entfernen? Die Adresse bekommt danach wieder Werbung.") && void act("remove")}>
+								<button type="button" className="eda-btn eda-btn--danger" disabled={busy} onClick={() => void ask({ title: "Widerspruch entfernen?", text: "Die Adresse bekommt danach wieder Werbung.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => { if (ok) void act("remove"); })}>
 									<Icon name="trash" size={16} />
 									Entfernen
 								</button>

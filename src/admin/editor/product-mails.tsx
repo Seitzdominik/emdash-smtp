@@ -10,6 +10,7 @@ import { PLUGIN_ID } from "../../meta";
 import type { ApprovalState } from "../../queue/approval";
 import type { ProductMail } from "../../templates/product";
 import type { Anrede, MailContent } from "../../templates/types";
+import { useConfirm } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext } from "./richtext";
@@ -175,6 +176,7 @@ function MailEditor(props: {
 	types: string[];
 	onApproved: () => void;
 }) {
+	const [confirmDialog, ask] = useConfirm();
 	const { mail, onChange, anrede } = props;
 	const targets = React.useContext(TargetContext);
 	const [preview, setPreview] = React.useState<{ html: string; subject: string; werbung: boolean } | null>(null);
@@ -219,6 +221,7 @@ function MailEditor(props: {
 
 	return (
 		<div className="sm-pm-edit">
+			{confirmDialog}
 			<div className="sm-grid">
 				<label className="sm-field">
 					<span className="sm-field-label">Titel (intern)</span>
@@ -292,7 +295,7 @@ function MailEditor(props: {
 						)}
 					</>
 				)}
-				<button type="button" className="sm-btn sm-btn--sm sm-btn--danger" onClick={() => confirm("Diese Mail entfernen? Schon geplante Mails werden dann nicht verschickt.") && props.onDelete()}>
+				<button type="button" className="sm-btn sm-btn--sm sm-btn--danger" onClick={() => void ask({ title: "Diese Mail entfernen?", text: "Schon geplante Mails werden dann nicht verschickt.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => ok && props.onDelete())}>
 					Entfernen
 				</button>
 			</div>

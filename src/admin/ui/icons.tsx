@@ -54,6 +54,13 @@ const P = {
 	lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
 	items: "M3 5h18v14H3zM3 10h18M9 10v9",
 	chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+	// Shop und Daten (ab 0.4.1)
+	cart: "M3 4h2l2.4 11h10.2L20 8H6.2M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM17 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
+	package: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.25l8 4.5",
+	repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
+	users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14.5a7 7 0 0 1 4 6.5",
+	table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14",
+	truck: "M14 17V6H2v11h2M8 17h8M20 17h2v-4l-4-4h-4M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
 } as const;
 
 export type IconName = keyof typeof P;

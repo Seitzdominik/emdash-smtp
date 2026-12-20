@@ -11,7 +11,7 @@ import { allowedRoute, buildHash, canonicalUrl, NAV, parseHash, sectionForPath, 
 import { dashboardStatus } from "../admin/sections/status";
 import { artIcon, bySubgroup, groupOpen, mailBadges, readClosed } from "../admin/sections/mails";
 import { spansToHtml } from "../admin/editor/richtext";
-import { AdminShell, BarChart, CopyButton, ListGroup, ListRow, ListSubgroup, Segmented, StatusList, Toolbar } from "../admin/ui";
+import { AdminShell, BarChart, ConfirmDialog, confirmRunner, confirmWordMatches, CopyButton, isIconName, ListGroup, ListRow, ListSubgroup, Segmented, StatusList, Toolbar } from "../admin/ui";
 import { UI_CSS } from "../admin/ui/styles";
 
 const h = React.createElement;
@@ -224,5 +224,93 @@ describe("Bausteine: Tastatur und Screenreader", () => {
 		expect(chart).toContain('role="img" aria-label="Mails pro Tag"');
 		expect(chart).toContain("<caption>Mails pro Tag</caption>");
 		expect(chart).toContain("<td>Montag</td><td>3</td><td>1</td>");
+	});
+});
+
+describe("Bestätigungsdialog (0.4.1)", () => {
+	it("Bestätigungswort: genau gleich, Rand egal, Groß- und Kleinschreibung zählt", () => {
+		expect(confirmWordMatches("2026-00013", "2026-00013")).toBe(true);
+		expect(confirmWordMatches("  2026-00013 ", "2026-00013")).toBe(true);
+		expect(confirmWordMatches("2026-0001", "2026-00013")).toBe(false);
+		expect(confirmWordMatches("löschen", "LÖSCHEN")).toBe(false);
+		expect(confirmWordMatches("", "LÖSCHEN")).toBe(false);
+		expect(confirmWordMatches("", undefined)).toBe(true);
+	});
+
+	it("Doppelter Klick löst nur einmal aus; gesperrt, solange es läuft", async () => {
+		let calls = 0;
+		let release!: () => void;
+		const busy: boolean[] = [];
+		const run = confirmRunner(() => ((calls += 1), new Promise<void>((r) => (release = r))), { setBusy: (b) => busy.push(b), setError: () => {} });
+		const first = run();
+		const second = run();
+		expect(await second).toBe(false);
+		expect(calls).toBe(1);
+		expect(busy).toEqual([true]);
+		release();
+		expect(await first).toBe(true);
+		expect(busy).toEqual([true, false]);
+	});
+
+	it("Fehler: Text kommt in den Dialog, Ergebnis false, danach wieder auslösbar", async () => {
+		const errors: (string | null)[] = [];
+		let fail = true;
+		const run = confirmRunner(
+			async () => {
+				if (fail) throw new Error("Gutschrift fehlgeschlagen");
+			},
+			{ setBusy: () => {}, setError: (e) => errors.push(e) },
+		);
+		expect(await run()).toBe(false);
+		expect(errors).toEqual([null, "Gutschrift fehlgeschlagen"]);
+		fail = false;
+		expect(await run()).toBe(true);
+		expect(errors.at(-1)).toBeNull();
+		const anon = confirmRunner(() => Promise.reject(new Error("")), { setBusy: () => {}, setError: (e) => errors.push(e) });
+		await anon();
+		expect(errors.at(-1)).toMatch(/nicht geklappt/);
+	});
+
+	it("Markup: role, aria-modal, aria-labelledby; mit Wort sichtbar beschriftet und Knopf gesperrt", () => {
+		const out = html(h(ConfirmDialog, { open: true, title: "Rechnung stornieren?", text: "Erstellt eine Gutschrift.", confirmLabel: "Stornieren", tone: "danger", confirmWord: "2026-00013", onConfirm: () => {}, onCancel: () => {} }));
+		expect(out).toMatch(/<dialog class="eda-confirm eda-confirm--danger" role="dialog" aria-modal="true" aria-labelledby="([^"]+)-titel"/);
+		const id = /aria-labelledby="([^"]+)"/.exec(out)![1];
+		expect(out).toContain(`<h2 id="${id}" class="eda-confirm__title">Rechnung stornieren?</h2>`);
+		expect(out).toContain("Zur Bestätigung <strong>2026-00013</strong> eingeben");
+		expect(out).toMatch(/<label class="eda-confirm__word">.*<input/);
+		expect(out).toMatch(/<button type="submit" class="eda-btn eda-btn--danger-solid" disabled="">Stornieren<\/button>/);
+		expect(out).toContain(">Abbrechen</button>");
+	});
+
+	it("Markup: ohne Wort aktiv; Fehler von außen als role=alert; busy sperrt beide Knöpfe", () => {
+		const frei = html(h(ConfirmDialog, { open: true, title: "Verwerfen?", confirmLabel: "Verwerfen", onConfirm: () => {}, onCancel: () => {} }));
+		expect(frei).toMatch(/<button type="submit" class="eda-btn eda-btn--primary">Verwerfen<\/button>/);
+		expect(frei).not.toContain("<input");
+		const fehler = html(h(ConfirmDialog, { open: true, title: "X", confirmLabel: "OK", error: "Server nicht erreichbar", busy: true, onConfirm: () => {}, onCancel: () => {} }));
+		expect(fehler).toContain('<p class="eda-confirm__error" role="alert">Server nicht erreichbar</p>');
+		expect(fehler).toMatch(/<button type="button" class="eda-btn" disabled="">Abbrechen/);
+		expect(fehler).toMatch(/disabled="" aria-busy="true">OK …/);
+	});
+
+	it("Kein window.confirm mehr im Plugin", async () => {
+		const { readFileSync, readdirSync, statSync } = await import("node:fs");
+		const { join } = await import("node:path");
+		const files: string[] = [];
+		const walk = (d: string) => {
+			for (const f of readdirSync(d)) {
+				const p = join(d, f);
+				if (statSync(p).isDirectory()) (f !== "__tests__" ? walk(p) : null);
+				else if (/\.tsx?$/.test(f)) files.push(p);
+			}
+		};
+		walk(join(__dirname, ".."));
+		const hits = files.filter((f) => /(^|[^\w.])(window\.)?confirm\(/.test(readFileSync(f, "utf8")));
+		expect(hits).toEqual([]);
+	});
+});
+
+describe("Icons (0.4.1)", () => {
+	it("Warenkorb, Paket, Wiederholen, Personen, Tabelle, LKW", () => {
+		for (const n of ["cart", "package", "repeat", "users", "table", "truck"]) expect(isIconName(n), n).toBe(true);
 	});
 });
