@@ -7,9 +7,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ADMIN_PAGES } from "../meta";
 import { pages } from "../admin/index";
-import { allowedRoute, buildHash, NAV, parseHash, sectionForPath, visibleSections } from "../admin/route";
+import { allowedRoute, allowedSections, buildHash, NAV, navSectionOf, parseHash, sectionForPath, visibleSections } from "../admin/route";
 import { dashboardStatus } from "../admin/sections/status";
 import { artIcon, mailBadges } from "../admin/sections/mails";
+import { LogList, RECENT_COUNT, RecentActivity } from "../admin/sections/protokoll";
 import { spansToHtml } from "../admin/editor/richtext";
 import { AdminShell, BarChart, CopyButton, ListRow, Segmented, StatusList, Toolbar } from "../admin/ui";
 
@@ -17,16 +18,22 @@ const h = React.createElement;
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
 
 describe("Bereiche und Adressen", () => {
-	it("Reihenfolge: Dashboard zuerst, nach der Linie Versand, Protokoll, Einstellungen ganz unten", () => {
-		expect(NAV.map((n) => n.id)).toEqual(["dashboard", "mails", "geplant", "versand", "protokoll", "einstellungen"]);
-		expect(NAV.filter((n) => n.bottom).map((n) => n.id)).toEqual(["versand", "protokoll", "einstellungen"]);
+	it("Reihenfolge: Dashboard zuerst, nach der Linie Versand, Einstellungen ganz unten; Protokoll ohne Navigationspunkt", () => {
+		expect(NAV.map((n) => n.id)).toEqual(["dashboard", "mails", "geplant", "versand", "einstellungen"]);
+		expect(NAV.filter((n) => n.bottom).map((n) => n.id)).toEqual(["versand", "einstellungen"]);
+		expect(navSectionOf("protokoll")).toBe("dashboard");
+		expect(navSectionOf("versand")).toBe("versand");
 		expect(NAV.at(-1)!.label).toBe("Einstellungen");
 	});
 
 	it("Redakteur:innen sehen Versand, Protokoll und Einstellungen nicht", () => {
 		expect(visibleSections(false)).toEqual(["dashboard", "mails", "geplant"]);
-		expect(visibleSections(true)).toHaveLength(6);
+		expect(visibleSections(true)).toHaveLength(5);
+		expect(allowedSections(true)).toContain("protokoll");
+		expect(allowedSections(false)).toEqual(["dashboard", "mails", "geplant"]);
 		expect(allowedRoute({ section: "versand" }, false)).toEqual({ section: "dashboard" });
+		expect(allowedRoute({ section: "protokoll" }, false)).toEqual({ section: "dashboard" });
+		expect(allowedRoute({ section: "protokoll" }, true)).toEqual({ section: "protokoll" });
 		expect(allowedRoute({ section: "einstellungen" }, true)).toEqual({ section: "einstellungen" });
 	});
 
@@ -39,6 +46,11 @@ describe("Bereiche und Adressen", () => {
 		expect(parseHash("", "mails")).toEqual({ section: "mails" });
 		for (const r of [{ section: "protokoll" as const }, { section: "mails" as const, mail: { id: "kurse.zugang", anrede: "du" as const } }]) expect(parseHash(`#${buildHash(r)}`, "dashboard")).toEqual(r);
 		expect(buildHash({ section: "dashboard" })).toBe("");
+		// Pfad im Editor „E-Mails › Shop“: Liste mit Gruppe; nur gültige Schlüssel, nur in der Liste
+		expect(parseHash("#bereich=mails&gruppe=commerce", "dashboard")).toEqual({ section: "mails", gruppe: "commerce" });
+		expect(buildHash({ section: "mails", gruppe: "commerce" })).toBe("bereich=mails&gruppe=commerce");
+		expect(parseHash("#bereich=mails&gruppe=<x>", "dashboard")).toEqual({ section: "mails" });
+		expect(parseHash("#bereich=geplant&gruppe=commerce", "dashboard")).toEqual({ section: "geplant" });
 	});
 
 	it("Seitenleiste: ein Eintrag „E-Mails“; /mails und /geplant öffnen den passenden Bereich", () => {
@@ -106,6 +118,18 @@ describe("Mail-Liste", () => {
 	it("Icon je Art, ohne Art ein neutrales", () => {
 		expect(artIcon("rechnung")).toEqual({ icon: "rechnung", label: "Rechnung & Beleg" });
 		expect(artIcon(null)).toEqual({ icon: "mail", label: "Mail" });
+	});
+});
+
+describe("Protokoll im Dashboard", () => {
+	it("„Letzte Aktivitäten“ mit 8 Einträgen und „Alle anzeigen“", () => {
+		expect(RECENT_COUNT).toBe(8);
+		const card = html(h(RecentActivity, { onAll: () => {} }));
+		expect(card).toContain("<h3>Letzte Aktivitäten</h3>");
+		expect(card).toContain("Alle anzeigen");
+		const list = html(h(LogList, { entries: [{ at: "2026-12-20T10:00:00Z", message: "Testmail gesendet", by: "admin@example.com" }] as never }));
+		expect(list).toContain('<time dateTime="2026-12-20T10:00:00Z">');
+		expect(list).toContain("Testmail gesendet");
 	});
 });
 

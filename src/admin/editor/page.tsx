@@ -86,8 +86,9 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 		return () => clearTimeout(t);
 	}, [draft, id, anrede]);
 
-	const toList = () => go({ section: "mails" });
-	const crumbs = [rootCrumb(go), { label: "E-Mails", onClick: toList }];
+	// Pfad ohne Dopplung: E-Mails › Shop › Bestellbestätigung. „E-Mails“ führt wie überall zum Dashboard,
+	// „Shop“ zur Gruppe in der Liste.
+	const crumbs = [rootCrumb(go)];
 
 	if (error || !state || !draft)
 		return (
@@ -183,7 +184,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	return (
 		<TargetContext.Provider value={targets}>
 			<PageHeader
-				crumbs={[...crumbs, { label: state.mail.titel }]}
+				crumbs={[...crumbs, { label: state.mail.herkunft.label, onClick: () => go({ section: "mails", gruppe: state.mail.herkunft.key }) }, { label: state.mail.titel }]}
 				title={state.mail.titel}
 				status={<StatusChips state={state} />}
 				dirty={dirty}

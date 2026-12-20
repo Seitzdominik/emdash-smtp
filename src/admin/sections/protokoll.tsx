@@ -1,9 +1,60 @@
-/** Bereich „Protokoll“ (nur Admins): Änderungen und Testmails, ohne Passwörter und Empfängeradressen */
+/**
+ * Protokoll (nur Admins): Änderungen und Testmails, ohne Passwörter und Empfängeradressen. Im Dashboard die letzten
+ * Einträge („Letzte Aktivitäten“), „Alle anzeigen“ öffnet die volle Liste als Unteransicht ohne Navigationspunkt.
+ */
 import * as React from "react";
 import type { AuditEntry } from "../../engine/audit";
 import { dateTime, errorText, post } from "../api";
 import { Icon, PageHeader, SectionHead } from "../ui";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
+
+export function LogList({ entries }: { entries: AuditEntry[] }) {
+	return (
+		<ul className="sm-log">
+			{entries.map((e, i) => (
+				<li key={`${e.at}-${i}`}>
+					<time dateTime={e.at}>{dateTime(e.at)}</time>
+					<span>
+						{e.message}
+						{e.by ? <span className="sm-sub"> · {e.by}</span> : null}
+					</span>
+				</li>
+			))}
+		</ul>
+	);
+}
+
+export const RECENT_COUNT = 8;
+
+/** Karte „Letzte Aktivitäten“ im Dashboard (nur Admins) */
+export function RecentActivity({ onAll }: { onAll: () => void }) {
+	const [log, setLog] = React.useState<AuditEntry[] | null>(null);
+	const [error, setError] = React.useState<string | null>(null);
+	React.useEffect(() => {
+		post<{ ok: true; log: AuditEntry[] }>("admin/log")
+			.then((r) => (r.ok ? setLog(r.log) : setError(r.message ?? r.error)))
+			.catch((e) => setError(errorText(e)));
+	}, []);
+	return (
+		<div className="eda-card">
+			<div className="eda-card__head">
+				<h3>Letzte Aktivitäten</h3>
+				<button type="button" className="eda-btn eda-btn--sm" onClick={onAll} disabled={!log?.length}>
+					Alle anzeigen
+				</button>
+			</div>
+			{error ? (
+				<p className="sm-sub">Protokoll: {error}</p>
+			) : log === null ? (
+				<p className="sm-sub">Lade …</p>
+			) : log.length === 0 ? (
+				<p className="sm-sub">Noch keine Einträge.</p>
+			) : (
+				<LogList entries={log.slice(0, RECENT_COUNT)} />
+			)}
+		</div>
+	);
+}
 
 export function ProtokollSection({ go, dash, intro }: SectionProps) {
 	const [log, setLog] = React.useState<AuditEntry[] | null>(null);
@@ -54,17 +105,7 @@ export function ProtokollSection({ go, dash, intro }: SectionProps) {
 				) : shown.length === 0 ? (
 					<p className="sm-sub">{q ? `Kein Eintrag passt zu „${filter}“.` : "Noch keine Einträge."}</p>
 				) : (
-					<ul className="sm-log">
-						{shown.map((e, i) => (
-							<li key={`${e.at}-${i}`}>
-								<time dateTime={e.at}>{dateTime(e.at)}</time>
-								<span>
-									{e.message}
-									{e.by ? <span className="sm-sub"> · {e.by}</span> : null}
-								</span>
-							</li>
-						))}
-					</ul>
+					<LogList entries={shown} />
 				)}
 				<p className="sm-sub">Die letzten 200 Einträge. Passwörter und Empfängeradressen stehen nie im Protokoll.</p>
 			</div>

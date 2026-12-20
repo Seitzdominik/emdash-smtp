@@ -75,7 +75,8 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-card__intro{margin:3px 0 0;color:var(--eda-sub);font-size:13px;max-width:70ch}
 
 /* Listen */
-.eda-group{display:flex;flex-direction:column;gap:8px}
+.eda-group{display:flex;flex-direction:column;gap:8px;scroll-margin-top:96px}
+.eda-group:focus{outline:none}
 .eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding-bottom:8px;border-bottom:1px solid var(--eda-line);font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
 .eda-group__count{font-weight:500;text-transform:none;letter-spacing:0}
 .eda-rows{list-style:none;margin:0}

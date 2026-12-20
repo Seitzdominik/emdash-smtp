@@ -9,6 +9,7 @@ import { PLUGIN_ID } from "../../meta";
 import { dateTime, get } from "../api";
 import { BarChart, PageHeader, SectionHead, Shortcuts, StatGrid, StatusList, type Shortcut, type StatusItem } from "../ui";
 import { dashboardStatus } from "./status";
+import { RecentActivity } from "./protokoll";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 function dayLabel(day: string): { label: string; short: string } {
@@ -121,6 +122,8 @@ export function DashboardSection({ go, isAdmin, dash, reloadDash, intro }: Secti
 					<p className="sm-sub">Die Auswertung ist gerade nicht lesbar.</p>
 				)}
 			</div>
+
+			{isAdmin && <RecentActivity onAll={() => go({ section: "protokoll" })} />}
 
 			<Shortcuts items={shortcuts} />
 		</>

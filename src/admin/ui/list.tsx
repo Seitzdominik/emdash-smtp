@@ -5,10 +5,11 @@
 import * as React from "react";
 import { Icon, type IconName } from "./icons";
 
-export function ListGroup({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+/** `anchor`: id des Abschnitts, damit man ihn ansteuern kann (scrollt mit Abstand zur Kopfzeile) */
+export function ListGroup({ title, count, anchor, children }: { title: string; count?: number; anchor?: string; children: React.ReactNode }) {
 	const id = React.useId();
 	return (
-		<section className="eda-group" aria-labelledby={id}>
+		<section className="eda-group" aria-labelledby={id} id={anchor} tabIndex={anchor ? -1 : undefined}>
 			<h3 id={id} className="eda-group__title">
 				{title}
 				{count !== undefined && (
