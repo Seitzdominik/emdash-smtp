@@ -43,23 +43,29 @@ margin:-24px -24px 20px;padding:30px 24px 14px;background:var(--eda-elev);border
 .eda-main{display:flex;flex-direction:column;gap:16px;min-width:0;container:edamain/inline-size}
 .eda-pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .eda-pagehead h2{font-size:18px;font-weight:700;margin:0}
+.eda-pagehead__title{display:flex;align-items:center;gap:6px}
 .eda-pagehead p{margin:4px 0 0;color:var(--eda-sub);max-width:75ch}
 
-/* Knöpfe */
-.eda-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;border-radius:var(--eda-r);border:1px solid var(--eda-line);
-background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none}
-.eda-btn:hover:not(:disabled){background:var(--eda-fill)}
-.eda-btn:disabled{opacity:.45;cursor:not-allowed}
+/* Knöpfe: feste Stufen (§ 11.3) – primary, danger (gefüllt), secondary (Outline), link, icon (Outline) */
+.eda-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;margin:0;border-radius:var(--eda-r);border:1px solid var(--eda-line);
+background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line-height:1.2;cursor:pointer;white-space:nowrap;text-decoration:none}
+.eda-btn svg{display:inline-block;flex:none}
+.eda-btn:hover:not(:disabled){background:var(--eda-fill);border-color:color-mix(in srgb,var(--eda-text) 25%,var(--eda-line))}
+.eda-btn:disabled,.eda-btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.eda-btn--secondary{background:transparent}
 .eda-btn--primary{background:var(--eda-brand);border-color:var(--eda-brand);color:#fff;min-width:110px}
-.eda-btn--primary:hover:not(:disabled){background:var(--eda-brand);filter:brightness(1.08)}
-.eda-btn--danger{color:var(--eda-danger)}
-.eda-btn--danger-solid{background:var(--eda-danger);border-color:var(--eda-danger);color:#fff;min-width:110px}
-.eda-btn--danger-solid:hover:not(:disabled){background:var(--eda-danger);filter:brightness(1.08)}
-.eda-btn--ghost{border-color:transparent;background:transparent;color:var(--eda-sub)}
-.eda-btn--ghost:hover:not(:disabled){color:var(--eda-text);background:var(--eda-fill)}
+.eda-btn--primary:hover:not(:disabled){background:var(--eda-brand);border-color:var(--eda-brand);filter:brightness(1.08)}
+.eda-btn--danger{background:var(--eda-danger);border-color:var(--eda-danger);color:#fff;min-width:110px}
+.eda-btn--danger:hover:not(:disabled){background:var(--eda-danger);border-color:var(--eda-danger);filter:brightness(1.08)}
+.eda-btn--link{border-color:transparent;background:transparent;color:var(--eda-brand);padding-inline:4px;min-width:0}
+.eda-btn--link:hover:not(:disabled){background:transparent;border-color:transparent;text-decoration:underline}
 .eda-btn--sm{min-height:30px;padding:3px 10px;font-size:13px}
-.eda-btn--icon{min-height:30px;width:30px;padding:0}
+.eda-btn--sm.eda-btn--primary,.eda-btn--sm.eda-btn--danger{min-width:0}
+.eda-btn--icon{min-height:32px;width:32px;padding:0;background:transparent;color:var(--eda-sub)}
+.eda-btn--icon:hover:not(:disabled){color:var(--eda-text)}
+.eda-btn--icon.eda-btn--sm{min-height:28px;width:28px}
 .eda-btn.is-on{background:var(--eda-fill);color:var(--eda-text)}
+.eda-btn[aria-pressed=true]{border-color:var(--eda-brand);color:var(--eda-brand);background:var(--eda-tint)}
 
 /* Chips (Abweichungen) */
 .eda-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;background:var(--eda-fill);color:var(--eda-sub);white-space:nowrap}
@@ -68,18 +74,26 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-chip--error{color:var(--eda-danger);background:color-mix(in srgb,var(--eda-danger) 12%,transparent)}
 .eda-chip--info{color:var(--eda-brand);background:var(--eda-tint)}
 .eda-chip--mini{font-size:10px;padding:0 6px;margin-left:6px}
+.eda-chip--link{border:0;margin:0;font-family:inherit;line-height:inherit;cursor:pointer;text-decoration:none}
+.eda-chip--link svg{display:inline-block;margin-right:-3px;opacity:.7}
+.eda-chip--link:hover{text-decoration:underline;filter:brightness(.95)}
+.eda-chip--link:hover svg{opacity:1}
 
 /* Karten */
-.eda-card{border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);padding:18px;display:flex;flex-direction:column;gap:14px}
+.eda-card{border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);padding:16px;display:flex;flex-direction:column;gap:14px;margin:0}
 .eda-card--flush{padding:0;overflow:hidden;gap:0}
 .eda-card h3{font-size:15px;font-weight:600;margin:0}
-.eda-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.eda-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap}
+.eda-card--flush>.eda-card__head{padding:14px 16px;border-bottom:1px solid var(--eda-line)}
+.eda-card__titles{min-width:0;flex:1 1 240px}
+.eda-card__title{display:flex;align-items:center;gap:6px;min-height:28px}
+.eda-card__actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .eda-card__intro{margin:3px 0 0;color:var(--eda-sub);font-size:13px;max-width:70ch}
 
 /* Listen */
 .eda-group{display:flex;flex-direction:column;gap:8px;scroll-margin-top:96px}
 .eda-group:focus{outline:none}
-.eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding-bottom:8px;border-bottom:1px solid var(--eda-line);font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
+.eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:0 16px 8px;border-bottom:1px solid var(--eda-line);font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
 .eda-group__count{font-weight:500;text-transform:none;letter-spacing:0}
 .eda-group__toggle{display:inline-flex;align-items:center;gap:8px;margin:-4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
 .eda-group__toggle:hover{color:var(--eda-text);background:var(--eda-fill)}
@@ -87,20 +101,91 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-group__body{display:flex;flex-direction:column;gap:14px}
 .eda-group__body[hidden]{display:none}
 .eda-subgroup{display:flex;flex-direction:column;gap:6px}
-.eda-subgroup__title{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:var(--eda-sub)}
-.eda-rows{list-style:none;margin:0}
+.eda-subgroup__title{display:flex;align-items:center;gap:6px;margin:0;padding:0 16px;font-size:12px;font-weight:600;color:var(--eda-sub)}
+.eda-rows{list-style:none;margin:0;padding:0}
 .eda-rows li+li{border-top:1px solid color-mix(in srgb,var(--eda-line) 70%,transparent)}
-.eda-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;width:100%;padding:11px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.eda-row:hover{background:var(--eda-elev)}
+.eda-row{display:grid;grid-template-columns:var(--eda-row-cols,auto minmax(0,1fr) auto auto);gap:14px;align-items:center;width:100%;min-height:56px;margin:0;padding:12px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.eda-row--noicon{grid-template-columns:var(--eda-row-cols,minmax(0,1fr) auto auto)}
+.eda-row--static{cursor:default}
+.eda-row:not(.eda-row--static):hover{background:var(--eda-elev)}
 .eda-row:focus-visible{outline-offset:-2px}
+.eda-row svg{display:inline-block}
 .eda-row__icon{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--eda-fill);color:var(--eda-sub)}
 .eda-row__text{display:flex;flex-direction:column;gap:1px;min-width:0}
 .eda-row__text strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .eda-row__sub{font-size:13px;color:var(--eda-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eda-row__cell{font-size:13px;font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .eda-row__badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.eda-row__badges:empty{display:block}
 .eda-row__edit{color:var(--eda-sub);opacity:.55;display:grid;place-items:center;width:28px}
 .eda-row:hover .eda-row__edit,.eda-row:focus-visible .eda-row__edit{opacity:1;color:var(--eda-text)}
-@container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row__badges{grid-column:2/-1;justify-content:flex-start}}
+@container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row--noicon{grid-template-columns:minmax(0,1fr) auto}.eda-row__cell,.eda-row__badges{grid-column:2/-2;justify-content:flex-start}.eda-row--noicon .eda-row__cell,.eda-row--noicon .eda-row__badges{grid-column:1/-2}.eda-row__badges:empty{display:none}}
+.eda-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px 16px;border:1px dashed var(--eda-line);border-radius:12px;color:var(--eda-sub)}
+.eda-empty p{margin:0}
+
+/* Werkzeugleiste über Listen (§ 11.5) */
+.eda-ltb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.eda-ltb__search{position:relative;display:flex;align-items:center;flex:0 1 280px;min-width:180px;margin:0}
+.eda-ltb__search svg{position:absolute;left:10px;color:var(--eda-sub);pointer-events:none;display:block}
+.eda-ltb__search input{width:100%;min-height:36px;margin:0;padding:6px 10px 6px 34px;border:1px solid var(--eda-line);border-radius:var(--eda-r);background:var(--eda-bg);color:var(--eda-text);font:inherit}
+.eda-ltb__chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.eda-ltb__end{display:flex;gap:12px;align-items:center;margin-left:auto}
+.eda-ltb__count{font-size:13px;color:var(--eda-sub);white-space:nowrap}
+.eda-ltb__sort{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--eda-sub)}
+.eda-ltb__sort select{min-height:32px;margin:0;padding:3px 8px;border:1px solid var(--eda-line);border-radius:var(--eda-r);background:var(--eda-bg);color:var(--eda-text);font:inherit;font-size:13px}
+.eda-fchip{display:inline-flex;align-items:center;gap:4px;min-height:30px;margin:0;padding:3px 10px;border:1px dashed var(--eda-line);border-radius:999px;background:transparent;color:var(--eda-sub);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.eda-fchip svg{display:block;flex:none}
+.eda-fchip:hover{color:var(--eda-text);border-color:color-mix(in srgb,var(--eda-text) 30%,var(--eda-line))}
+.eda-fchip.is-on{border-style:solid;border-color:var(--eda-brand);background:var(--eda-tint);color:var(--eda-brand);font-weight:600;padding-right:4px;cursor:default}
+.eda-fchip__x{display:grid;place-items:center;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.eda-fchip__x:hover{background:color-mix(in srgb,var(--eda-brand) 18%,transparent)}
+
+/* Hauptteil + Seitenspalte (§ 11.1) */
+.eda-split{display:grid;grid-template-columns:minmax(0,3fr) var(--eda-aside,minmax(260px,1fr));gap:16px;align-items:start}
+.eda-split__main,.eda-split__aside{display:flex;flex-direction:column;gap:16px;min-width:0}
+.eda-split__aside{position:sticky;top:96px}
+.eda-split__aside--scroll{max-height:calc(100vh - 120px);overflow:auto}
+@container eda (max-width:1100px){.eda-split{grid-template-columns:minmax(0,1fr)}.eda-split__aside{position:static;max-height:none;overflow:visible}}
+
+/* Info-Knopf (§ 11.4) */
+.eda-info{vertical-align:middle}
+.eda-info__btn{display:grid;place-items:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--eda-sub);cursor:pointer}
+.eda-info__btn svg{display:block}
+.eda-info__btn:hover,.eda-info__btn[aria-expanded=true]{color:var(--eda-brand);background:var(--eda-tint)}
+.eda-pop.eda-info__pop{width:min(340px,calc(100vw - 48px));padding:12px 40px 12px 14px;font-size:13px;line-height:1.5;font-weight:400;text-transform:none;letter-spacing:0;color:var(--eda-text);white-space:normal}
+.eda-info__pop:focus{outline:none}
+.eda-info__pop:focus-visible{outline:2px solid var(--eda-brand);outline-offset:2px}
+.eda-info__title{margin:0 0 4px;font-weight:600}
+.eda-info__text p{margin:0 0 6px}
+.eda-info__text p:last-child{margin:0}
+.eda-info__text a{color:var(--eda-brand)}
+.eda-info__close{position:absolute;top:8px;right:8px}
+
+/* Klickzeilen „Braucht Aktion“ (§ 11.6) */
+.eda-alist{display:flex;flex-direction:column;gap:12px}
+.eda-alist__empty{margin:0;color:var(--eda-sub)}
+.eda-arows{list-style:none;margin:0 -16px;padding:0}
+.eda-arows__item+.eda-arows__item{border-top:1px solid color-mix(in srgb,var(--eda-line) 70%,transparent)}
+.eda-arow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:56px;margin:0;padding:10px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none}
+a.eda-arow,button.eda-arow{cursor:pointer}
+a.eda-arow:hover,button.eda-arow:hover{background:var(--eda-elev)}
+.eda-arow:focus-visible{outline-offset:-2px}
+.eda-arow svg{display:block}
+.eda-arow__icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--eda-sub);background:var(--eda-fill)}
+.eda-arow--ok .eda-arow__icon{color:var(--eda-ok);background:color-mix(in srgb,var(--eda-ok) 12%,transparent)}
+.eda-arow--warn .eda-arow__icon{color:var(--eda-warn);background:color-mix(in srgb,var(--eda-warn) 14%,transparent)}
+.eda-arow--error .eda-arow__icon{color:var(--eda-danger);background:color-mix(in srgb,var(--eda-danger) 12%,transparent)}
+.eda-arow--info .eda-arow__icon{color:var(--eda-brand);background:var(--eda-tint)}
+.eda-arow__text{display:flex;flex-direction:column;gap:1px;min-width:0}
+.eda-arow__title{font-weight:600}
+.eda-arow__meta{font-size:13px;color:var(--eda-sub)}
+.eda-arow__go{color:var(--eda-sub)}
+a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--eda-text)}
+.eda-progress{display:flex;flex-direction:column;gap:6px}
+.eda-progress__label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--eda-sub)}
+.eda-progress__label span:last-child{font-variant-numeric:tabular-nums;font-weight:600;color:var(--eda-text)}
+.eda-progress__bar{height:6px;border-radius:3px;background:var(--eda-fill);overflow:hidden}
+.eda-progress__bar span{display:block;height:100%;border-radius:3px;background:var(--eda-ok)}
 
 /* Umschalter */
 .eda-seg{display:inline-flex;align-self:flex-start;width:auto;gap:2px;padding:3px;border-radius:10px;background:var(--eda-fill);max-width:100%;flex-wrap:wrap}
@@ -132,7 +217,10 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-copy.is-done{color:var(--eda-ok)}
 .eda-copy__done{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;color:var(--eda-ok);white-space:nowrap;pointer-events:none}
 .eda-toolbar{display:flex;gap:2px;align-items:center}
-.eda-toolbar .eda-btn--icon{min-height:26px;width:28px}
+.eda-toolbar__btn{display:grid;place-items:center;min-height:26px;width:28px;margin:0;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--eda-sub);cursor:pointer}
+.eda-toolbar__btn svg{display:block}
+.eda-toolbar__btn:hover{color:var(--eda-text);background:var(--eda-fill)}
+.eda-toolbar__btn.is-on{background:var(--eda-fill);color:var(--eda-text);border-color:var(--eda-line)}
 
 /* Felder */
 .eda-field{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -143,15 +231,6 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-error{margin:0;font-size:12px;color:var(--eda-danger)}
 
 /* Dashboard */
-.eda-statuslist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.eda-statuslist__item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--eda-line) 70%,transparent)}
-.eda-statuslist__item:first-child{border-top:0;padding-top:0}
-.eda-statuslist__icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%}
-.eda-statuslist__item--ok .eda-statuslist__icon{color:var(--eda-ok);background:color-mix(in srgb,var(--eda-ok) 12%,transparent)}
-.eda-statuslist__item--warn .eda-statuslist__icon{color:var(--eda-warn);background:color-mix(in srgb,var(--eda-warn) 14%,transparent)}
-.eda-statuslist__item--error .eda-statuslist__icon{color:var(--eda-danger);background:color-mix(in srgb,var(--eda-danger) 12%,transparent)}
-.eda-statuslist__text{display:flex;flex-direction:column;gap:1px;min-width:0}
-.eda-statuslist__text span{font-size:13px;color:var(--eda-sub)}
 .eda-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:0}
 .eda-stat{padding:12px 14px;border:1px solid var(--eda-line);border-radius:10px;background:var(--eda-bg)}
 .eda-stat dt{font-size:12px;color:var(--eda-sub)}

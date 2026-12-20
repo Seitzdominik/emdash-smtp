@@ -342,6 +342,15 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
   der Linie (Regel im Leitfaden für alle Plugins).
 - Tag erst nach Browser-Test der Koordination auf dem Test-Worker.
 
+### 0.5.0 (20.12.2026, Leitfaden Version 2)
+
+- Die sechs Muster aus § 11 als Bausteine: `MainAside`, `Button` mit Stufen, `PageHeader` mit Slots, klickbarer
+  `Chip`, `InfoButton`, `ListToolbar` mit Hash-Helfer, `ListRow` mit Raster, `ListEmpty`, `ActionRow`/`ActionList`,
+  `Card`. Commerce kopiert sie danach unverändert (Props vorab an die Koordination).
+- Seitenspalte bricht am Container `eda` bei 1100 px um (Breite des Plugins, nicht des Fensters).
+- Tests mit happy-dom (nur Dev-Abhängigkeit) für Tastatur und Fokus.
+- Reihenfolge: Commit, Browser-Test der Koordination, Ansicht durch Dominik, dann Tag.
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert

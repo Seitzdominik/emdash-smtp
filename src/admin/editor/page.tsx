@@ -9,7 +9,7 @@ import type { Anrede, Block, MailContent } from "../../templates/types";
 import { dateTime, errorText, post, seconds, type Failure as ApiFailure } from "../api";
 import { artIcon } from "../sections/mails";
 import { rootCrumb, type SectionProps } from "../sections/types";
-import { Chip, Icon, MenuButton, PageHeader, Segmented, useConfirm, useGuard, type MenuItem } from "../ui";
+import { Button, Card, Chip, Icon, MainAside, PageHeader, Segmented, useConfirm, useGuard, type MenuItem } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
@@ -190,21 +190,12 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 				title={state.mail.titel}
 				status={<StatusChips state={state} />}
 				dirty={dirty}
-				actions={
-					<>
-						<button type="button" className="eda-btn" disabled={busy !== null || Boolean(previewNote) || !dash.setup.ready} onClick={test} title={dash.setup.ready ? "Schickt den aktuellen Stand an deine eigene Adresse" : "Erst den Versand einrichten"}>
-							<Icon name="send" size={16} />
-							{busy === "test" ? "Sendet …" : "Testmail"}
-						</button>
-						<button type="button" className="eda-btn" disabled={!dirty || busy !== null} onClick={() => (setDraft(state.content), setNotice(null))}>
-							Verwerfen
-						</button>
-						<button type="button" className="eda-btn eda-btn--primary" disabled={!dirty || busy !== null} onClick={save}>
-							{busy === "save" ? "Speichert …" : "Speichern"}
-						</button>
-						<MenuButton label="Weitere Aktionen" items={menu} />
-					</>
-				}
+				primary={{ label: "Speichern", onClick: save, disabled: !dirty || (busy !== null && busy !== "save"), busy: busy === "save", busyText: "Speichert …" }}
+				secondary={[
+					{ label: "Verwerfen", onClick: () => (setDraft(state.content), setNotice(null)), disabled: !dirty || busy !== null },
+					{ label: busy === "test" ? "Sendet …" : "Testmail", icon: "send", onClick: test, disabled: busy !== null || Boolean(previewNote) || !dash.setup.ready, title: dash.setup.ready ? "Schickt den aktuellen Stand an deine eigene Adresse" : "Erst den Versand einrichten" },
+				]}
+				menu={menu}
 			/>
 
 			<div className="sm-editor-top">
@@ -239,73 +230,76 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 			{state.status.problem && <p className="sm-notice sm-notice--error">Diese Fassung passt nicht mehr zur Vorlage, deshalb geht der Standardtext raus: {state.status.problem}</p>}
 			{state.otherCustom && <p className="sm-sub">Die {anrede === "du" ? "Sie" : "Du"}-Fassung dieser Mail ist ebenfalls angepasst. Änderungen hier gelten nur für die {ANREDE_LABEL[anrede]}-Fassung.</p>}
 
-			<div className="sm-editor">
-				<div className="sm-stack sm-editor-main">
-					<div className="sm-card">
-						<label className="sm-field">
-							<span className="sm-field-label">Betreff</span>
-							<PlainField value={draft.betreff} invalid={at("betreff").length > 0} onChange={(betreff) => setDraft({ ...draft, betreff })} />
-							{at("betreff").map((i, n) => (
-								<small key={n} className="sm-err">
-									{i.message}
-								</small>
-							))}
-						</label>
-						<label className="sm-field">
-							<span className="sm-field-label">Vorschautext (erscheint im Postfach neben dem Betreff)</span>
-							<PlainField value={draft.vorschau ?? ""} invalid={at("vorschau").length > 0} onChange={(vorschau) => setDraft({ ...draft, vorschau })} />
-							{at("vorschau").map((i, n) => (
-								<small key={n} className="sm-err">
-									{i.message}
-								</small>
-							))}
-						</label>
-					</div>
-
-					{topIssues.filter((i) => i.at !== "betreff" && i.at !== "vorschau").length > 0 && (
-						<div className="sm-notice sm-notice--error">
-							{topIssues
-								.filter((i) => i.at !== "betreff" && i.at !== "vorschau")
-								.map((i, n) => (
-									<span key={n}>{i.message}</span>
-								))}
-						</div>
-					)}
-
-					<BlockList blocks={draft.bloecke} onChange={(bloecke: Block[]) => setDraft({ ...draft, bloecke })} issues={issues} vars={vars} required={state.bausteine} types={state.editorTypes as never} />
-
-					{!same(draft, state.standard) && !state.custom && <p className="sm-sub">Beim Speichern entsteht eine eigene Fassung. Der Standardtext bleibt erhalten und lässt sich jederzeit zurückholen.</p>}
-
-					<div ref={versionsRef} style={{ scrollMarginTop: 120 }}>
-						<Versions state={state} busy={busy !== null} onLoad={loadVersion} onRestore={restore} />
-					</div>
-				</div>
-
-				<div className="sm-stack sm-editor-side">
-					<div className="sm-card sm-preview">
-						<div className="sm-between">
-							<Segmented<"html" | "text"> size="sm" label="Ansicht der Vorschau" value={tab} options={[{ value: "html", label: "Vorschau" }, { value: "text", label: "Textfassung" }]} onChange={setTab} />
-							{tab === "html" && (
-								<div className="sm-row">
-									<Segmented<"desktop" | "mobile"> size="sm" label="Breite" value={width} options={[{ value: "desktop", label: "Desktop" }, { value: "mobile", label: "Handy" }]} onChange={setWidth} />
-									<Segmented<"light" | "dark"> size="sm" label="Farbschema der Mailprogramme" value={scheme} options={[{ value: "light", label: "Hell" }, { value: "dark", label: "Dunkel" }]} onChange={setScheme} />
+			<MainAside
+				asideLabel="Vorschau und Platzhalter"
+				asideWidth="minmax(340px,480px)"
+				scroll
+				aside={
+					<>
+						<div className="sm-card sm-preview">
+							<div className="sm-between">
+								<Segmented<"html" | "text"> size="sm" label="Ansicht der Vorschau" value={tab} options={[{ value: "html", label: "Vorschau" }, { value: "text", label: "Textfassung" }]} onChange={setTab} />
+								{tab === "html" && (
+									<div className="sm-row">
+										<Segmented<"desktop" | "mobile"> size="sm" label="Breite" value={width} options={[{ value: "desktop", label: "Desktop" }, { value: "mobile", label: "Handy" }]} onChange={setWidth} />
+										<Segmented<"light" | "dark"> size="sm" label="Farbschema der Mailprogramme" value={scheme} options={[{ value: "light", label: "Hell" }, { value: "dark", label: "Dunkel" }]} onChange={setScheme} />
+									</div>
+								)}
+							</div>
+							{preview && (
+								<div className="sm-inbox">
+									<strong>{preview.subject}</strong>
+									<span className="sm-sub">{preview.preheader}</span>
 								</div>
 							)}
+							{previewNote && <p className="sm-notice sm-notice--warn">{previewNote}</p>}
+							{preview && tab === "html" && <iframe title="Vorschau der Mail" sandbox="" srcDoc={preview.html} className="sm-frame" style={{ width: width === "mobile" ? 375 : "100%", colorScheme: scheme, background: scheme === "dark" ? "#111" : "#fff" }} />}
+							{preview && tab === "text" && <pre className="sm-textver">{preview.text}</pre>}
+							{preview && <p className="sm-sub">Mit Beispieldaten · {(preview.bytes / 1024).toFixed(1).replace(".", ",")} KB · Gmail kürzt Mails ab 102 KB</p>}
 						</div>
-						{preview && (
-							<div className="sm-inbox">
-								<strong>{preview.subject}</strong>
-								<span className="sm-sub">{preview.preheader}</span>
-							</div>
-						)}
-						{previewNote && <p className="sm-notice sm-notice--warn">{previewNote}</p>}
-						{preview && tab === "html" && <iframe title="Vorschau der Mail" sandbox="" srcDoc={preview.html} className="sm-frame" style={{ width: width === "mobile" ? 375 : "100%", colorScheme: scheme, background: scheme === "dark" ? "#111" : "#fff" }} />}
-						{preview && tab === "text" && <pre className="sm-textver">{preview.text}</pre>}
-						{preview && <p className="sm-sub">Mit Beispieldaten · {(preview.bytes / 1024).toFixed(1).replace(".", ",")} KB · Gmail kürzt Mails ab 102 KB</p>}
-					</div>
-					<Placeholders vars={vars} undt={state.undt} onInsert={(n) => target.current?.insert(n)} />
+						<Placeholders vars={vars} undt={state.undt} onInsert={(n) => target.current?.insert(n)} />
+					</>
+				}
+			>
+				<div className="sm-card">
+					<label className="sm-field">
+						<span className="sm-field-label">Betreff</span>
+						<PlainField value={draft.betreff} invalid={at("betreff").length > 0} onChange={(betreff) => setDraft({ ...draft, betreff })} />
+						{at("betreff").map((i, n) => (
+							<small key={n} className="sm-err">
+								{i.message}
+							</small>
+						))}
+					</label>
+					<label className="sm-field">
+						<span className="sm-field-label">Vorschautext (erscheint im Postfach neben dem Betreff)</span>
+						<PlainField value={draft.vorschau ?? ""} invalid={at("vorschau").length > 0} onChange={(vorschau) => setDraft({ ...draft, vorschau })} />
+						{at("vorschau").map((i, n) => (
+							<small key={n} className="sm-err">
+								{i.message}
+							</small>
+						))}
+					</label>
 				</div>
-			</div>
+
+				{topIssues.filter((i) => i.at !== "betreff" && i.at !== "vorschau").length > 0 && (
+					<div className="sm-notice sm-notice--error">
+						{topIssues
+							.filter((i) => i.at !== "betreff" && i.at !== "vorschau")
+							.map((i, n) => (
+								<span key={n}>{i.message}</span>
+							))}
+					</div>
+				)}
+
+				<BlockList blocks={draft.bloecke} onChange={(bloecke: Block[]) => setDraft({ ...draft, bloecke })} issues={issues} vars={vars} required={state.bausteine} types={state.editorTypes as never} />
+
+				{!same(draft, state.standard) && !state.custom && <p className="sm-sub">Beim Speichern entsteht eine eigene Fassung. Der Standardtext bleibt erhalten und lässt sich jederzeit zurückholen.</p>}
+
+				<div ref={versionsRef} style={{ scrollMarginTop: 120 }}>
+					<Versions state={state} busy={busy !== null} onLoad={loadVersion} onRestore={restore} />
+				</div>
+			</MainAside>
 		</TargetContext.Provider>
 	);
 }
@@ -338,20 +332,17 @@ function StatusChips({ state }: { state: MailEditorState }) {
 function Placeholders({ vars, undt, onInsert }: { vars: Variable[]; undt: { name: string; beispiel: string }[]; onInsert: (name: string) => void }) {
 	const [q, setQ] = React.useState("");
 	return (
-		<div className="sm-card">
-			<h3>Platzhalter</h3>
-			<p className="sm-sub">In ein Feld klicken, dann hier einen Platzhalter wählen, oder ihn kopieren. Beim Versand steht dort der echte Wert.</p>
+		<Card title="Platzhalter" info={<p>In ein Feld klicken, dann hier einen Platzhalter wählen, oder ihn kopieren. Beim Versand steht dort der echte Wert.</p>} infoLabel="Mehr zu den Platzhaltern">
 			<input className="sm-input" type="search" placeholder="Filtern" aria-label="Platzhalter filtern" value={q} onChange={(e) => setQ(e.target.value)} />
 			<PlaceholderRows vars={vars} undt={undt} onInsert={onInsert} filter={q} />
-		</div>
+		</Card>
 	);
 }
 
 function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; busy: boolean; onLoad: (v: number) => void; onRestore: (v: number) => void }) {
 	const current = state.custom?.version ?? null;
 	return (
-		<div className="sm-card">
-			<h3>Versionen</h3>
+		<Card title="Versionen" intro={state.versions.length ? "Jede Speicherung legt eine Version an; die letzten 50 bleiben." : undefined}>
 			{state.versions.length === 0 ? (
 				<p className="sm-sub">Noch keine Änderungen. Jede Speicherung legt eine Version an (die letzten 50 bleiben).</p>
 			) : (
@@ -371,14 +362,14 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 								{v.changes.join(", ") || "ohne Änderung"}
 								<span className="sm-row" style={{ marginTop: 6 }}>
 									{!v.standard && (
-										<button type="button" className="sm-btn sm-btn--sm" disabled={busy} onClick={() => onLoad(v.version)}>
+										<Button size="sm" disabled={busy} onClick={() => onLoad(v.version)}>
 											In Editor laden
-										</button>
+										</Button>
 									)}
 									{v.version !== current && (
-										<button type="button" className="sm-btn sm-btn--sm" disabled={busy} onClick={() => onRestore(v.version)}>
+										<Button size="sm" icon="refresh" disabled={busy} onClick={() => onRestore(v.version)}>
 											{!v.standard ? "Wiederherstellen" : "Standard wiederherstellen"}
-										</button>
+										</Button>
 									)}
 								</span>
 							</span>
@@ -386,6 +377,6 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 					))}
 				</ul>
 			)}
-		</div>
+		</Card>
 	);
 }

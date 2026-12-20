@@ -1,20 +1,16 @@
 /** Zusätzliche Stile der Seite „E-Mails“ (Präfix sm-, Variablen aus ADMIN_CSS) */
 export const EDITOR_CSS = `
 .sm-stack{display:flex;flex-direction:column;gap:12px}
-.sm-link-btn{background:none;border:0;padding:0;color:var(--sm-brand);font:inherit;cursor:pointer;align-self:flex-start}
-.sm-link-btn:hover{text-decoration:underline}
 .sm-pm{display:grid;gap:10px}
 .sm-pm-item{border:1px solid var(--sm-line);border-radius:10px;padding:10px 12px;display:grid;gap:10px}
-.sm-pm-item .sm-link-btn{color:inherit;text-align:left}
+.sm-pm-toggle{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sm-pm-toggle:hover{background:var(--sm-fill)}
+.sm-pm-toggle svg{flex:none;color:var(--sm-sub)}
 .sm-pm-edit{display:grid;gap:12px;padding-top:6px;border-top:1px solid var(--sm-line)}
 .sm-pm select,.sm-pm input[type=number]{min-height:36px}
 .sm-field-label{font-weight:500;font-size:13px}
 .sm-input--sm{min-height:30px;padding:3px 8px;font-size:13px;width:auto}
 textarea.sm-input{resize:vertical;min-height:60px}
-.sm-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,480px);gap:16px;align-items:start}
-.sm-editor-side{position:sticky;top:96px;max-height:calc(100vh - 120px);overflow:auto}
-@container edamain (max-width:900px){.sm-editor{grid-template-columns:minmax(0,1fr)}.sm-editor-side{position:static;max-height:none}}
-@media (max-width:1100px){.sm:not(.eda) .sm-editor{grid-template-columns:1fr}.sm:not(.eda) .sm-editor-side{position:static;max-height:none}}
 .sm-editor-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .sm-anrede{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sm-art{display:inline-flex;vertical-align:-3px;margin-right:6px;color:var(--sm-sub)}
@@ -35,7 +31,7 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-grip:active{cursor:grabbing}
 .sm-danger{color:var(--sm-danger)}
 .sm-add-wrap{display:flex;justify-content:center}
-.sm-add{display:inline-flex;align-items:center;gap:4px;border:1px dashed transparent;background:none;color:var(--sm-sub);font:inherit;font-size:12px;padding:2px 10px;border-radius:999px;cursor:pointer;opacity:.55}
+.sm-add{display:inline-flex;align-items:center;gap:4px;border:1px dashed var(--sm-line);background:none;color:var(--sm-sub);font:inherit;font-size:12px;padding:2px 10px;border-radius:999px;cursor:pointer;opacity:.55}
 .sm-add:hover,.sm-add:focus-visible,.sm-add[aria-expanded=true]{opacity:1;border-color:var(--sm-line);color:var(--sm-brand)}
 .sm-cond-wrap{flex:0 1 auto;min-width:0;max-width:260px}
 .sm-cond-btn{max-width:100%;min-width:0;font-weight:400}

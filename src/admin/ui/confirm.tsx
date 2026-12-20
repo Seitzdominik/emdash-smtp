@@ -11,6 +11,7 @@
  *   dann offen bleibt. Schließen nach Erfolg ist Sache des Aufrufers (oder `useConfirm`).
  */
 import * as React from "react";
+import { buttonClass } from "./button";
 
 export interface ConfirmOptions {
 	title: string;
@@ -158,10 +159,10 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 					</p>
 				)}
 				<div className="eda-confirm__actions">
-					<button ref={cancel} type="button" className="eda-btn" disabled={locked} onClick={props.onCancel}>
+					<button ref={cancel} type="button" className={buttonClass("secondary")} disabled={locked} onClick={props.onCancel}>
 						{props.cancelLabel ?? "Abbrechen"}
 					</button>
-					<button type="submit" className={`eda-btn ${props.tone === "danger" ? "eda-btn--danger-solid" : "eda-btn--primary"}`} disabled={!ready} aria-busy={locked || undefined}>
+					<button type="submit" className={buttonClass(props.tone === "danger" ? "danger" : "primary")} disabled={!ready} aria-busy={locked || undefined}>
 						{locked ? `${props.confirmLabel} …` : props.confirmLabel}
 					</button>
 				</div>

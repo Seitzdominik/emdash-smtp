@@ -13,7 +13,7 @@ import { PLUGIN_ID } from "../../meta";
 import type { ProductEmails } from "../../templates/product";
 import type { Anrede, Block, MailContent } from "../../templates/types";
 import { ADMIN_CSS } from "../styles";
-import { Segmented, UI_CSS } from "../ui";
+import { Segmented, UI_CSS, buttonClass } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
@@ -116,7 +116,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 				<p className="sm-sub">Texte für die {info?.mail.titel ?? "Bestellbestätigung"}, wenn dieses Produkt bestellt wird.</p>
 			</div>
 			{!open && (
-				<button type="button" className="sm-btn sm-btn--sm" onClick={() => setOpen(true)}>
+				<button type="button" className={buttonClass("secondary", "sm")} onClick={() => setOpen(true)}>
 					Bearbeiten
 				</button>
 			)}
@@ -219,16 +219,16 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 					</details>
 
 					<div className="sm-row">
-						<button type="button" className="sm-btn sm-btn--sm" onClick={() => setShowPreview(!showPreview)} aria-expanded={showPreview}>
+						<button type="button" className={buttonClass("secondary", "sm")} onClick={() => setShowPreview(!showPreview)} aria-expanded={showPreview}>
 							{showPreview ? "Vorschau ausblenden" : "Vorschau"}
 						</button>
-						<button type="button" className="sm-btn sm-btn--chip" aria-pressed={!mitWeiteren} onClick={() => setMitWeiteren(false)}>
+						<button type="button" className={buttonClass("secondary", "sm")} aria-pressed={!mitWeiteren} onClick={() => setMitWeiteren(false)}>
 							Nur dieses Produkt
 						</button>
-						<button type="button" className="sm-btn sm-btn--chip" aria-pressed={mitWeiteren} onClick={() => setMitWeiteren(true)}>
+						<button type="button" className={buttonClass("secondary", "sm")} aria-pressed={mitWeiteren} onClick={() => setMitWeiteren(true)}>
 							Mit weiteren Produkten
 						</button>
-						<button type="button" className="sm-btn sm-btn--sm" disabled={busy || issues.length > 0} onClick={test}>
+						<button type="button" className={buttonClass("secondary", "sm")} disabled={busy || issues.length > 0} onClick={test}>
 							{busy ? "Sende …" : "Testmail an mich"}
 						</button>
 					</div>

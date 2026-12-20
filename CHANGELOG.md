@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.5.0 (2026-12-20)
+
+Die sechs Muster des UI-Leitfadens (Version 2, § 11) als Bausteine in `src/admin/ui/`. Commerce übernimmt sie
+danach unverändert. Das Mail-Plugin stellt selbst auf sie um.
+
+**Neue bzw. geänderte Bausteine**
+
+- **`MainAside`** (§ 11.1): Hauptteil und Seitenspalte im Verhältnis 3:1. Die Seitenspalte ist mindestens 260 px
+  breit und sticky unter der Kopfzeile. Ist das Plugin schmaler als etwa 1100 px (Container `eda`), rutscht sie
+  unter den Hauptteil. Mit `asideWidth` bekommt sie eine eigene Breite (Mail-Vorschau), mit `scroll` wird sie
+  höchstens fensterhoch und scrollt selbst.
+- **`Button`** mit festen Stufen (§ 11.3): `primary` und `danger` gefüllt, `secondary` als Outline (Standard), `link`
+  nur für Verweise, `icon` als Outline mit Pflicht-`label` (wird aria-label und Tooltip). Mit `href` entsteht ein
+  Link. `busy` sperrt den Knopf und setzt aria-busy. `buttonClass()` liefert die Klassen für eigene Elemente.
+  Reine Textknöpfe und `eda-btn--ghost` gibt es nicht mehr. `eda-btn--danger` ist jetzt rot gefüllt (bisher
+  `--danger-solid`). Die Format-Leiste im Texteditor hat eigene Knöpfe ohne Rahmen.
+- **`PageHeader` mit Aktions-Slots** (§ 11.2): `primary` (mit `tone: "danger"` rot), bis zu zwei `secondary`, `menu`
+  („…“) und `extra` (z. B. ein Schalter Test | Live). Weitere sekundäre Aktionen wandern vorne ins Menü. Die
+  Aktionen können Formulare absenden (`type`, `form`). Das freie `actions` entfällt.
+- **`Chip` klickbar** (§ 11.2): mit `onClick` ein Knopf, mit `href` ein Link, mit Pfeil und sichtbarem Fokus. Mit
+  `label` steht das Ziel im Tooltip und für Screenreader.
+- **`InfoButton`** (§ 11.4): i im Kreis, öffnet ein Popover. Per Tastatur erreichbar: Der Fokus springt ins
+  Popover, Escape und Klick daneben schließen, danach kehrt der Fokus zum Knopf zurück. Der Knopf hat
+  aria-expanded und aria-controls. `Card` und `SectionHead` haben dafür `info`. Geprüft unter dem
+  Tailwind-Preflight.
+- **`ListToolbar`** (§ 11.5): Suche, Filter-Chips (Umschalter oder Auswahlmenü, mit × entfernbar), Sortierung und
+  Anzahl. `useListHash`, `readListState` und `writeListState` halten Suche, Filter und Sortierung im Hash (`q`,
+  `sort`, `f-<key>`, optional mit Präfix). Andere Teile des Hashs bleiben dabei stehen. Ungültige Werte werden
+  verworfen.
+- **`ListRow`** mit festem Raster: 12 px oben und unten, 16 px seitlich, Mindesthöhe 56 px. Weitere Spalten kommen
+  über `cells`, das Spalten-Template über `columns` an `ListGroup`, `ListSubgroup`, `ListCard` oder der Zeile
+  selbst. Am Ende steht ein Stift oder (`end="open"`) ein Pfeil. Die Zeile kann auch ein Link sein. Die
+  Gruppenüberschrift steht bündig zur ersten Spalte. Neu ist `ListEmpty` für den leeren Zustand: ein Satz und
+  optional ein Knopf.
+- **`ActionRow` und `ActionList`** (§ 11.6): Klickzeile mit Icon in Art und Farbe, einem Satz, einer grauen
+  Meta-Zeile und Pfeil. Die ganze Zeile ist ein Knopf bzw. Link, ohne Knöpfe darin. Dazu `Progress` (z. B.
+  „Bereit für den Livebetrieb 9/16“) und `sortByTone` (rot vor gelb). `StatusList` baut darauf auf.
+- **`Card`** mit Titelleiste: Titel mit Info-Knopf, höchstens ein Satz darunter, Aktionen rechts. Die Card kann
+  auch ein `<form>` sein.
+- Icons `search` und `arrowRight`. Popover vergeben `aria-controls` und können den Fokus aufs Fenster selbst legen.
+
+**Mail-Plugin**
+
+- Dashboard mit Seitenspalte: links Zahlen, Grafik und Abkürzungen, rechts „Zu erledigen“ (rot vor gelb, jede
+  Zeile führt zur Lösung) mit „Bereit für den Versand“ (Versand eingerichtet, in EmDash gewählt, Testmail
+  erfolgreich).
+- „Versand aktiv“ in der Kopfzeile ist für Admins klickbar und führt zu Versand.
+- E-Mails mit Werkzeugleiste: Suche sowie Chips für Herkunft und „angepasst“, alles im Hash. Lesezeichen und
+  Neuladen behalten die Filter. Der leere Zustand hat „Filter zurücksetzen“.
+- Geplant: Status-Filter als Chip (im Hash) statt eigener Knopfleiste.
+- Einstellungen, Versand, Geplant und Protokoll: Cards in voller Breite, Aktionen in der Kopfzeile bzw. in der
+  Titelleiste der Card. „Zugangsdaten im Admin entfernen“ steht im Menü der Kopfzeile. Die doppelte „Testmail
+  senden“ oben entfällt.
+- Lange Erklärungen stehen hinter Info-Knöpfen, unter Überschriften höchstens ein Satz.
+- Editor: Die Vorschau ist die Seitenspalte (`MainAside`). Speichern ist primär, Verwerfen und Testmail sind
+  sekundär, der Rest steht im Menü.
+- Alle Knöpfe folgen den Stufen.
+- Behoben: Bei Versand lag der Bestätigungsdialog im Formular der Zugangsdaten (verschachteltes `<form>`).
+
+Tests mit happy-dom für Tastatur und Fokus (Info-Knopf, Klickzeile, Filter-Menü), den Hash-Helfer und die Stufen.
+Ein Test stellt sicher, dass keine alten Textknöpfe zurückkommen.
+
 ## 0.4.1 (2026-12-20)
 
 Nachtrag an den Bausteinen in `src/admin/ui/`, die Commerce unverändert übernimmt.

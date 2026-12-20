@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import type { Span } from "../../templates/types";
-import { Toolbar, type IconName } from "../ui";
+import { Toolbar, type IconName, buttonClass } from "../ui";
 
 /**
  * Auszeichnungen, die der Editor kennt. Eine weitere (z. B. unterstrichen) braucht hier einen Eintrag, das Feld in
@@ -314,13 +314,13 @@ export function RichText(props: { value: Span[]; onChange: (v: Span[]) => void; 
 			{linkOpen && (
 				<div className="sm-row sm-rt-link">
 					<input className="sm-input" style={{ flex: "1 1 220px" }} value={linkValue} aria-label="Linkadresse" onChange={(e) => setLinkValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), applyLink(linkValue.trim() || null))} autoFocus />
-					<button type="button" className="sm-btn sm-btn--sm" onClick={() => applyLink(linkValue.trim() || null)}>
+					<button type="button" className={buttonClass("secondary", "sm")} onClick={() => applyLink(linkValue.trim() || null)}>
 						Übernehmen
 					</button>
-					<button type="button" className="sm-btn sm-btn--sm" onClick={() => applyLink(null)}>
+					<button type="button" className={buttonClass("secondary", "sm")} onClick={() => applyLink(null)}>
 						Link entfernen
 					</button>
-					<button type="button" className="sm-btn sm-btn--sm" onClick={() => setLinkOpen(false)}>
+					<button type="button" className={buttonClass("secondary", "sm")} onClick={() => setLinkOpen(false)}>
 						Abbrechen
 					</button>
 				</div>

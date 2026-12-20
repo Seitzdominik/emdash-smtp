@@ -1,8 +1,9 @@
 /**
- * Dashboard-Bausteine (UI-Leitfaden §3): Statusliste mit Weg zur Lösung, Kennzahlen, Balkendiagramm,
+ * Dashboard-Bausteine (UI-Leitfaden §3, § 11.6): Statusliste aus Klickzeilen, Kennzahlen, Balkendiagramm,
  * Abkürzungs-Cards. Ohne Abhängigkeit zum Plugin; das Diagramm ist reines SVG mit Tabelle für Screenreader.
  */
 import * as React from "react";
+import { ActionList, sortByTone } from "./actions";
 import { Icon, type IconName } from "./icons";
 
 export type Tone = "ok" | "warn" | "error";
@@ -11,40 +12,18 @@ export interface StatusItem {
 	tone: Tone;
 	title: string;
 	text?: React.ReactNode;
+	/** Wohin die Zeile führt; die ganze Zeile ist dann klickbar (ab 0.5.0 ohne eigenen Knopf) */
 	action?: { label: string; onClick?: () => void; href?: string };
 }
 
-const TONE_ICON: Record<Tone, IconName> = { ok: "check", warn: "alert", error: "alert" };
-const TONE_LABEL: Record<Tone, string> = { ok: "In Ordnung", warn: "Sollte erledigt werden", error: "Blockiert den Betrieb" };
-
-export function StatusList({ items }: { items: StatusItem[] }) {
+/** Statusliste, ab 0.5.0 aus Klickzeilen (ActionRow): rot vor gelb, die ganze Zeile führt zur Lösung */
+export function StatusList({ items, progress, empty }: { items: StatusItem[]; progress?: { done: number; total: number; label: string }; empty?: React.ReactNode }) {
 	return (
-		<ul className="eda-statuslist">
-			{items.map((s, i) => (
-				<li key={`${s.title}-${i}`} className={`eda-statuslist__item eda-statuslist__item--${s.tone}`}>
-					<span className="eda-statuslist__icon" title={TONE_LABEL[s.tone]}>
-						<Icon name={TONE_ICON[s.tone]} size={16} />
-						<span className="eda-sr">{TONE_LABEL[s.tone]}:</span>
-					</span>
-					<span className="eda-statuslist__text">
-						<strong>{s.title}</strong>
-						{s.text && <span>{s.text}</span>}
-					</span>
-					{s.action &&
-						(s.action.href ? (
-							<a className="eda-btn eda-btn--sm" href={s.action.href}>
-								{s.action.label}
-								<Icon name="chevronRight" size={14} />
-							</a>
-						) : (
-							<button type="button" className="eda-btn eda-btn--sm" onClick={s.action.onClick}>
-								{s.action.label}
-								<Icon name="chevronRight" size={14} />
-							</button>
-						))}
-				</li>
-			))}
-		</ul>
+		<ActionList
+			progress={progress}
+			empty={empty}
+			items={sortByTone(items).map((s) => ({ tone: s.tone, title: s.title, meta: s.text, onClick: s.action?.onClick, href: s.action?.href, actionLabel: s.action?.label }))}
+		/>
 	);
 }
 

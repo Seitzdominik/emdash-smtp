@@ -18,7 +18,12 @@ export function rootCrumb(go: SectionProps["go"]): Crumb {
 	return { label: "E-Mails", onClick: () => go({ section: "dashboard" }) };
 }
 
-/** Status des Versands in der Kopfzeile */
-export function sendStatus(dash: DashboardState): React.ReactNode {
-	return dash.setup.ready ? createElement(Chip, { tone: "ok", children: "Versand aktiv" }) : createElement(Chip, { tone: "error", children: "Versand nicht eingerichtet" });
+/**
+ * Status des Versands in der Kopfzeile. Für Admins klickbar (§ 11.2): führt zu Versand, wo man ihn ändert.
+ * Redakteur:innen sehen Versand nicht, für sie bleibt es eine Anzeige.
+ */
+export function sendStatus(dash: DashboardState, go?: SectionProps["go"]): React.ReactNode {
+	const ready = dash.setup.ready;
+	const onClick = go && dash.isAdmin ? () => go({ section: "versand" }) : undefined;
+	return createElement(Chip, { tone: ready ? "ok" : "error", onClick, label: onClick ? "Zum Versand" : undefined, children: ready ? "Versand aktiv" : "Versand nicht eingerichtet" });
 }

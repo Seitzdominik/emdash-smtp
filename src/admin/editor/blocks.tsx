@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import type { Block, NoticeTone, Span } from "../../templates/types";
-import { Icon, IconPicker, Popover, Segmented, type IconName } from "../ui";
+import { Icon, IconPicker, Popover, Segmented, type IconName, buttonClass } from "../ui";
 import { PlainField, RichText } from "./richtext";
 import { MediaPicker } from "./media";
 
@@ -135,7 +135,7 @@ function Condition({ block, vars, onChange }: { block: Block; vars: Variable[]; 
 			align="end"
 			wrapClassName="sm-cond-wrap"
 			trigger={(t) => (
-				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="dialog" className={`eda-btn eda-btn--sm eda-btn--ghost sm-cond-btn${when ? " is-on" : ""}`} onClick={t.toggle} aria-label={`Anzeigen: ${conditionLabel(block.when, options)}`} title={`Anzeigen: ${conditionLabel(block.when, options)}`}>
+				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="dialog" className={buttonClass("secondary", "sm", `sm-cond-btn${when ? " is-on" : ""}`)} onClick={t.toggle} aria-label={`Anzeigen: ${conditionLabel(block.when, options)}`} title={`Anzeigen: ${conditionLabel(block.when, options)}`}>
 					<Icon name="eye" size={14} />
 					<span className="sm-cond-text">{conditionLabel(block.when, options)}</span>
 					<Icon name="chevronDown" size={14} />
@@ -206,12 +206,12 @@ function SpanList({ items, onChange, label }: { items: Span[][]; onChange: (v: S
 					<div style={{ flex: 1, minWidth: 0 }}>
 						<RichText singleLine ariaLabel={`${label} ${i + 1}`} value={it} onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))} />
 					</div>
-					<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" style={{ marginTop: 34 }} title="Punkt entfernen" aria-label={`${label} ${i + 1} entfernen`} disabled={items.length < 2} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+					<button type="button" className={buttonClass("icon", "sm")} style={{ marginTop: 34 }} title="Punkt entfernen" aria-label={`${label} ${i + 1} entfernen`} disabled={items.length < 2} onClick={() => onChange(items.filter((_, j) => j !== i))}>
 						<Icon name="trash" size={16} />
 					</button>
 				</div>
 			))}
-			<button type="button" className="eda-btn eda-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange([...items, [{ text: "" }]])}>
+			<button type="button" className={buttonClass("secondary", "sm")} style={{ alignSelf: "flex-start" }} onClick={() => onChange([...items, [{ text: "" }]])}>
 				<Icon name="plus" size={14} />
 				Punkt
 			</button>
@@ -294,12 +294,12 @@ function BlockFields({ block, onChange, issues, prefix, vars }: { block: Block; 
 								<PlainField ariaLabel={`Schritt ${i + 1}: Titel`} value={s.title} placeholder="Titel" invalid={at(`items[${i}].title`).length > 0} onChange={(title) => onChange({ ...block, items: block.items.map((x, j) => (j === i ? { ...x, title } : x)) })} />
 								<RichText ariaLabel={`Schritt ${i + 1}: Text`} value={s.content} onChange={(content) => onChange({ ...block, items: block.items.map((x, j) => (j === i ? { ...x, content } : x)) })} />
 							</div>
-							<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" title="Schritt entfernen" aria-label={`Schritt ${i + 1} entfernen`} disabled={block.items.length < 2} onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}>
+							<button type="button" className={buttonClass("icon", "sm")} title="Schritt entfernen" aria-label={`Schritt ${i + 1} entfernen`} disabled={block.items.length < 2} onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}>
 								<Icon name="trash" size={16} />
 							</button>
 						</div>
 					))}
-					<button type="button" className="eda-btn eda-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...block, items: [...block.items, { title: "", content: [{ text: "" }] }] })}>
+					<button type="button" className={buttonClass("secondary", "sm")} style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...block, items: [...block.items, { title: "", content: [{ text: "" }] }] })}>
 						<Icon name="plus" size={14} />
 						Schritt
 					</button>
@@ -433,14 +433,14 @@ export function BlockList(props: {
 								{locked && <span className="eda-chip eda-chip--mini">gesperrt</span>}
 								<span style={{ flex: 1 }} />
 								{!locked && <Condition block={b} vars={props.vars} onChange={(x) => update(i, x)} />}
-								<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" title="Nach oben" aria-label={`${title(b)} nach oben`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+								<button type="button" className={buttonClass("icon", "sm")} title="Nach oben" aria-label={`${title(b)} nach oben`} disabled={i === 0} onClick={() => move(i, i - 1)}>
 									<Icon name="arrowUp" size={16} />
 								</button>
-								<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" title="Nach unten" aria-label={`${title(b)} nach unten`} disabled={i === blocks.length - 1} onClick={() => move(i, i + 1)}>
+								<button type="button" className={buttonClass("icon", "sm")} title="Nach unten" aria-label={`${title(b)} nach unten`} disabled={i === blocks.length - 1} onClick={() => move(i, i + 1)}>
 									<Icon name="arrowDown" size={16} />
 								</button>
 								{!locked && (
-									<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost sm-danger" title="Baustein löschen" aria-label={`${title(b)} löschen`} onClick={() => remove(i)}>
+									<button type="button" className={buttonClass("icon", "sm", "sm-danger")} title="Baustein löschen" aria-label={`${title(b)} löschen`} onClick={() => remove(i)}>
 										<Icon name="trash" size={16} />
 									</button>
 								)}

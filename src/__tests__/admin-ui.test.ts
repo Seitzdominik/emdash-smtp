@@ -181,7 +181,8 @@ describe("Bausteine: Tastatur und Screenreader", () => {
 
 	it("Listenzeile ist ein Knopf mit Text zur Art und Stift", () => {
 		const out = html(h("ul", null, h(ListRow, { icon: "rechnung", iconLabel: "Rechnung & Beleg", title: "Rechnung", sub: "an Kund:innen", onClick: () => {}, actionLabel: "bearbeiten" })));
-		expect(out).toMatch(/^<ul><li><button type="button" class="eda-row" aria-label="Rechnung: bearbeiten">/);
+		expect(out).toMatch(/^<ul><li><button type="button" class="eda-row">/);
+		expect(out).toContain('<span class="eda-sr">: bearbeiten</span>');
 		expect(out).toContain('<span class="eda-sr">Rechnung &amp; Beleg</span>');
 		expect(out).toContain("eda-row__edit");
 	});
@@ -219,7 +220,7 @@ describe("Bausteine: Tastatur und Screenreader", () => {
 
 	it("Status mit Text statt nur Farbe; Diagramm mit Tabelle", () => {
 		const st = html(h(StatusList, { items: [{ tone: "error", title: "Versand nicht eingerichtet" }] }));
-		expect(st).toContain('<span class="eda-sr">Blockiert den Betrieb:</span>');
+		expect(st).toContain('<span class="eda-sr">Blockiert den Betrieb: </span>');
 		const chart = html(h(BarChart, { title: "Mails pro Tag", series: ["versendet", "fehlgeschlagen"], data: [{ label: "Montag", short: "1.12.", values: [3, 1] }] }));
 		expect(chart).toContain('role="img" aria-label="Mails pro Tag"');
 		expect(chart).toContain("<caption>Mails pro Tag</caption>");
@@ -278,7 +279,7 @@ describe("Bestätigungsdialog (0.4.1)", () => {
 		expect(out).toContain(`<h2 id="${id}" class="eda-confirm__title">Rechnung stornieren?</h2>`);
 		expect(out).toContain("Zur Bestätigung <strong>2026-00013</strong> eingeben");
 		expect(out).toMatch(/<label class="eda-confirm__word">.*<input/);
-		expect(out).toMatch(/<button type="submit" class="eda-btn eda-btn--danger-solid" disabled="">Stornieren<\/button>/);
+		expect(out).toMatch(/<button type="submit" class="eda-btn eda-btn--danger" disabled="">Stornieren<\/button>/);
 		expect(out).toContain(">Abbrechen</button>");
 	});
 
@@ -288,7 +289,7 @@ describe("Bestätigungsdialog (0.4.1)", () => {
 		expect(frei).not.toContain("<input");
 		const fehler = html(h(ConfirmDialog, { open: true, title: "X", confirmLabel: "OK", error: "Server nicht erreichbar", busy: true, onConfirm: () => {}, onCancel: () => {} }));
 		expect(fehler).toContain('<p class="eda-confirm__error" role="alert">Server nicht erreichbar</p>');
-		expect(fehler).toMatch(/<button type="button" class="eda-btn" disabled="">Abbrechen/);
+		expect(fehler).toMatch(/<button type="button" class="eda-btn eda-btn--secondary" disabled="">Abbrechen/);
 		expect(fehler).toMatch(/disabled="" aria-busy="true">OK …/);
 	});
 

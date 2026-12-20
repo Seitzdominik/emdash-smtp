@@ -10,7 +10,7 @@ import { PORT_LABELS, PORTS, presetFor, type Preset } from "../../engine/presets
 import { PLUGIN_ID } from "../../meta";
 import type { AdminState } from "../../plugin";
 import { dateTime, EMAIL_RE, errorText, post, seconds } from "../api";
-import { Icon, PageHeader, SectionHead, useConfirm } from "../ui";
+import { Button, Card, InfoButton, PageHeader, SectionHead, useConfirm } from "../ui";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 const FORM_ID = "sm-versand-form";
@@ -115,20 +115,9 @@ export function VersandSection({ go, dash, reloadDash, intro }: SectionProps) {
 						title="Versand"
 						status={sendStatus(dash)}
 						dirty={p.dirty}
-						actions={
-							<>
-								<button type="submit" form={TEST_FORM_ID} className="eda-btn" disabled={!state.active.ready}>
-									<Icon name="send" size={16} />
-									Testmail senden
-								</button>
-								<button type="button" className="eda-btn" disabled={!p.dirty || p.busy} onClick={p.reset}>
-									Verwerfen
-								</button>
-								<button type="submit" form={FORM_ID} className="eda-btn eda-btn--primary" disabled={p.busy || !p.canSave || !p.dirty}>
-									{p.busy ? "Speichert …" : "Speichern"}
-								</button>
-							</>
-						}
+						primary={{ label: "Speichern", type: "submit", form: FORM_ID, disabled: !p.canSave || !p.dirty, busy: p.busy, busyText: "Speichert …" }}
+						secondary={[{ label: "Verwerfen", onClick: p.reset, disabled: !p.dirty || p.busy }]}
+						menu={p.remove ? [{ label: "Zugangsdaten im Admin entfernen", icon: "trash", danger: true, disabled: p.busy, onSelect: p.remove }] : undefined}
 					/>
 				)}
 			/>
@@ -176,6 +165,8 @@ interface HeaderProps {
 	busy: boolean;
 	canSave: boolean;
 	reset: () => void;
+	/** Zugangsdaten im Admin entfernen (nur wenn welche gespeichert sind) */
+	remove?: () => void;
 }
 
 function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSaved: (s: AdminState) => void; header: (p: HeaderProps) => React.ReactNode }) {
@@ -268,13 +259,11 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 				: "Wird verschlüsselt gespeichert und nie wieder angezeigt.";
 
 	return (
-		<form id={FORM_ID} className="sm-card" onSubmit={save} noValidate>
-			{confirmDialog}
-			{header({ dirty, busy, canSave, reset })}
-			<div className="sm-between">
-				<h3>Zugangsdaten</h3>
-				{admin && <span className="sm-sub">Zuletzt geändert {dateTime(admin.updatedAt)}{admin.updatedBy ? ` von ${admin.updatedBy}` : ""}</span>}
-			</div>
+		<>
+		{/* Dialog außerhalb des Formulars: er hat ein eigenes <form method="dialog"> */}
+		{confirmDialog}
+		<Card as="form" id={FORM_ID} onSubmit={save} noValidate title="Zugangsdaten" intro={admin ? `Zuletzt geändert ${dateTime(admin.updatedAt)}${admin.updatedBy ? ` von ${admin.updatedBy}` : ""}.` : "Server und Anmeldung deines Postfachs."}>
+			{header({ dirty, busy, canSave, reset, remove: admin ? () => void remove() : undefined })}
 
 			<SourceInfo state={state} />
 
@@ -284,17 +273,24 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 				</div>
 			)}
 
-			<div className="sm-field">
-				<label>Vorlage</label>
+			<div className="sm-field" role="group" aria-labelledby="sm-vorlage">
+				<span className="sm-row" style={{ gap: 4 }}>
+					<span id="sm-vorlage" className="eda-label">
+						Vorlage
+					</span>
+					<InfoButton label="Mehr zu den Vorlagen" title="Vorlagen">
+						<p>Eine Vorlage füllt Server und Port für verbreitete Anbieter aus. Benutzer und Passwort trägst du selbst ein.</p>
+						<p>{state.microsoftNote}</p>
+					</InfoButton>
+				</span>
 				<div className="sm-row">
 					{state.presets.map((p) => (
-						<button key={p.id} type="button" className="sm-btn sm-btn--chip" aria-pressed={preset?.id === p.id} disabled={!canSave} onClick={() => choose(p)}>
+						<Button key={p.id} size="sm" aria-pressed={preset?.id === p.id} disabled={!canSave} onClick={() => choose(p)}>
 							{p.label}
-						</button>
+						</Button>
 					))}
 				</div>
 				{preset && <div className="sm-notice">{preset.hint}</div>}
-				<small>{state.microsoftNote}</small>
 			</div>
 
 			<div className="sm-grid">
@@ -337,15 +333,8 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 			</div>
 
 			{message && <div className={`sm-notice ${message.ok ? "sm-notice--ok" : "sm-notice--error"}`}>{message.text}</div>}
-
-			<div className="sm-row">
-				{admin && (
-					<button className="sm-btn sm-btn--danger" type="button" disabled={busy} onClick={() => void remove()}>
-						Im Admin entfernen
-					</button>
-				)}
-			</div>
-		</form>
+		</Card>
+		</>
 	);
 }
 
@@ -440,12 +429,15 @@ function TestCard({ state, onDone }: { state: AdminState; onDone: () => Promise<
 
 	const valid = EMAIL_RE.test(to.trim());
 	return (
-		<form id={TEST_FORM_ID} className="sm-card" onSubmit={send} noValidate>
-			<div className="sm-between">
-				<h3>Testmail</h3>
-				<span className="sm-sub">höchstens {state.testLimitPerHour} pro Stunde</span>
-			</div>
-			<p className="sm-sub">Schickt eine kurze Mail mit den aktiven Zugangsdaten ({state.active.source ? SOURCE_LABEL[state.active.source] : "keine"}). Vorher speichern, wenn du etwas geändert hast.</p>
+		<Card
+			as="form"
+			id={TEST_FORM_ID}
+			onSubmit={send}
+			noValidate
+			title="Testmail"
+			intro={`Schickt eine kurze Mail mit den aktiven Zugangsdaten (${state.active.source ? SOURCE_LABEL[state.active.source] : "keine"}).`}
+			info={<p>Vorher speichern, wenn du oben etwas geändert hast; getestet wird der gespeicherte Stand. Höchstens {state.testLimitPerHour} Testmails pro Stunde.</p>}
+		>
 			<div className="sm-row" style={{ alignItems: "flex-end" }}>
 				<div className="sm-field" style={{ flex: "1 1 260px" }}>
 					<label htmlFor={TEST_TO_ID}>Empfänger</label>
@@ -456,12 +448,12 @@ function TestCard({ state, onDone }: { state: AdminState; onDone: () => Promise<
 						</small>
 					)}
 				</div>
-				<button className="sm-btn sm-btn--primary" type="submit" disabled={busy || !valid || !state.active.ready}>
+				<Button variant="primary" icon="send" type="submit" disabled={busy || !valid || !state.active.ready}>
 					{busy ? `Sendet … ${started ? seconds(now - started) : ""}` : "Testmail senden"}
-				</button>
+				</Button>
 			</div>
 			{result && <TestOutcome result={result} />}
-		</form>
+		</Card>
 	);
 }
 

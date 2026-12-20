@@ -4,6 +4,7 @@
  */
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import * as React from "react";
+import { buttonClass } from "../ui";
 
 export interface PickedMedia {
 	url: string;
@@ -36,7 +37,7 @@ export function MediaPicker({ onPick }: { onPick: (m: PickedMedia) => void }) {
 
 	return (
 		<>
-			<button type="button" className="sm-btn sm-btn--sm" onClick={() => setOpen(true)}>
+			<button type="button" className={buttonClass("secondary", "sm")} onClick={() => setOpen(true)}>
 				Mediathek
 			</button>
 			{open && (
@@ -44,7 +45,7 @@ export function MediaPicker({ onPick }: { onPick: (m: PickedMedia) => void }) {
 					<div className="sm-modal-box">
 						<div className="sm-between">
 							<h3>Bild aus der Mediathek</h3>
-							<button type="button" className="sm-btn sm-btn--sm" onClick={() => setOpen(false)} autoFocus>
+							<button type="button" className={buttonClass("secondary", "sm")} onClick={() => setOpen(false)} autoFocus>
 								Schließen
 							</button>
 						</div>

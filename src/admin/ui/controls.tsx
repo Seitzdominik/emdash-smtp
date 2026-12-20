@@ -3,6 +3,7 @@
  * Baustein-Auswahl mit Icons, Format-Leiste, Feld mit Knopf. Ohne Abhängigkeit zum Plugin.
  */
 import * as React from "react";
+import { buttonClass } from "./button";
 import { Icon, type IconName } from "./icons";
 
 // ------------------------------------------------------------------ Speicherstatus
@@ -59,7 +60,7 @@ export function Segmented<T extends string>(props: { label: string; value: T; op
  * zurück zum Knopf.
  */
 export function Popover(props: {
-	trigger: (p: { open: boolean; toggle: () => void; ref: React.Ref<HTMLButtonElement>; "aria-expanded": boolean; "aria-haspopup": "dialog" | "menu" }) => React.ReactNode;
+	trigger: (p: { open: boolean; toggle: () => void; ref: React.Ref<HTMLButtonElement>; "aria-expanded": boolean; "aria-haspopup": "dialog" | "menu"; "aria-controls": string | undefined }) => React.ReactNode;
 	children: (close: () => void) => React.ReactNode;
 	label: string;
 	role?: "dialog" | "menu";
@@ -68,18 +69,22 @@ export function Popover(props: {
 	className?: string;
 	/** Klasse der Hülle um Auslöser und Fenster (z. B. damit sie in einer Flex-Zeile schrumpfen darf) */
 	wrapClassName?: string;
+	/** Fokus beim Öffnen: erstes Bedienelement (Standard) oder das Fenster selbst (reiner Text, Screenreader liest vor) */
+	initialFocus?: "first" | "box";
 }) {
 	const [open, setOpen] = React.useState(false);
 	const btn = React.useRef<HTMLButtonElement>(null);
 	const box = React.useRef<HTMLDivElement>(null);
+	const boxId = `${React.useId()}-pop`;
 	const close = React.useCallback(() => {
 		setOpen(false);
 		requestAnimationFrame(() => btn.current?.focus());
 	}, []);
 	React.useEffect(() => {
 		if (!open) return;
-		const first = box.current?.querySelector<HTMLElement>("button:not(:disabled),select,input,[tabindex='0']");
-		first?.focus();
+		// Erstes Bedienelement; ohne eines (reiner Text, z. B. Info-Knopf) das Fenster selbst, damit Screenreader es vorlesen
+		const first = props.initialFocus === "box" ? null : box.current?.querySelector<HTMLElement>("button:not(:disabled),select,input,a[href],[tabindex='0']");
+		(first ?? box.current)?.focus();
 		const onDown = (e: MouseEvent) => {
 			if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false);
 		};
@@ -95,13 +100,13 @@ export function Popover(props: {
 			document.removeEventListener("mousedown", onDown);
 			document.removeEventListener("keydown", onKey);
 		};
-	}, [open, close]);
+	}, [open, close, props.initialFocus]);
 	const role = props.role ?? "dialog";
 	return (
 		<span className={`eda-pop-wrap${props.wrapClassName ? ` ${props.wrapClassName}` : ""}`}>
-			{props.trigger({ open, toggle: () => setOpen((o) => !o), ref: btn, "aria-expanded": open, "aria-haspopup": role })}
+			{props.trigger({ open, toggle: () => setOpen((o) => !o), ref: btn, "aria-expanded": open, "aria-haspopup": role, "aria-controls": open ? boxId : undefined })}
 			{open && (
-				<div ref={box} className={`eda-pop eda-pop--${props.align ?? "start"}${props.className ? ` ${props.className}` : ""}`} role={role} aria-label={props.label}>
+				<div ref={box} id={boxId} tabIndex={-1} className={`eda-pop eda-pop--${props.align ?? "start"}${props.className ? ` ${props.className}` : ""}`} role={role} aria-label={props.label}>
 					{props.children(close)}
 				</div>
 			)}
@@ -132,7 +137,7 @@ export function MenuButton(props: { label: string; icon?: IconName; text?: strin
 			role="menu"
 			align={props.align ?? "end"}
 			trigger={(t) => (
-				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="menu" className={`eda-btn${props.size === "sm" ? " eda-btn--sm" : ""}${props.text ? "" : " eda-btn--icon"}`} aria-label={props.text ? undefined : props.label} title={props.label} onClick={t.toggle}>
+				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="menu" aria-controls={t["aria-controls"]} className={buttonClass(props.text ? "secondary" : "icon", props.size)} aria-label={props.text ? undefined : props.label} title={props.label} onClick={t.toggle}>
 					<Icon name={props.icon ?? "more"} />
 					{props.text}
 				</button>
@@ -188,7 +193,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
 		setDone(true);
 	};
 	return (
-		<button type="button" className={`eda-btn eda-btn--icon eda-btn--ghost eda-copy${done ? " is-done" : ""}`} aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={() => void copy()}>
+		<button type="button" className={buttonClass("icon", "sm", `eda-copy${done ? " is-done" : ""}`)} aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={() => void copy()}>
 			<Icon name={done ? "check" : "copy"} size={16} />
 			<span className="eda-copy__done" aria-live="polite">
 				{done ? "Kopiert" : ""}
@@ -264,7 +269,7 @@ export function Toolbar({ label, buttons }: { label: string; buttons: ToolbarBut
 				<button
 					key={b.label}
 					type="button"
-					className={`eda-btn eda-btn--icon eda-btn--ghost${b.pressed ? " is-on" : ""}`}
+					className={`eda-toolbar__btn${b.pressed ? " is-on" : ""}`}
 					aria-label={b.label}
 					aria-pressed={b.pressed}
 					title={b.shortcut ? `${b.label} (${b.shortcut})` : b.label}

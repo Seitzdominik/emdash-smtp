@@ -8,8 +8,10 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useConfirm } from "./confirm";
-import { SaveStatus } from "./controls";
+import { Button, type ButtonVariant } from "./button";
+import { MenuButton, SaveStatus, type MenuItem } from "./controls";
 import { Icon, type IconName } from "./icons";
+import { InfoButton } from "./info";
 
 export interface NavItem<T extends string = string> {
 	id: T;
@@ -109,16 +111,58 @@ export interface Crumb {
 	onClick?: () => void;
 }
 
+/** Aktion in der Kopfzeile (§ 11.2). `type`/`form`: Submit eines Formulars auf der Seite. */
+export interface HeaderAction {
+	label: string;
+	onClick?: () => void;
+	href?: string;
+	icon?: IconName;
+	/** Nur bei der primären Aktion: rot gefüllt (Erstatten, Löschen) */
+	tone?: "danger";
+	disabled?: boolean;
+	busy?: boolean;
+	/** Text während `busy`, z. B. „Speichert …“ */
+	busyText?: string;
+	/** Tooltip, z. B. warum die Aktion gesperrt ist */
+	title?: string;
+	type?: "button" | "submit";
+	form?: string;
+}
+
+/** Höchstens zwei sekundäre Aktionen stehen sichtbar; weitere wandern an den Anfang des „…“-Menüs */
+export function splitHeaderActions(secondary: HeaderAction[] = [], menu: MenuItem[] = []): { visible: HeaderAction[]; menu: MenuItem[] } {
+	const extra = secondary.slice(2).map<MenuItem>((a) => ({ label: a.label, icon: a.icon, disabled: a.disabled || a.busy, onSelect: () => (a.href ? window.location.assign(a.href) : a.onClick?.()) }));
+	return { visible: secondary.slice(0, 2), menu: [...extra, ...menu] };
+}
+
+function ActionButton({ a, variant }: { a: HeaderAction; variant: ButtonVariant }) {
+	if (a.href)
+		return (
+			<Button variant={variant} icon={a.icon} href={a.href} title={a.title}>
+				{a.label}
+			</Button>
+		);
+	return (
+		<Button variant={variant} icon={a.icon} type={a.type ?? "button"} form={a.form} disabled={a.disabled} busy={a.busy} busyText={a.busyText} title={a.title} onClick={a.onClick}>
+			{a.label}
+		</Button>
+	);
+}
+
 /**
- * Kopfzeile des aktuellen Bereichs. `dirty` undefined = Bereich speichert nichts (kein Speicherstatus).
+ * Kopfzeile des aktuellen Bereichs (§ 2, § 11.2). Links Breadcrumb (im Detail mit Nummer bzw. Name, nie „Detail“),
+ * Titel und Status (z. B. ein klickbarer <Chip>). Rechts Speicherstatus, `extra` (z. B. Schalter Test | Live), bis
+ * zu zwei sekundäre Aktionen, höchstens eine primäre und das „…“-Menü.
+ * `dirty` undefined = Bereich speichert nichts (kein Speicherstatus).
  */
-export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: React.ReactNode; dirty?: boolean; actions?: React.ReactNode }) {
+export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: React.ReactNode; dirty?: boolean; primary?: HeaderAction; secondary?: HeaderAction[]; menu?: MenuItem[]; menuLabel?: string; extra?: React.ReactNode }) {
 	const ctx = React.useContext(Ctx);
 	const { setDirty } = ctx;
 	React.useEffect(() => {
 		setDirty(Boolean(props.dirty));
 		return () => setDirty(false);
 	}, [props.dirty, setDirty]);
+	const { visible, menu } = splitHeaderActions(props.secondary, props.menu);
 	return (
 		<>
 			{ctx.left &&
@@ -150,7 +194,12 @@ export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: Rea
 				createPortal(
 					<>
 						{props.dirty !== undefined && <SaveStatus dirty={props.dirty} />}
-						{props.actions}
+						{props.extra}
+						{visible.map((a) => (
+							<ActionButton key={a.label} a={a} variant="secondary" />
+						))}
+						{props.primary && <ActionButton a={props.primary} variant={props.primary.tone === "danger" ? "danger" : "primary"} />}
+						{menu.length > 0 && <MenuButton label={props.menuLabel ?? "Weitere Aktionen"} items={menu} />}
 					</>,
 					ctx.right,
 				)}
@@ -158,12 +207,19 @@ export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: Rea
 	);
 }
 
-/** Überschrift des Bereichs mit einem Satz Erklärung */
-export function SectionHead({ title, intro, children }: { title: string; intro?: React.ReactNode; children?: React.ReactNode }) {
+/** Überschrift des Bereichs mit höchstens einem Satz Erklärung; längere Erklärungen über `info` (Info-Knopf) */
+export function SectionHead({ title, intro, info, children }: { title: string; intro?: React.ReactNode; info?: React.ReactNode; children?: React.ReactNode }) {
 	return (
 		<div className="eda-pagehead">
 			<div>
-				<h2>{title}</h2>
+				<div className="eda-pagehead__title">
+					<h2>{title}</h2>
+					{info && (
+						<InfoButton label={`Mehr zu ${title}`} title={title}>
+							{info}
+						</InfoButton>
+					)}
+				</div>
 				{intro && <p>{intro}</p>}
 			</div>
 			{children}
@@ -171,7 +227,30 @@ export function SectionHead({ title, intro, children }: { title: string; intro?:
 	);
 }
 
-/** Status-Marke in der Kopfzeile oder in Listen */
-export function Chip({ tone = "neutral", children }: { tone?: "neutral" | "ok" | "warn" | "error" | "info"; children: React.ReactNode }) {
-	return <span className={`eda-chip eda-chip--${tone}`}>{children}</span>;
+export type ChipTone = "neutral" | "ok" | "warn" | "error" | "info";
+
+/**
+ * Status-Marke (Badge) in der Kopfzeile oder in Listen. Mit `onClick` bzw. `href` klickbar (§ 11.2), wenn es einen
+ * Ort gibt, an dem man den Zustand ändert, z. B. „Versand aktiv“ → Versand. `label` sagt dann, wohin es geht
+ * (Tooltip und Screenreader), z. B. „Zum Versand“.
+ */
+export function Chip({ tone = "neutral", children, onClick, href, label }: { tone?: ChipTone; children: React.ReactNode; onClick?: () => void; href?: string; label?: string }) {
+	const cls = `eda-chip eda-chip--${tone}`;
+	if (!onClick && !href) return <span className={cls}>{children}</span>;
+	const inner = (
+		<>
+			{children}
+			{label && <span className="eda-sr"> – {label}</span>}
+			<Icon name="chevronRight" size={12} />
+		</>
+	);
+	return href ? (
+		<a className={`${cls} eda-chip--link`} href={href} title={label}>
+			{inner}
+		</a>
+	) : (
+		<button type="button" className={`${cls} eda-chip--link`} title={label} onClick={onClick}>
+			{inner}
+		</button>
+	);
 }

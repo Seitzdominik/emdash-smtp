@@ -2,7 +2,7 @@
 import * as React from "react";
 import type { AuditEntry } from "../../engine/audit";
 import { dateTime, errorText, post } from "../api";
-import { Icon, PageHeader, SectionHead } from "../ui";
+import { Card, ListToolbar, PageHeader, SectionHead } from "../ui";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 export function ProtokollSection({ go, dash, intro }: SectionProps) {
@@ -30,25 +30,11 @@ export function ProtokollSection({ go, dash, intro }: SectionProps) {
 
 	return (
 		<>
-			<PageHeader
-				crumbs={[rootCrumb(go), { label: "Protokoll" }]}
-				title="Protokoll"
-				status={sendStatus(dash)}
-				actions={
-					<button type="button" className="eda-btn" onClick={() => void load()}>
-						<Icon name="refresh" size={16} />
-						Aktualisieren
-					</button>
-				}
-			/>
-			<SectionHead title="Protokoll" intro={intro}>
-				<label className="eda-field" style={{ minWidth: 240 }}>
-					<span className="eda-sr">Protokoll durchsuchen</span>
-					<input className="sm-input" type="search" placeholder="Protokoll durchsuchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
-				</label>
-			</SectionHead>
+			<PageHeader crumbs={[rootCrumb(go), { label: "Protokoll" }]} title="Protokoll" status={sendStatus(dash, go)} secondary={[{ label: "Aktualisieren", icon: "refresh", onClick: () => void load() }]} />
+			<SectionHead title="Protokoll" intro={intro} info={<p>Es bleiben die letzten 200 Einträge. Passwörter und Empfängeradressen stehen nie im Protokoll.</p>} />
+			{log && log.length > 0 && <ListToolbar search={{ value: filter, onChange: setFilter, label: "Protokoll durchsuchen" }} count={q ? `${shown.length} von ${log.length} Einträgen` : `${log.length} Einträge`} />}
 			{error && <div className="sm-notice sm-notice--error">{error}</div>}
-			<div className="sm-card">
+			<Card flush={false}>
 				{log === null && !error ? (
 					<p className="sm-sub">Lade …</p>
 				) : shown.length === 0 ? (
@@ -66,8 +52,7 @@ export function ProtokollSection({ go, dash, intro }: SectionProps) {
 						))}
 					</ul>
 				)}
-				<p className="sm-sub">Die letzten 200 Einträge. Passwörter und Empfängeradressen stehen nie im Protokoll.</p>
-			</div>
+			</Card>
 		</>
 	);
 }

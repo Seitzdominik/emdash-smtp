@@ -61,6 +61,9 @@ const P = {
 	users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14.5a7 7 0 0 1 4 6.5",
 	table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14",
 	truck: "M14 17V6H2v11h2M8 17h8M20 17h2v-4l-4-4h-4M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+	// Listen und Hinweise (ab 0.5.0)
+	search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
+	arrowRight: "M5 12h14M13 6l6 6-6 6",
 } as const;
 
 export type IconName = keyof typeof P;

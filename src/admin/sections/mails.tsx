@@ -2,13 +2,14 @@
  * Bereich „E-Mails“: Mails nach Herkunft gruppiert (Shop, Kurse, Konto & System …), Zeile mit Icon für die Art,
  * ganze Zeile öffnet den Editor. Badges nur für Abweichungen („angepasst“, „Vorlage neu“, „Fehler“).
  * Gruppen zuklappbar (Zustand im localStorage), große Gruppen mit Unterkategorien (templates/mail-groups.ts).
+ * Ab 0.5.0 mit Werkzeugleiste (§ 11.5): Suche und Filter-Chips „Herkunft“ und „angepasst“, beides im Hash.
  */
 import * as React from "react";
 import type { MailsList } from "../../mails";
 import { MAIL_ARTEN, type MailArt } from "../../templates/types";
 import { errorText, get } from "../api";
 import { subgroupOrder } from "../../templates/mail-groups";
-import { Chip, ListGroup, ListRow, ListSubgroup, PageHeader, SectionHead, type IconName } from "../ui";
+import { Chip, ListEmpty, ListGroup, ListRow, ListSubgroup, ListToolbar, PageHeader, SectionHead, useListHash, type FilterDef, type IconName, type ListSpec } from "../ui";
 import type { Anrede } from "../route";
 import { sendStatus, type SectionProps } from "./types";
 
@@ -59,10 +60,31 @@ export function bySubgroup<T extends { untergruppe: string | null }>(list: T[]):
 	return [...map.entries()].sort((a, b) => subgroupOrder(a[0]) - subgroupOrder(b[0]) || String(a[0]).localeCompare(String(b[0]))).map(([title, l]) => ({ title, list: l }));
 }
 
+/** Filter der Mail-Liste: Herkunft (aus den geladenen Mails) und „angepasst“ */
+export function mailFilters(mails: Pick<Mail, "herkunft">[]): FilterDef[] {
+	const herkunft = new Map<string, { label: string; order: number }>();
+	for (const m of mails) herkunft.set(m.herkunft.key, { label: m.herkunft.label, order: m.herkunft.order });
+	const options = [...herkunft.entries()].sort((a, b) => a[1].order - b[1].order || a[1].label.localeCompare(b[1].label)).map(([value, h]) => ({ value, label: h.label }));
+	return [{ key: "herkunft", label: "Herkunft", options }, { key: "angepasst", label: "angepasst" }];
+}
+
+/** Mails nach Suche und Filtern */
+export function filterMails<T extends Pick<Mail, "titel" | "beschreibung" | "id" | "herkunft" | "status">>(mails: T[], q: string, filters: Record<string, string>): T[] {
+	const query = q.trim().toLowerCase();
+	return mails.filter(
+		(m) =>
+			(!query || `${m.titel} ${m.beschreibung} ${m.id}`.toLowerCase().includes(query)) &&
+			(!filters.herkunft || m.herkunft.key === filters.herkunft) &&
+			(!filters.angepasst || Boolean(m.status.du?.custom || m.status.sie?.custom)),
+	);
+}
+
 export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gruppe?: string }) {
 	const [data, setData] = React.useState<MailsList | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
-	const [filter, setFilter] = React.useState("");
+	const spec = React.useMemo<ListSpec>(() => ({ filters: mailFilters(data?.mails ?? []) }), [data]);
+	const [list, setList] = useListHash(spec);
+	const filter = list.q;
 	const [closed, setClosed] = React.useState<Set<string>>(() => {
 		try {
 			const s = readClosed(window.localStorage.getItem(CLOSED_KEY));
@@ -73,7 +95,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 		}
 	});
 	const [closedInSearch, setClosedInSearch] = React.useState<Set<string>>(new Set());
-	React.useEffect(() => setClosedInSearch(new Set()), [filter]);
+	React.useEffect(() => setClosedInSearch(new Set()), [filter, list.filters]);
 	React.useEffect(() => {
 		try {
 			window.localStorage.setItem(CLOSED_KEY, JSON.stringify([...closed]));
@@ -103,7 +125,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 		el?.focus({ preventScroll: true });
 	}, [data, gruppe]);
 
-	const header = <PageHeader crumbs={[{ label: "E-Mails" }]} title="E-Mails" status={sendStatus(dash)} />;
+	const header = <PageHeader crumbs={[{ label: "E-Mails" }]} title="E-Mails" status={sendStatus(dash, go)} />;
 	if (error)
 		return (
 			<>
@@ -120,7 +142,8 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 		);
 
 	const q = filter.trim().toLowerCase();
-	const mails = data.mails.filter((m) => !q || `${m.titel} ${m.beschreibung} ${m.id}`.toLowerCase().includes(q));
+	const filtered = q !== "" || Object.keys(list.filters).length > 0;
+	const mails = filterMails(data.mails, filter, list.filters);
 	const groups = new Map<string, { key: string; label: string; order: number; list: Mail[] }>();
 	for (const m of mails) {
 		const g = groups.get(m.herkunft.key) ?? { key: m.herkunft.key, label: m.herkunft.label, order: m.herkunft.order, list: [] };
@@ -133,15 +156,16 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 	return (
 		<>
 			{header}
-			<SectionHead title="E-Mails" intro={intro}>
-				<label className="eda-field" style={{ minWidth: 240 }}>
-					<span className="eda-sr">Mail suchen</span>
-					<input className="sm-input" type="search" placeholder="Mail suchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
-				</label>
-			</SectionHead>
-			<p className="sm-sub">
-				Verschickt wird die {data.anrede === "sie" ? "Sie" : "Du"}-Fassung{data.isAdmin ? " (änderbar unter Einstellungen)" : ""}.
-			</p>
+			<SectionHead
+				title="E-Mails"
+				intro={intro}
+				info={
+					<>
+						<p>Eine Zeile anklicken, um die Mail zu bearbeiten. Verschickt wird die {data.anrede === "sie" ? "Sie" : "Du"}-Fassung{data.isAdmin ? "; die Anrede stellst du unter Einstellungen um" : ""}.</p>
+						<p>Badges zeigen nur Abweichungen: „angepasst“ (eigener Text), „Vorlage neu“ (die Vorlage wurde aktualisiert) und „Fehler“ (es geht der Standardtext raus).</p>
+					</>
+				}
+			/>
 			{data.rejected.length > 0 && (
 				<div className="sm-notice sm-notice--warn">
 					<strong>Nicht geladene Vorlagen</strong>
@@ -152,12 +176,17 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 					))}
 				</div>
 			)}
-			{data.mails.length === 0 && (
-				<div className="eda-card">
-					<p>Noch keine Mails registriert. Plugins wie Commerce melden ihre Mails beim Start an.</p>
-				</div>
+			{data.mails.length > 0 && (
+				<ListToolbar
+					search={{ value: filter, onChange: (v) => setList({ ...list, q: v }), label: "Mail suchen" }}
+					filters={spec.filters}
+					active={list.filters}
+					onFilters={(f) => setList({ ...list, filters: f })}
+					count={filtered ? `${mails.length} von ${data.mails.length} Mails` : `${data.mails.length} Mails`}
+				/>
 			)}
-			{data.mails.length > 0 && mails.length === 0 && <p className="sm-sub">Keine Mail passt zu „{filter}“.</p>}
+			{data.mails.length === 0 && <ListEmpty text="Noch keine Mails registriert. Plugins wie Commerce melden ihre Mails beim Start an." />}
+			{data.mails.length > 0 && mails.length === 0 && <ListEmpty text={q ? `Keine Mail passt zu „${filter}“.` : "Keine Mail passt zu den Filtern."} action={{ label: "Filter zurücksetzen", icon: "close", onClick: () => setList({ q: "", filters: {}, sort: "" }) }} />}
 			{sorted.map((g) => {
 				const parts = bySubgroup(g.list);
 				const row = (m: Mail) => {
@@ -186,8 +215,8 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 						anchor={groupAnchor(g.key)}
 						title={g.label}
 						count={g.list.length}
-						open={groupOpen(g.key, closed, Boolean(q), closedInSearch)}
-						onToggle={() => toggleIn(q ? setClosedInSearch : setClosed, g.key)}
+						open={groupOpen(g.key, closed, filtered, closedInSearch)}
+						onToggle={() => toggleIn(filtered ? setClosedInSearch : setClosed, g.key)}
 						plain={withSub}
 					>
 						{withSub

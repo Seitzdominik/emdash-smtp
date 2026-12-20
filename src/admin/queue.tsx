@@ -8,7 +8,7 @@ import * as React from "react";
 import type { QueueStatus } from "../queue/store";
 import { EMAIL_RE, errorText, post } from "./api";
 import { rootCrumb, sendStatus, type SectionProps } from "./sections/types";
-import { Icon, LabeledField, PageHeader, SectionHead, useConfirm } from "./ui";
+import { Button, Card, LabeledField, ListEmpty, ListToolbar, PageHeader, SectionHead, useConfirm, useListHash, type ListSpec } from "./ui";
 
 interface Item {
 	key: string;
@@ -52,11 +52,15 @@ const STATUS_LABEL: Record<QueueStatus, string> = {
 };
 const STATUS_TONE: Partial<Record<QueueStatus, string>> = { versendet: "ok", geplant: "info", fehlgeschlagen: "error", pruefen: "warn", widersprochen: "warn", ohne_werbeerlaubnis: "warn" };
 
+/** Filter im Hash (f-status); Status mit Zählern zeigt die Werkzeugleiste */
+const QUEUE_SPEC: ListSpec = { filters: [{ key: "status", label: "Status", options: (Object.keys(STATUS_LABEL) as QueueStatus[]).map((value) => ({ value, label: STATUS_LABEL[value] })) }] };
+
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–");
 
 export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 	const [confirmDialog, ask] = useConfirm();
-	const [status, setStatus] = React.useState<QueueStatus | "">("");
+	const [list, setList] = useListHash(QUEUE_SPEC);
+	const status = (list.filters.status ?? "") as QueueStatus | "";
 	const [data, setData] = React.useState<ListResponse | null>(null);
 	const [more, setMore] = React.useState<Item[]>([]);
 	const [error, setError] = React.useState<string | null>(null);
@@ -93,40 +97,28 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 	return (
 		<>
 			{confirmDialog}
-			<PageHeader
-				crumbs={[rootCrumb(go), { label: "Geplant" }]}
+			<PageHeader crumbs={[rootCrumb(go), { label: "Geplant" }]} title="Geplant" status={sendStatus(dash, go)} secondary={[{ label: "Aktualisieren", icon: "refresh", onClick: () => (load(), void reloadDash()) }]} />
+			<SectionHead
 				title="Geplant"
-				status={sendStatus(dash)}
-				actions={
-					<button type="button" className="eda-btn" onClick={() => (load(), void reloadDash())}>
-						<Icon name="refresh" size={16} />
-						Aktualisieren
-					</button>
+				intro={intro}
+				info={
+					<p>
+						Fällige Mails gehen alle 5 Minuten raus. Vor dem Senden gelten immer die aktuellen Texte am Produkt. Empfängeradressen werden 90 Tage nach dem Versand gelöscht.
+					</p>
 				}
 			/>
-			<SectionHead title="Geplant" intro={intro} />
-			<div className="sm-card">
-				<p className="sm-sub">
-					Sie werden alle 5 Minuten verschickt, sobald sie fällig sind. Vor dem Senden gelten immer die aktuellen Texte am Produkt; Empfängeradressen werden 90 Tage nach dem Versand
-					gelöscht.
-				</p>
-				{error && <p className="sm-notice sm-notice--error">{error}</p>}
-				{data && (
-					<div className="sm-row" role="group" aria-label="Status">
-						<button type="button" className="sm-btn sm-btn--chip" aria-pressed={status === ""} onClick={() => setStatus("")}>
-							Alle
-						</button>
-						{(Object.keys(STATUS_LABEL) as QueueStatus[])
-							.filter((s) => data.counts[s] > 0 || s === status)
-							.map((s) => (
-								<button key={s} type="button" className="sm-btn sm-btn--chip" aria-pressed={status === s} onClick={() => setStatus(s)}>
-									{STATUS_LABEL[s]} ({data.counts[s]})
-								</button>
-							))}
-					</div>
-				)}
+			{error && <p className="sm-notice sm-notice--error">{error}</p>}
+			{data && (
+				<ListToolbar
+					filters={[{ key: "status", label: "Status", options: (Object.keys(STATUS_LABEL) as QueueStatus[]).filter((s) => data.counts[s] > 0 || s === status).map((value) => ({ value, label: `${STATUS_LABEL[value]} (${data.counts[value]})` })) }]}
+					active={list.filters}
+					onFilters={(f) => setList({ ...list, filters: f })}
+					count={`${items.length}${data.cursor && more.length === 0 ? "+" : ""} ${items.length === 1 ? "Mail" : "Mails"}`}
+				/>
+			)}
+			<Card flush={false}>
 				{note && <p className={`sm-notice sm-notice--${note.tone}`}>{note.text}</p>}
-				{data && items.length === 0 && <p className="sm-sub">Noch keine Mails{status ? ` mit Status „${STATUS_LABEL[status]}“` : ""}.</p>}
+				{data && items.length === 0 && (status ? <ListEmpty text={`Keine Mails mit Status „${STATUS_LABEL[status]}“.`} action={{ label: "Filter zurücksetzen", icon: "close", onClick: () => setList({ ...list, filters: {} }) }} /> : <p className="sm-sub">Noch keine Mails geplant.</p>)}
 				{items.length > 0 && (
 					<div className="sm-table-wrap">
 						<table className="sm-table">
@@ -160,14 +152,14 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 										</td>
 										<td>
 											{i.status === "geplant" && (
-												<button type="button" className="sm-btn sm-btn--sm" onClick={() => cancel(i)}>
+												<Button size="sm" onClick={() => cancel(i)}>
 													Abbrechen
-												</button>
+												</Button>
 											)}
 											{i.retryable && (
-												<button type="button" className="sm-btn sm-btn--sm" title="Nach einer Korrektur der Einrichtung: wird beim nächsten Lauf (alle 5 Minuten) neu geprüft" onClick={() => retry(i)}>
+												<Button size="sm" icon="refresh" title="Nach einer Korrektur der Einrichtung: wird beim nächsten Lauf (alle 5 Minuten) neu geprüft" onClick={() => retry(i)}>
 													Erneut versuchen
-												</button>
+												</Button>
 											)}
 										</td>
 									</tr>
@@ -177,11 +169,11 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 					</div>
 				)}
 				{data?.cursor && more.length === 0 && (
-					<button type="button" className="sm-btn sm-btn--sm" onClick={loadMore}>
+					<Button size="sm" onClick={loadMore} style={{ alignSelf: "flex-start" }}>
 						Weitere laden
-					</button>
+					</Button>
 				)}
-			</div>
+			</Card>
 			{data?.isAdmin && <OptoutCard />}
 		</>
 	);
@@ -218,15 +210,12 @@ function OptoutCard() {
 	};
 	const listed = checked?.address === address && checked.listed;
 	return (
-		<div className="sm-card">
+		<Card
+			title="Widerspruch gegen Werbung"
+			intro={`${state ? `${state.count} ${state.count === 1 ? "Adresse" : "Adressen"}` : "…"} auf der Liste.`}
+			info={<p>Gespeichert wird nur ein Prüfwert der Adresse, nicht die Adresse selbst. Einträge kommen über den Abmeldelink in Werbe-Mails oder von hier (z. B. nach einem Widerspruch per Mail).</p>}
+		>
 			{confirmDialog}
-			<div>
-				<h3>Widerspruch gegen Werbung</h3>
-				<p className="sm-sub">
-					{state ? `${state.count} ${state.count === 1 ? "Adresse" : "Adressen"}` : "…"} auf der Liste. Gespeichert wird nur ein Prüfwert der Adresse, nicht die Adresse selbst. Einträge
-					kommen über den Abmeldelink in Werbe-Mails oder von hier (z. B. nach einem Widerspruch per Mail).
-				</p>
-			</div>
 			<form
 				onSubmit={(e) => {
 					e.preventDefault();
@@ -239,17 +228,16 @@ function OptoutCard() {
 					hint="Erst prüfen; „Entfernen“ erscheint nur, wenn die Adresse auf der Liste steht."
 					actions={
 						<>
-							<button type="submit" className="eda-btn" disabled={!valid || busy}>
+							<Button type="submit" disabled={!valid || busy}>
 								Prüfen
-							</button>
-							<button type="button" className="eda-btn" disabled={!valid || busy || listed} onClick={() => void act("add")}>
+							</Button>
+							<Button disabled={!valid || busy || listed} onClick={() => void act("add")}>
 								Adresse eintragen
-							</button>
+							</Button>
 							{listed && (
-								<button type="button" className="eda-btn eda-btn--danger" disabled={busy} onClick={() => void ask({ title: "Widerspruch entfernen?", text: "Die Adresse bekommt danach wieder Werbung.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => { if (ok) void act("remove"); })}>
-									<Icon name="trash" size={16} />
+								<Button variant="danger" icon="trash" disabled={busy} onClick={() => void ask({ title: "Widerspruch entfernen?", text: "Die Adresse bekommt danach wieder Werbung.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => { if (ok) void act("remove"); })}>
 									Entfernen
-								</button>
+								</Button>
 							)}
 						</>
 					}
@@ -276,6 +264,6 @@ function OptoutCard() {
 					{note.text}
 				</p>
 			)}
-		</div>
+		</Card>
 	);
 }

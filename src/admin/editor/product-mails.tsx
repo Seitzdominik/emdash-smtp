@@ -10,7 +10,7 @@ import { PLUGIN_ID } from "../../meta";
 import type { ApprovalState } from "../../queue/approval";
 import type { ProductMail } from "../../templates/product";
 import type { Anrede, MailContent } from "../../templates/types";
-import { useConfirm } from "../ui";
+import { Icon, useConfirm, buttonClass } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext } from "./richtext";
@@ -111,7 +111,8 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 				return (
 					<div key={m.id} className="sm-pm-item">
 						<div className="sm-between">
-							<button type="button" className="sm-link-btn" aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : m.id)}>
+							<button type="button" className="sm-pm-toggle" aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : m.id)}>
+								<Icon name={isOpen ? "chevronDown" : "chevronRight"} size={16} />
 								<strong>{m.titel || "(ohne Titel)"}</strong>{" "}
 								<span className="sm-sub">
 									{t?.titel ?? m.ausloeser} · {m.tage === 0 ? "sofort" : `nach ${m.tage} ${m.tage === 1 ? "Tag" : "Tagen"}`}
@@ -153,7 +154,7 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 							</option>
 						))}
 					</select>
-					<button type="button" className="sm-btn sm-btn--sm" onClick={add}>
+					<button type="button" className={buttonClass("secondary", "sm")} onClick={add}>
 						Neue Mail
 					</button>
 				</div>
@@ -262,7 +263,7 @@ function MailEditor(props: {
 					<BlockList blocks={content.bloecke} onChange={(bloecke) => setContent({ ...content, bloecke })} issues={contentIssues} vars={vars} required={[]} types={props.types as never} />
 				</>
 			) : (
-				<button type="button" className="sm-btn sm-btn--sm" onClick={() => props.trigger && setContent(structuredClone(anrede === "sie" ? (props.trigger.standard.sie ?? props.trigger.standard.du) : props.trigger.standard.du))}>
+				<button type="button" className={buttonClass("secondary", "sm")} onClick={() => props.trigger && setContent(structuredClone(anrede === "sie" ? (props.trigger.standard.sie ?? props.trigger.standard.du) : props.trigger.standard.du))}>
 					{anrede === "sie" ? "Sie-Form anlegen" : "Du-Form anlegen"}
 				</button>
 			)}
@@ -274,28 +275,28 @@ function MailEditor(props: {
 			</details>
 
 			<div className="sm-row">
-				<button type="button" className="sm-btn sm-btn--sm" disabled={busy} onClick={showPreview}>
+				<button type="button" className={buttonClass("secondary", "sm")} disabled={busy} onClick={showPreview}>
 					Vorschau
 				</button>
-				<button type="button" className="sm-btn sm-btn--sm" disabled={busy || props.issues.length > 0} onClick={test}>
+				<button type="button" className={buttonClass("secondary", "sm")} disabled={busy || props.issues.length > 0} onClick={test}>
 					Testmail an mich
 				</button>
 				{props.isAdmin && (
 					<>
-						<button type="button" className="sm-btn sm-btn--sm" disabled={busy || props.issues.length > 0} onClick={() => approve("info")}>
+						<button type="button" className={buttonClass("secondary", "sm")} disabled={busy || props.issues.length > 0} onClick={() => approve("info")}>
 							Als Info freigeben
 						</button>
-						<button type="button" className="sm-btn sm-btn--sm" disabled={busy || props.issues.length > 0} onClick={() => approve("werbung")}>
+						<button type="button" className={buttonClass("secondary", "sm")} disabled={busy || props.issues.length > 0} onClick={() => approve("werbung")}>
 							Als Werbung freigeben
 						</button>
 						{props.state && props.state.state !== "wartet" && (
-							<button type="button" className="sm-btn sm-btn--sm" disabled={busy} onClick={() => approve(null)}>
+							<button type="button" className={buttonClass("secondary", "sm")} disabled={busy} onClick={() => approve(null)}>
 								Freigabe zurückziehen
 							</button>
 						)}
 					</>
 				)}
-				<button type="button" className="sm-btn sm-btn--sm sm-btn--danger" onClick={() => void ask({ title: "Diese Mail entfernen?", text: "Schon geplante Mails werden dann nicht verschickt.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => ok && props.onDelete())}>
+				<button type="button" className={buttonClass("danger", "sm")} onClick={() => void ask({ title: "Diese Mail entfernen?", text: "Schon geplante Mails werden dann nicht verschickt.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => ok && props.onDelete())}>
 					Entfernen
 				</button>
 			</div>

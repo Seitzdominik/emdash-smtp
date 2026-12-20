@@ -7,7 +7,7 @@ import { TEST_LIMIT_PER_HOUR } from "../../engine/testmail";
 import type { TemplatesState } from "../../plugin";
 import type { Anrede, Background, LogoPosition, TemplateSettings } from "../../templates/types";
 import { EMAIL_RE, errorText, post, seconds } from "../api";
-import { Icon, LabeledField, PageHeader, SectionHead, Segmented } from "../ui";
+import { Button, Card, LabeledField, PageHeader, SectionHead, Segmented } from "../ui";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 type Preview = { ok: true; subject: string; preheader: string; html: string; text: string; bytes: number; layoutVersion: string; manifestVersion: string; anrede: Anrede };
@@ -123,24 +123,10 @@ export function EinstellungenSection({ go, dash, reloadDash, intro }: SectionPro
 		<PageHeader
 			crumbs={crumbs}
 			title="Einstellungen"
-			status={sendStatus(dash)}
+			status={sendStatus(dash, go)}
 			dirty={state ? changed : undefined}
-			actions={
-				state && (
-					<>
-						<button type="submit" form={TEST_FORM_ID} className="eda-btn" disabled={sending || !dash.setup.ready} title={dash.setup.ready ? undefined : "Erst den Versand einrichten"}>
-							<Icon name="send" size={16} />
-							{sending ? "Sendet …" : "Beispielmail senden"}
-						</button>
-						<button type="button" className="eda-btn" disabled={!changed || saving} onClick={() => (setDraft(draftOf(state)), setSaved(null))}>
-							Verwerfen
-						</button>
-						<button type="button" className="eda-btn eda-btn--primary" disabled={!changed || saving} onClick={() => void save()}>
-							{saving ? "Speichert …" : "Speichern"}
-						</button>
-					</>
-				)
-			}
+			primary={state ? { label: "Speichern", onClick: () => void save(), disabled: !changed, busy: saving, busyText: "Speichert …" } : undefined}
+			secondary={state ? [{ label: "Verwerfen", onClick: () => (setDraft(draftOf(state)), setSaved(null)), disabled: !changed || saving }] : undefined}
 		/>
 	);
 
@@ -162,12 +148,16 @@ export function EinstellungenSection({ go, dash, reloadDash, intro }: SectionPro
 			<SectionHead title="Einstellungen" intro={intro} />
 			{saved && <div className={`sm-notice ${saved.ok ? "sm-notice--ok" : "sm-notice--error"}`}>{saved.text}</div>}
 
-			<div className="sm-card">
-				<div className="sm-between">
-					<h3>Anrede und Aussehen</h3>
-					<span className="sm-sub">{state.layoutVersion}</span>
-				</div>
-				<p className="sm-sub">Gilt für alle Mails aus Vorlagen (Shop, Kurse). Logo, Farben und Schrift kommen aus dem Design-System, die Fußzeile mit den Pflichtangaben aus den Firmendaten.</p>
+			<Card
+				title="Anrede und Aussehen"
+				intro="Gilt für alle Mails aus Vorlagen (Shop, Kurse)."
+				info={
+					<>
+						<p>Logo, Farben und Schrift kommen aus dem Design-System, die Fußzeile mit den Pflichtangaben aus den Firmendaten.</p>
+						<p>Layout-Version: {state.layoutVersion}</p>
+					</>
+				}
+			>
 				<div className="sm-grid">
 					<Setting label="Anrede" hint="Welche Fassung verschickt wird. Beide lassen sich unter E-Mails bearbeiten.">
 						<Segmented<Anrede> label="Anrede" value={draft.anrede} options={[{ value: "du", label: "Du" }, { value: "sie", label: "Sie" }]} onChange={(anrede) => setDraft({ ...draft, anrede })} />
@@ -191,11 +181,18 @@ export function EinstellungenSection({ go, dash, reloadDash, intro }: SectionPro
 					</Setting>
 				</div>
 				{changed && <p className="sm-sub">Die Vorschau unten zeigt schon die neue Einstellung. Oben auf „Speichern“ klicken, damit sie gilt.</p>}
-			</div>
+			</Card>
 
-			<div className="sm-card">
-				<h3>Beispielmail</h3>
-				<p className="sm-sub">Vorschau mit Beispieldaten. Die Testmail bekommt „[Test]“ in den Betreff; höchstens {TEST_LIMIT_PER_HOUR} Testmails pro Stunde, zusammen mit der Testmail unter Versand.</p>
+			<Card
+				title="Beispielmail"
+				intro="Vorschau mit Beispieldaten, auf Wunsch als Testmail."
+				info={<p>Die Testmail bekommt „[Test]“ in den Betreff. Höchstens {TEST_LIMIT_PER_HOUR} Testmails pro Stunde, zusammen mit der Testmail unter Versand.</p>}
+				actions={
+					<Button variant="primary" icon="send" type="submit" form={TEST_FORM_ID} disabled={!dash.setup.ready} busy={sending} busyText="Sendet …" title={dash.setup.ready ? undefined : "Erst den Versand einrichten"}>
+						Beispielmail senden
+					</Button>
+				}
+			>
 				<div className="sm-grid">
 					<LabeledField label="Mail" hint={`${selected.beschreibung} · an ${RECIPIENT[selected.empfaenger] ?? selected.empfaenger}${selected.anhaenge.length ? ` · Anhänge: ${selected.anhaenge.join(", ")}` : ""}`}>
 						{(fid, desc) => (
@@ -256,7 +253,7 @@ export function EinstellungenSection({ go, dash, reloadDash, intro }: SectionPro
 						<p className="sm-sub">Dunkelmodus zeigt die Vorschau, wenn dein System dunkel eingestellt ist; Gmail färbt selbst um.</p>
 					</>
 				)}
-			</div>
+			</Card>
 		</>
 	);
 }
