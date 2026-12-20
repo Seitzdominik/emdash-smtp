@@ -10,6 +10,11 @@
     („Positionen, 1 Position · 29,00 €“). Der Fokusring liegt auf der Kopfzeile.
   - Inhalt: Zeilen ohne zweite Card, mit `plain` beliebiger Inhalt mit Innenabstand.
 - **`ListGroupStack`**: mehrere Card-Gruppen untereinander, 8 px Abstand.
+- **`LabeledField` mit `info`**: Info-Knopf (i) direkt hinter der Beschriftung, ein eigener Knopf „Mehr zu
+  <Beschriftung>“ mit Popover wie überall. Er gehört nicht zum Namen des Felds; aria-describedby bleibt der Hinweis.
+- **`ListRow` mit `eyebrow`**: kleine Zeile über dem Titel für Badges (z. B. „Kurs“, „Leistungsart fehlt“). Sie
+  steht außerhalb des Links bzw. Knopfs der Zeile, damit die Badges nicht zum Link-Namen gehören. Screenreader lesen
+  sie vor der Zeile, ein Klick darauf öffnet trotzdem die Zeile. Ohne `eyebrow` bleibt alles wie bisher.
 - Die bisherige Gruppe bleibt Standard und ist unverändert. Seiten im Mail-Plugin nutzen die Card-Gruppe nicht, es
   gibt hier keine passende Detailseite.
 

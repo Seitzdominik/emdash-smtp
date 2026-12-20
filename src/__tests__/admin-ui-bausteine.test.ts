@@ -20,6 +20,7 @@ import {
 	Chip,
 	InfoButton,
 	ListEmpty,
+	LabeledField,
 	ListGroup,
 	ListGroupStack,
 	ListRow,
@@ -485,5 +486,63 @@ describe("Gruppe als Card mit Zusammenfassung (0.5.4)", () => {
 		const out = html(h(ListGroup, { title: "Shop", count: 4 }, h(ListRow, { title: "A" })));
 		expect(out).toMatch(/^<section class="eda-group" aria-labelledby="[^"]+"><h3 id="[^"]+" class="eda-group__title">Shop<span class="eda-group__count">/);
 		expect(out).toContain('<ul class="eda-card eda-card--flush eda-rows">');
+	});
+});
+
+describe("Feld mit Info-Knopf und Zeile mit Eyebrow (0.5.4)", () => {
+	it("LabeledField: (i) hinter der Beschriftung, eigener Knopf, nicht Teil des Feldnamens", async () => {
+		const host = await mount(h(LabeledField, { label: "Leistungsart", info: "Steht auf der Rechnung.", hint: "Pflicht für Rechnungen" }, (id: string, d?: string) => h("input", { id, "aria-describedby": d })));
+		const row = host.querySelector(".eda-label-row")!;
+		const label = row.querySelector("label.eda-label") as HTMLLabelElement;
+		const btn = row.querySelector("button.eda-info__btn") as HTMLButtonElement;
+		expect(label.textContent).toBe("Leistungsart");
+		expect(label.nextElementSibling?.contains(btn)).toBe(true);
+		expect(btn.getAttribute("aria-label")).toBe("Mehr zu Leistungsart");
+		expect(label.contains(btn)).toBe(false);
+		const input = host.querySelector("input")!;
+		expect(label.htmlFor).toBe(input.id);
+		// Beschreibung des Felds bleibt der Hinweis, nicht der Info-Text
+		expect(document.getElementById(input.getAttribute("aria-describedby")!)!.textContent).toBe("Pflicht für Rechnungen");
+		await act(async () => btn.click());
+		expect(btn.getAttribute("aria-expanded")).toBe("true");
+		expect(host.textContent).toContain("Steht auf der Rechnung.");
+		await act(async () => {
+			document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		});
+		expect(btn.getAttribute("aria-expanded")).toBe("false");
+		expect(document.activeElement).toBe(btn);
+	});
+
+	it("LabeledField ohne info: Markup wie bisher", () => {
+		const out = html(h(LabeledField, { label: "Name" }, (id: string) => h("input", { id })));
+		expect(out).toMatch(/^<div class="eda-field"><label class="eda-label" for="[^"]+">Name<\/label><div class="eda-field__row">/);
+		expect(UI_CSS).toContain(".eda-label-row{display:flex;align-items:center;gap:6px;min-width:0}");
+	});
+
+	it("ListRow eyebrow: vor und außerhalb des Links, nicht im Namen der Zeile", async () => {
+		const host = await mount(
+			h("ul", null,
+				h(ListRow, { title: "Grundkurs", sub: "29,00 €", href: "#produkt=1", end: "open", eyebrow: [h(Chip, { key: 1, tone: "info" }, "Kurs"), h(Chip, { key: 2, tone: "warn" }, "Leistungsart fehlt")] }),
+				h(ListRow, { icon: "package", title: "Paket", onClick: () => {}, eyebrow: "Neu" }),
+			),
+		);
+		const [li1, li2] = [...host.querySelectorAll("li")];
+		expect(li1!.className).toBe("eda-rowwrap");
+		expect(li2!.className).toBe("eda-rowwrap eda-rowwrap--icon");
+		const eyebrow = li1!.querySelector(".eda-row__eyebrow")!;
+		const link = li1!.querySelector("a.eda-row")!;
+		expect(eyebrow.nextElementSibling).toBe(link);
+		expect(link.contains(eyebrow)).toBe(false);
+		expect(link.className).toBe("eda-row eda-row--noicon eda-row--eyebrow");
+		expect(link.textContent).not.toContain("Kurs");
+		expect(eyebrow.textContent).toBe("KursLeistungsart fehlt");
+		expect(li2!.querySelector("button.eda-row")!.className).toBe("eda-row eda-row--eyebrow");
+	});
+
+	it("ListRow ohne eyebrow unverändert; CSS: Platz über dem Titel, Klicks gehen durch", () => {
+		expect(html(h(ListRow, { title: "A", href: "#x" }))).toMatch(/^<li><a class="eda-row eda-row--noicon" href="#x">/);
+		expect(UI_CSS).toContain(".eda-row--eyebrow{padding-top:36px}");
+		expect(UI_CSS).toMatch(/\.eda-row__eyebrow\{position:absolute;top:12px;left:16px;[^}]*pointer-events:none\}/);
+		expect(UI_CSS).toContain(".eda-rowwrap--icon>.eda-row__eyebrow{left:62px}");
 	});
 });

@@ -133,6 +133,11 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-row__badges:empty{display:block}
 .eda-row__edit{color:var(--eda-sub);opacity:.55;display:grid;place-items:center;width:28px}
 .eda-row:hover .eda-row__edit,.eda-row:focus-visible .eda-row__edit{opacity:1;color:var(--eda-text)}
+/* Zeile mit kleiner Zeile über dem Titel (ab 0.5.4): außerhalb des Links, aber auf der Fläche der Zeile; Klicks gehen durch */
+.eda-rowwrap{position:relative}
+.eda-row--eyebrow{padding-top:36px}
+.eda-row__eyebrow{position:absolute;top:12px;left:16px;right:60px;z-index:1;display:flex;gap:6px;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;pointer-events:none}
+.eda-rowwrap--icon>.eda-row__eyebrow{left:62px}
 @container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row--noicon{grid-template-columns:minmax(0,1fr) auto}.eda-row__cell,.eda-row__badges{grid-column:2/-2;justify-content:flex-start}.eda-row--noicon .eda-row__cell,.eda-row--noicon .eda-row__badges{grid-column:1/-2}.eda-row__badges:empty{display:none}}
 .eda-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px 16px;border:1px dashed var(--eda-line);border-radius:12px;color:var(--eda-sub)}
 .eda-empty p{margin:0}
@@ -241,6 +246,7 @@ a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--e
 .eda-field__row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .eda-field__row>input,.eda-field__row>select{flex:1 1 240px}
 .eda-label{font-size:13px;font-weight:500}
+.eda-label-row{display:flex;align-items:center;gap:6px;min-width:0}
 .eda-help{margin:0;font-size:12px;color:var(--eda-sub)}
 .eda-error{margin:0;font-size:12px;color:var(--eda-danger)}
 

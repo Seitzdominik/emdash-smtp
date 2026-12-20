@@ -169,8 +169,14 @@ export function ListRow(props: {
 	end?: "edit" | "open";
 	/** Raster nur für diese Zeile (sonst von Gruppe bzw. Card) */
 	columns?: RowColumns;
+	/**
+	 * Kleine Zeile über dem Titel, z. B. Badges „Kurs“, „Leistungsart fehlt“ (ab 0.5.4). Steht außerhalb des Links bzw.
+	 * Knopfs der Zeile, damit sie nicht zu dessen Namen gehört; Screenreader lesen sie vor der Zeile.
+	 */
+	eyebrow?: React.ReactNode;
 }) {
 	const clickable = Boolean(props.onClick || props.href);
+	const eyebrow = props.eyebrow !== undefined && props.eyebrow !== null && props.eyebrow !== false && props.eyebrow !== "";
 	const inner = (
 		<>
 			{props.icon && (
@@ -196,9 +202,10 @@ export function ListRow(props: {
 		</>
 	);
 	const style = colsStyle(props.columns);
-	const cls = `eda-row${props.icon ? "" : " eda-row--noicon"}`;
+	const cls = `eda-row${props.icon ? "" : " eda-row--noicon"}${eyebrow ? " eda-row--eyebrow" : ""}`;
 	return (
-		<li>
+		<li className={eyebrow ? `eda-rowwrap${props.icon ? " eda-rowwrap--icon" : ""}` : undefined}>
+			{eyebrow && <div className="eda-row__eyebrow">{props.eyebrow}</div>}
 			{props.href ? (
 				<a className={cls} href={props.href} style={style}>
 					{inner}

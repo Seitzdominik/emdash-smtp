@@ -5,6 +5,8 @@
 import * as React from "react";
 import { buttonClass } from "./button";
 import { Icon, type IconName } from "./icons";
+// info.tsx nutzt Popover von hier; der Kreis-Import ist unkritisch, beide werden erst beim Rendern gebraucht
+import { InfoButton } from "./info";
 
 // ------------------------------------------------------------------ Speicherstatus
 
@@ -288,14 +290,28 @@ export function Toolbar({ label, buttons }: { label: string; buttons: ToolbarBut
 
 // ------------------------------------------------------------------ Feld mit Beschriftung und Knopf daneben
 
-export function LabeledField(props: { label: string; hint?: string; error?: string | null; children: (id: string, describedBy: string | undefined) => React.ReactNode; actions?: React.ReactNode }) {
+/**
+ * Feld mit Beschriftung. `info` (ab 0.5.4): Info-Knopf (i) direkt hinter der Beschriftung, eigener Knopf mit Namen
+ * „Mehr zu <Beschriftung>“; er gehört nicht zum Namen des Felds.
+ */
+export function LabeledField(props: { label: string; hint?: string; error?: string | null; info?: React.ReactNode; children: (id: string, describedBy: string | undefined) => React.ReactNode; actions?: React.ReactNode }) {
 	const id = React.useId();
 	const hintId = props.hint || props.error ? `${id}-hint` : undefined;
+	const label = (
+		<label className="eda-label" htmlFor={id}>
+			{props.label}
+		</label>
+	);
 	return (
 		<div className={`eda-field${props.error ? " eda-field--error" : ""}`}>
-			<label className="eda-label" htmlFor={id}>
-				{props.label}
-			</label>
+			{props.info ? (
+				<div className="eda-label-row">
+					{label}
+					<InfoButton label={`Mehr zu ${props.label}`}>{props.info}</InfoButton>
+				</div>
+			) : (
+				label
+			)}
 			<div className="eda-field__row">
 				{props.children(id, hintId)}
 				{props.actions}
