@@ -33,14 +33,14 @@ den Ordner `src/plugins/smtp-mailer` löschen. Sonst ändert sich nichts: Secret
 
 Admin → Einstellungen → E-Mail → Anbieter **smtp-mailer**. EmDash zeigt dort auch einen eingebauten Eintrag
 „SMTP“ mit eigenem Formular und eigenen Umgebungsvariablen (`EMAIL_SMTP_*`). Den **nicht** einrichten: Er kann
-keine Anhänge und ist für andere Plugins nicht nutzbar. Die Seite „SMTP-Versand“ warnt, wenn ein anderer
+keine Anhänge und ist für andere Plugins nicht nutzbar. Der Bereich **E-Mails › Versand** warnt, wenn ein anderer
 Anbieter gewählt ist.
 
 ## 4. Zugangsdaten
 
-Zwei Wege, die Seite „SMTP-Versand“ zeigt, welcher gerade gilt:
+Zwei Wege, **E-Mails › Versand** zeigt, welcher gerade gilt:
 
-**a) Im Admin** (Seite „SMTP-Versand“, nur Administrator:innen): Server, Port (465 oder 587), Benutzer,
+**a) Im Admin** (E-Mails › Versand, nur Administrator:innen): Server, Port (465 oder 587), Benutzer,
 Passwort, Absender, Anzeigename, Antwort-Adresse. Vorlagen für Proton, IONOS, Strato und Gmail füllen Server und
 Port und sagen, welches Passwort gemeint ist (Proton: SMTP-Token, nur mit bezahltem Tarif und eigener Domain;
 Gmail: App-Passwort). Microsoft 365 hat keine Vorlage, weil Microsoft die Anmeldung mit Passwort für SMTP
@@ -78,7 +78,7 @@ Admin und Secrets werden nie gemischt: Ist im Admin etwas gespeichert, gilt nur 
 
 ## 5. Prüfen
 
-Seite „SMTP-Versand“ → **Testmail senden** an eine beliebige Adresse. Die Antwort sagt, wie lange Verbindung und
+E-Mails › Versand → **Testmail senden** (Kopfzeile) an eine beliebige Adresse. Die Antwort sagt, wie lange Verbindung und
 Versand gedauert haben, oder was nicht stimmt:
 
 - **Anmeldung fehlgeschlagen**: Benutzer oder Passwort falsch, oft fehlt ein App-Passwort bzw. SMTP-Token.
@@ -171,14 +171,42 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
 - Platzhalter `{gruppe.feld}`; `{undt.*}` aus den Firmendaten, `{seite.name}` und `{seite.url}` immer da.
   Werte bleiben neutral (keine Du/Sie-Sätze in Variablen); die Anrede steckt in den Texten.
 - `when: "anmeldung"` zeigt einen Baustein nur, wenn der Wert gesetzt ist, `"!anmeldung"` nur, wenn nicht.
-- Die Prüfung läuft beim Laden des Manifests und bei jedem Versand. Ein falsches Manifest steht mit Grund auf der
-  Seite „SMTP-Versand“ unter „E-Mail-Layout“.
-- Anrede, Logo-Position und Hintergrund stellen Admins auf derselben Seite ein. Vorschau und Testmail nutzen
+- Text als Spans: `{ text, bold?, italic?, link? }` (kursiv ab 0.4.0; ältere emdash-smtp-Versionen ignorieren
+  `italic` und zeigen den Text normal, ebenso das Feld `art`).
+- **`art`** (optional, ab 0.4.0) bestimmt das Icon in der Liste:
+
+  | Wert | Bedeutung |
+  | --- | --- |
+  | `bestaetigung` | Bestätigung (Bestellung, Zahlung, Kündigung …) |
+  | `rechnung` | Rechnung & Beleg |
+  | `erinnerung` | Erinnerung (Zahlung offen, Vorankündigung, inaktiv) |
+  | `zugang` | Zugang (freigeschaltet, beendet) |
+  | `werbung` | Werbung |
+  | `konto` | Konto & Anmeldung |
+  | `hinweis` | Hinweis |
+
+  Ohne Feld: feste Zuordnung für die bekannten Mails von Commerce, Kurse und EmDash (`src/templates/arten.ts`),
+  dann ein Muster in der ID (z. B. `invoice` → Rechnung), sonst ein neutrales Icon. Ein unbekannter Wert gilt
+  als nicht gesetzt; die Mail wird deshalb nicht abgelehnt. Neue Mails sollten `art` setzen.
+- Die Prüfung läuft beim Laden des Manifests und bei jedem Versand. Ein falsches Manifest steht mit Grund in der
+  Liste unter **E-Mails** und unter **E-Mails › Einstellungen**.
+- Anrede, Logo-Position und Hintergrund stellen Admins unter **E-Mails › Einstellungen** ein. Vorschau und Testmail nutzen
   die Beispielwerte aus dem Manifest.
+
+### Admin-Bereich „E-Mails“ (ab 0.4.0)
+
+Ein Eintrag in der Seitenleiste mit Bereichen: **Dashboard · E-Mails · Geplant**, darunter **Versand ·
+Protokoll · Einstellungen**. Redakteur:innen sehen nur die ersten drei; die Routen der anderen prüfen die Rolle
+auch auf dem Server. Direkt verlinken: `/_emdash/admin/plugins/smtp-mailer/#bereich=versand` (Werte `dashboard`,
+`mails`, `geplant`, `versand`, `protokoll`, `einstellungen`) oder auf eine Mail mit `#mail=<id>&anrede=du`.
+Die bisherigen Seiten `/mails` und `/geplant` öffnen den passenden Bereich.
+
+Das Dashboard zählt den Versand je Tag und Mail-ID (nur Anzahl versendet/fehlgeschlagen, keine Empfänger oder
+Betreffs, 400 Tage). Gezählt wird erst ab 0.4.0.
 
 ### Texte anpassen (ab 0.2.1)
 
-Die Seite **E-Mails** im Admin (Rolle Redakteur:in oder Admin) listet alle registrierten Mails. Eine angepasste
+Der Bereich **E-Mails** im Admin (Rolle Redakteur:in oder Admin) listet alle registrierten Mails. Eine angepasste
 Fassung liegt als Plugin-Einstellung `mail:<id>` (Du und Sie getrennt); `sendTemplate()` nimmt sie automatisch.
 Das aufrufende Plugin muss nichts ändern. `templateVersion` ist dann die Versionsnummer der Fassung (`"7"`),
 sonst `"standard"`.
@@ -192,7 +220,7 @@ Redaktion darauf hinweisen.
 
 Anmeldelink, Einladung und Registrierung von EmDash laufen ebenfalls durch `email:deliver` und kommen
 automatisch ins Layout (IDs `emdash.login-link`, `emdash.invite`, `emdash.signup`, auf der Seite „E-Mails“
-anpassbar). Abschalten in der Layout-Karte der SMTP-Seite („EmDash-Mails: Unverändert“).
+anpassbar). Abschalten unter E-Mails › Einstellungen („EmDash-Mails: Unverändert“).
 
 ### Produktfeld „E-Mails“ (ab 0.2.2)
 
@@ -304,7 +332,7 @@ der länger als 15 Minuten „wird gesendet“ zeigt (z. B. Abbruch mitten im Ve
 sondern auf `pruefen` gesetzt. Empfängeradresse und Platzhalterwerte werden 90 Tage nach dem Endstatus gelöscht;
 Status, Zeitpunkte und Textversion bleiben.
 
-**Übersicht.** Admin-Seite **Geplante Mails**: Status, Mail, Produkt, Zeitpunkt, Abbrechen. Adressen sehen nur
+**Übersicht.** Bereich **E-Mails › Geplant**: Status, Mail, Produkt, Zeitpunkt, Abbrechen. Adressen sehen nur
 Admins. Dort auch die **Widerspruchsliste** (prüfen, eintragen, entfernen). Gespeichert wird nur ein Prüfwert der
 Adresse (SHA-256), nicht die Adresse.
 
@@ -333,9 +361,9 @@ Browser beim Absenden `Origin: null`, und EmDash lehnt den Knopf mit 403 `CSRF_R
 schon kopiert hat: beide Stellen (Kopfzeile und `<meta name="referrer">`) ändern.
 
 **Fehler in der Einrichtung (ab 0.3.3).** Scheitert eine Mail an der Einrichtung (z. B. Werbung ohne Website-URL,
-Auslöser nicht angemeldet, SMTP-Anmeldung oder Absender abgelehnt), zeigt „Geplante Mails“ den Grund und den Knopf
+Auslöser nicht angemeldet, SMTP-Anmeldung oder Absender abgelehnt), zeigt „Geplant“ den Grund und den Knopf
 „Erneut versuchen“; der nächste Lauf prüft sie neu. Bei Verbindungsabbrüchen gibt es den Knopf nicht, weil die Mail
-schon angekommen sein könnte. Die Seite „SMTP-Versand“ warnt, wenn Werbe-Mails freigegeben sind, aber die
+schon angekommen sein könnte. Versand und Dashboard warnen, wenn Werbe-Mails freigegeben sind, aber die
 Website-URL fehlt.
 
 **MCP**: zusätzlich `scheduled_list` (ohne Adressen) und `product_mail_preview`.
@@ -352,7 +380,8 @@ Einzelfall reichen, ist rechtlich zu prüfen.
 
 ## Sicherheit
 
-- Einstellungs-Routen nur für Administrator:innen, Text-Routen ab Redakteur:in. Einzige öffentliche Route ist
+- Einstellungs-Routen (`admin/*`, darunter Protokoll) nur für Administrator:innen, Text-Routen und Dashboard ab
+  Redakteur:in; das Dashboard gibt Redakteur:innen keine Zugangsdaten und kein Protokoll. Einzige öffentliche Route ist
   der Abmeldelink (signiert, begrenzt, ohne Daten in der Antwort). MCP-Werkzeuge nur für Texte und Übersicht,
   nie mit Adressen.
 - Das Passwort steht in keiner Antwort, auch nicht verschlüsselt. EmDash gibt die Plugin-Einstellung weder über

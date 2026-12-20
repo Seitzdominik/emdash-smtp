@@ -329,6 +329,16 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
   Website-URL; Standardgruß mit Vorname.
 - Dependabot-PR typescript 7 nicht mergen (Major-Sprung), nach dem Go-live neu bewerten.
 
+### 0.4.0 (20.12.2026, UI-Pilot für alle Plugins)
+
+- Ein Bereich „E-Mails“ mit Hash-Navigation, Kopfzeile mit Aktionen, Nachfrage bei ungespeicherten Änderungen.
+- Tageszähler `stats` (Mail-ID, versendet/fehlgeschlagen, 400 Tage), Dashboard mit Status und Diagramm.
+- Kursiv im Format; Unterstreichen offen (Entscheidung bei Dominik).
+- Manifest-Feld `art`; Commerce und Kurse können es in ihren Manifesten nachtragen (Zuordnung über die ID
+  greift bis dahin).
+- `src/admin/ui/` als Vorlage für die Admin-Seiten der anderen Plugins (Präfix `eda-`, keine Plugin-Importe).
+- Tag erst nach Browser-Test der Koordination auf dem Test-Worker.
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert

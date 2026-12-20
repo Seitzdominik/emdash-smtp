@@ -3,7 +3,7 @@
 SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (natives Plugin, Plugin-ID `smtp-mailer`).
 
 - Anbieter für alle EmDash-Mails (Formulare, Anmeldelinks, Einladungen) über den Hook `email:deliver`.
-- Zugangsdaten im Admin (Seite „SMTP-Versand“, nur Admins), Passwort verschlüsselt mit
+- Zugangsdaten im Admin (E-Mails › Versand, nur Admins), Passwort verschlüsselt mit
   [`emdash-secrets`](https://github.com/Seitzdominik/emdash-secrets); sonst die Secrets `SMTP_*`.
 - Vorlagen für Proton, IONOS, Strato, Gmail. Testmail mit verständlicher Fehlermeldung und gemessener Dauer.
 - Protokoll jeder Änderung (wer, wann, welche Felder; nie das Passwort).
@@ -18,6 +18,9 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
 - Ab 0.2.3: MCP-Werkzeuge für Mail-Texte (lesen, ändern, Vorschau, Testmail an sich selbst); nie für SMTP-Zugang.
 - Ab 0.3.0: eigene Produktmails mit Auslöser und Verzögerung, Freigabe als Info oder Werbung durch Admins,
   Warteschlange mit Cron, Abmeldelink und Widerspruchsliste, Seite „Geplante Mails“.
+- Ab 0.4.0: ein Admin-Bereich „E-Mails“ (Dashboard, E-Mails, Geplant; für Admins Versand, Protokoll,
+  Einstellungen), Tageszähler ohne Empfänger, kursiv im Text, Feld `art` im Manifest (Werte in
+  [EINBAU.md](EINBAU.md#7-mails-aus-vorlagen-ab-02)). Wiederverwendbare Oberflächen-Bausteine in `src/admin/ui/`.
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
 

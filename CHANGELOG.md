@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.4.0 (2026-12-20)
+
+Neue Admin-Oberfläche: ein Eintrag „E-Mails“ in der Seitenleiste mit Bereichen, Tageszähler für den Versand,
+kursiv im Text, Feld `art` im Manifest.
+
+- **Ein Bereich „E-Mails“** statt drei Seiten. Navigation: Dashboard · E-Mails · Geplant, darunter Versand ·
+  Protokoll · Einstellungen (nur Admins; die Routen prüfen das auch auf dem Server). Adresse je Bereich im Hash
+  (`#bereich=versand`); Links auf den Editor (`#mail=<id>&anrede=du|sie`) gelten weiter. Die Seiten `/mails` und
+  `/geplant` bleiben registriert und öffnen den passenden Bereich, alte Lesezeichen funktionieren.
+- **Kopfzeile** je Bereich: Pfad, Titel, Status links; „Alles gespeichert / Ungespeicherte Änderungen“ und die
+  Aktionen rechts. Nachfrage beim Verlassen mit ungespeicherten Änderungen (Bereich, Mail, Du/Sie, Tab).
+- **Dashboard**: was zu tun ist (mit Sprung an die Stelle), Zahlen und Diagramm der letzten 14 Tage, häufigste
+  Mails, letzter Fehler. Redakteur:innen sehen nur Status und Zahlen, keine Zugangsdaten.
+- **Tageszähler** (Speicher `stats`): je Tag und Mail-ID nur „versendet“ und „fehlgeschlagen“, keine Empfänger,
+  keine Betreffs. 400 Tage, dann löscht der Cron. Ein Fehler beim Zählen hält den Versand nie auf. Gezählt werden
+  `sendTemplate`, geplante Produktmails und alle Mails über `email:deliver`. API von `sendTemplate` unverändert.
+- **Liste**: gruppiert nach Herkunft (Shop, Kurse, Konto & System …), Icon nach Art, Suche, die ganze Zeile
+  öffnet den Editor; Hinweise nur bei Abweichungen („angepasst“, „Vorlage neu“, „Fehler“).
+- **Editor**: Du/Sie als Umschalter mit „Verschickt wird: …“; kompakte Bausteine mit Icons; Bedingung als
+  Auswahl im Kopf des Bausteins; „Baustein hinzufügen“ als Raster; Formatleiste Fett, **Kursiv**, Link
+  (Tastenkürzel ⌘B, ⌘I); Platzhalter zum Kopieren; „Auf Standard zurücksetzen“ und „Versionen“ im Menü „…“.
+- **Kursiv** im Format: `{ text, italic: true }` in Texten, Listen, Schritten, Hinweisboxen. Ausgabe `<em>` innerhalb
+  von `<strong>` und `<a>`. Bestehende Inhalte rendern unverändert (Test). Unterstreichen bewusst noch nicht;
+  in `richtext.tsx` ist das eine Zeile in der Tabelle `MARKS` plus Prüfung und Ausgabe.
+- **Manifest-Feld `art`** (optional): `bestaetigung`, `rechnung`, `erinnerung`, `zugang`, `werbung`, `konto`,
+  `hinweis`. Ohne Feld gilt eine feste Zuordnung für die bekannten Mails von Commerce, Kurse und EmDash, dann ein
+  Muster in der ID, sonst ein neutrales Icon. Ein ungültiger Wert lehnt die Mail nicht ab.
+- **Widerspruchsliste**: Feld „E-Mail-Adresse“ mit „Prüfen“ und „Adresse eintragen“; „Entfernen“ erscheint erst,
+  wenn die Prüfung die Adresse gefunden hat.
+- **Bausteine der Oberfläche** in `src/admin/ui/` (ohne Abhängigkeit vom Plugin, CSS-Präfix `eda-`): Shell mit
+  Navigation, Kopfzeile, Umschalter, Menü, Popover, Formatleiste, Liste, Statusliste, Diagramm (mit Tabelle für
+  Screenreader), Kopierknopf. Gedacht als Vorlage für die Admin-Seiten der anderen Plugins.
+- Neue Routen: `mails/dashboard` (ab Rolle 40, ohne Zugangsdaten und Protokoll für Redakteur:innen) und
+  `admin/log` (nur Admins). Beide in `exposure.test`: kein Passwort, auch nicht verschlüsselt, keine Empfänger.
+
+Nichts entfällt. Wo die Funktionen jetzt sind:
+
+| bisher | jetzt |
+| --- | --- |
+| Seite „SMTP-Versand“: Zugangsdaten, Vorlagen, Quelle (Admin/Secrets), „Im Admin entfernen“ | Versand |
+| Testmail mit Dauer und verständlichem Fehler | Versand (Kopfzeile „Testmail senden“) |
+| Warnung anderer Anbieter, Werbung ohne Website-URL | Versand und Dashboard |
+| Protokoll der Änderungen | Protokoll (mit Suche) |
+| Karte „E-Mail-Layout“: Anrede, Logo, Hintergrund, EmDash-Mails, Beispielmail und Vorschau | Einstellungen |
+| Abgelehnte Manifeste mit Grund | E-Mails (Liste) und Einstellungen |
+| Seite „E-Mails“: Liste, Editor, Vorschau (Desktop/Handy, hell/dunkel, Textfassung), Testmail an sich selbst, Versionen, Zurücksetzen | E-Mails |
+| Seite „Geplante Mails“: Status-Filter, Abbrechen, „Erneut versuchen“, Widerspruchsliste | Geplant |
+| Produktfeld „E-Mails“, eigene Produktmails, MCP-Werkzeuge | unverändert |
+
 ## 0.3.3 (2026-12-18)
 
 Korrektur der Abmeldeseite und kleine Verbesserungen aus dem Ende-zu-Ende-Test.
