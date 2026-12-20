@@ -231,8 +231,15 @@ a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--e
 .eda-error{margin:0;font-size:12px;color:var(--eda-danger)}
 
 /* Dashboard */
-.eda-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:0}
-.eda-stat{padding:12px 14px;border:1px solid var(--eda-line);border-radius:10px;background:var(--eda-bg)}
+.eda-statwrap{container:edastats/inline-size}
+.eda-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:0;padding:0}
+.eda-stats--1{grid-template-columns:minmax(0,1fr)}
+.eda-stats--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.eda-stats--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.eda-stats--4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@container edastats (max-width:599px){.eda-stats--4{grid-template-columns:repeat(2,minmax(0,1fr))}.eda-stats--3{grid-template-columns:minmax(0,1fr)}}
+@container edastats (max-width:299px){.eda-stats--4,.eda-stats--2{grid-template-columns:minmax(0,1fr)}}
+.eda-stat{min-width:0;padding:12px 14px;border:1px solid var(--eda-line);border-radius:10px;background:var(--eda-bg)}
 .eda-stat dt{font-size:12px;color:var(--eda-sub)}
 .eda-stat dd{margin:2px 0 0;display:flex;flex-direction:column}
 .eda-stat strong{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}

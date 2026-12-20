@@ -11,5 +11,5 @@ export { ConfirmDialog, confirmRunner, confirmWordMatches, useConfirm, type Conf
 export { ListCard, ListEmpty, ListGroup, ListRow, ListSubgroup, type RowColumns } from "./list";
 export { filterChipText, ListToolbar, readListState, useListHash, writeListState, type FilterDef, type FilterOption, type FilterState, type ListSpec, type ListState, type SortDef } from "./toolbar";
 export { ActionList, ActionRow, Progress, sortByTone, TONE_LABEL, type ActionRowProps, type ActionTone } from "./actions";
-export { BarChart, Shortcuts, StatGrid, StatusList, type BarDatum, type Shortcut, type Stat, type StatusItem, type Tone } from "./dashboard";
+export { BarChart, Shortcuts, StatGrid, statGridClass, StatusList, type BarDatum, type Shortcut, type Stat, type StatusItem, type Tone } from "./dashboard";
 export { UI_CSS } from "./styles";

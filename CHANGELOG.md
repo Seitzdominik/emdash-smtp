@@ -39,6 +39,9 @@ danach unverändert. Das Mail-Plugin stellt selbst auf sie um.
   „Bereit für den Livebetrieb 9/16“) und `sortByTone` (rot vor gelb). `StatusList` baut darauf auf.
 - **`Card`** mit Titelleiste: Titel mit Info-Knopf, höchstens ein Satz darunter, Aktionen rechts. Die Card kann
   auch ein `<form>` sein.
+- **`StatGrid`** lässt keine Kachel allein in der letzten Zeile: Bis 4 Kacheln gibt es genau so viele gleich breite
+  Spalten. Bei wenig Platz (Container unter 600 px) werden aus 4 zwei Spalten (2×2), aus 3 eine. Ab 5 Kacheln
+  füllt das Raster automatisch auf. Die Klasse liefert `statGridClass(anzahl)`.
 - Icons `search` und `arrowRight`. Popover vergeben `aria-controls` und können den Fokus aufs Fenster selbst legen.
 
 **Mail-Plugin**

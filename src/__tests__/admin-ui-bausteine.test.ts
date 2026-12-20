@@ -29,6 +29,8 @@ import {
 	readListState,
 	sortByTone,
 	splitHeaderActions,
+	StatGrid,
+	statGridClass,
 	StatusList,
 	useListHash,
 	writeListState,
@@ -352,6 +354,18 @@ describe("Klickzeile „Braucht Aktion“ (Tastatur)", () => {
 		expect(out).toContain("<span>9/16</span>");
 		expect(out).toContain('role="progressbar" aria-label="Bereit für den Livebetrieb" aria-valuemin="0" aria-valuemax="16" aria-valuenow="9" aria-valuetext="9 von 16"');
 		expect(out).toContain('style="width:56%"');
+	});
+});
+
+describe("Kennzahlen", () => {
+	it("nie eine Kachel allein: 4 nebeneinander, bei wenig Platz 2×2; 3 und 2 sonst untereinander", () => {
+		expect(statGridClass(4)).toBe("eda-stats eda-stats--4");
+		expect(statGridClass(5)).toBe("eda-stats");
+		expect(statGridClass(0)).toBe("eda-stats");
+		expect(UI_CSS).toContain(".eda-stats--4{grid-template-columns:repeat(4,minmax(0,1fr))}");
+		expect(UI_CSS).toContain("@container edastats (max-width:599px){.eda-stats--4{grid-template-columns:repeat(2,minmax(0,1fr))}.eda-stats--3{grid-template-columns:minmax(0,1fr)}}");
+		const out = html(h(StatGrid, { stats: ["Versendet", "Fehlgeschlagen", "Geplant", "Widerspruch"].map((label) => ({ label, value: 1 })) }));
+		expect(out).toMatch(/^<div class="eda-statwrap"><dl class="eda-stats eda-stats--4">/);
 	});
 });
 

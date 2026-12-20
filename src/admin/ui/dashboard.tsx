@@ -34,19 +34,30 @@ export interface Stat {
 	tone?: Tone;
 }
 
+/**
+ * Spalten der Kennzahlen: nie eine einzelne Kachel allein in der letzten Zeile. 1–4 Kacheln bekommen genau so
+ * viele gleich breite Spalten; ist der Platz knapp, werden aus 4 zwei Spalten (2×2) und aus 3 bzw. 2 eine Spalte.
+ * Ab 5 Kacheln füllt das Raster automatisch auf.
+ */
+export function statGridClass(count: number): string {
+	return count >= 1 && count <= 4 ? `eda-stats eda-stats--${count}` : "eda-stats";
+}
+
 export function StatGrid({ stats }: { stats: Stat[] }) {
 	return (
-		<dl className="eda-stats">
-			{stats.map((s) => (
-				<div key={s.label} className={`eda-stat${s.tone ? ` eda-stat--${s.tone}` : ""}`}>
-					<dt>{s.label}</dt>
-					<dd>
-						<strong>{s.value}</strong>
-						{s.sub && <span>{s.sub}</span>}
-					</dd>
-				</div>
-			))}
-		</dl>
+		<div className="eda-statwrap">
+			<dl className={statGridClass(stats.length)}>
+				{stats.map((s) => (
+					<div key={s.label} className={`eda-stat${s.tone ? ` eda-stat--${s.tone}` : ""}`}>
+						<dt>{s.label}</dt>
+						<dd>
+							<strong>{s.value}</strong>
+							{s.sub && <span>{s.sub}</span>}
+						</dd>
+					</div>
+				))}
+			</dl>
+		</div>
 	);
 }
 
