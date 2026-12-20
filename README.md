@@ -18,8 +18,8 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
 - Ab 0.2.3: MCP-Werkzeuge für Mail-Texte (lesen, ändern, Vorschau, Testmail an sich selbst); nie für SMTP-Zugang.
 - Ab 0.3.0: eigene Produktmails mit Auslöser und Verzögerung, Freigabe als Info oder Werbung durch Admins,
   Warteschlange mit Cron, Abmeldelink und Widerspruchsliste, Seite „Geplante Mails“.
-- Ab 0.4.0: ein Admin-Bereich „E-Mails“ (Dashboard, E-Mails, Geplant; für Admins Versand, Protokoll,
-  Einstellungen), Tageszähler ohne Empfänger, kursiv im Text, Feld `art` im Manifest (Werte in
+- Ab 0.4.0: ein Admin-Bereich „E-Mails“ (Dashboard, E-Mails, Geplant; für Admins Versand und Einstellungen,
+  Protokoll im Dashboard), Tageszähler ohne Empfänger, kursiv im Text, Icons nach Art der Mail (Arten in
   [EINBAU.md](EINBAU.md#7-mails-aus-vorlagen-ab-02)). Wiederverwendbare Oberflächen-Bausteine in `src/admin/ui/`.
 
 TypeScript-Quelltext ohne Build, Verteilung per GitHub-Tag. Einbau: [EINBAU.md](EINBAU.md).
