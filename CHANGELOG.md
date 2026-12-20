@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (2026-12-20)
+
+- **`mailAnrede()`** in `emdash-smtp/server`: liefert die unter E-Mails › Einstellungen gewählte Anrede (`"du"` oder
+  `"sie"`), damit andere Plugins (z. B. emdash-forms) ihre Texte gleich anreden. Ohne Einstellung, bei ungültigem
+  Wert oder ohne EmDash-Laufzeit `"du"`. Bisher ging das nur über den internen Schlüssel `templates`.
+- Sonst keine Änderungen, auch nicht an der Oberfläche.
+
 ## 0.5.0 (2026-12-20)
 
 Die sechs Muster des UI-Leitfadens (Version 2, § 11) als Bausteine in `src/admin/ui/`. Commerce übernimmt sie

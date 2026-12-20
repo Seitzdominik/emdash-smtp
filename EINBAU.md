@@ -195,6 +195,8 @@ Manifest (Auszug, Typen in `emdash-smtp/server`: `MailManifest`, `Block`):
   Liste unter **E-Mails** und unter **E-Mails › Einstellungen**.
 - Anrede, Logo-Position und Hintergrund stellen Admins unter **E-Mails › Einstellungen** ein. Vorschau und Testmail nutzen
   die Beispielwerte aus dem Manifest.
+- Andere Plugins lesen die gewählte Anrede mit `await mailAnrede()` aus `emdash-smtp/server` (ab 0.5.1), z. B. um
+  eigene Texte gleich anzureden. Ergebnis `"du"` oder `"sie"`, ohne Einstellung `"du"`.
 
 ### Admin-Bereich „E-Mails“ (ab 0.4.0)
 

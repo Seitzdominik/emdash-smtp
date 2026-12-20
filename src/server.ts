@@ -57,8 +57,8 @@ export { MAX_DELAY_DAYS, MAX_PRODUCT_MAILS, productMailManifest, type ProductMai
 export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";
 export { exampleVars, checkVars } from "./templates/vars";
 import { asProductEmails, validateProductEmails as validateProductEmailsWith } from "./templates/product";
-import { getManifest } from "./templates/registry";
-import type { MailManifest } from "./templates/types";
+import { asTemplateSettings, getManifest, TEMPLATE_SETTING_KEY } from "./templates/registry";
+import type { Anrede, MailManifest } from "./templates/types";
 export type * from "./templates/types";
 export { PLUGIN_ID } from "./meta";
 
@@ -102,6 +102,21 @@ export interface SmtpStatus {
 	ready: boolean;
 	source: Source | null;
 	problem: Problem | null;
+}
+
+/**
+ * Anrede der Mails („du“ oder „sie“), wie Admins sie unter E-Mails › Einstellungen gewählt haben (ab 0.5.1). Andere
+ * Plugins übernehmen sie z. B. für eigene Texte. Ohne Einstellung oder ohne EmDash-Laufzeit: "du".
+ * `settings` nur für Tests: der gespeicherte Wert statt des Lesens über getPluginSetting().
+ */
+export async function mailAnrede(options: { settings?: unknown } = {}): Promise<Anrede> {
+	if ("settings" in options) return asTemplateSettings(options.settings).anrede;
+	try {
+		const { getPluginSetting } = await import("emdash");
+		return asTemplateSettings(await getPluginSetting<unknown>(PLUGIN_ID, TEMPLATE_SETTING_KEY)).anrede;
+	} catch {
+		return "du";
+	}
 }
 
 /** Ist SMTP eingerichtet, und woher kommen die Zugangsdaten? Baut keine Verbindung auf. */
