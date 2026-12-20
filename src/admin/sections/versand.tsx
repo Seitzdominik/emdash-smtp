@@ -254,7 +254,9 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 	const contextChanged = pwState === "set" && Boolean(admin) && (form.host.trim().toLowerCase().replace(/\.$/, "") !== admin!.host || form.user.trim() !== admin!.user);
 	const pwHint = contextChanged
 		? "Server oder Benutzer geändert: bitte das Passwort neu eintragen."
-		: pwState === "set"
+		: pwState === "set" && admin?.passwordOldKey
+			? "Mit einem älteren Schlüssel verschlüsselt. Bitte neu eintragen, danach kann der alte Schlüssel aus EMDASH_ENCRYPTION_KEY entfernt werden."
+			: pwState === "set"
 			? `Gespeichert${admin?.passwordSetAt ? ` am ${dateTime(admin.passwordSetAt)}` : ""}. Leer lassen, um es zu behalten.`
 			: pwState === "unreadable"
 				? "Nicht lesbar, bitte neu eintragen."

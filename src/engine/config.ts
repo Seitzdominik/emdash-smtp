@@ -221,6 +221,22 @@ export async function resolveConfig(stored: StoredSmtp | null, env: Env): Promis
 	return secrets ? { source: "secrets", config: secrets, problem: null } : { source: null, config: null, problem: null };
 }
 
+/**
+ * Ist das gespeicherte Passwort lesbar, aber mit einem älteren Schlüssel aus EMDASH_ENCRYPTION_KEY verschlüsselt?
+ * Dann vor dem Entfernen des alten Schlüssels neu eintragen. Nie automatisch neu verschlüsseln (ab 0.5.7).
+ */
+export async function passwordOnOldKey(stored: StoredSmtp | null, env: Env): Promise<boolean> {
+	if (!stored?.password) return false;
+	const key = await env("EMDASH_ENCRYPTION_KEY");
+	if (!key) return false;
+	try {
+		const box = secretBox(key);
+		return (await box.isOwn(stored.password)) && !(await box.isPrimary(stored.password));
+	} catch {
+		return false;
+	}
+}
+
 /** Zustand des Passworts für den Admin (nie der Wert, auch nicht verschlüsselt). */
 export async function passwordState(stored: StoredSmtp | null, env: Env): Promise<PasswordState> {
 	if (!stored?.password) return "unset";
@@ -313,6 +329,8 @@ export interface AdminSmtpView {
 	fromName: string;
 	replyTo: string;
 	password: PasswordState;
+	/** Lesbar, aber mit einem älteren Schlüssel der Liste verschlüsselt: neu eintragen (ab 0.5.7) */
+	passwordOldKey: boolean;
 	passwordSetAt: string | null;
 	updatedAt: string;
 	updatedBy: string | null;
@@ -339,6 +357,7 @@ export async function adminView(stored: StoredSmtp | null, env: Env): Promise<Ad
 		fromName: stored.fromName,
 		replyTo: stored.replyTo,
 		password: await passwordState(stored, env),
+		passwordOldKey: await passwordOnOldKey(stored, env),
 		passwordSetAt: stored.passwordSetAt,
 		updatedAt: stored.updatedAt,
 		updatedBy: stored.updatedBy,

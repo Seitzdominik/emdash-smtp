@@ -27,6 +27,12 @@ export function dashboardStatus(dash: Pick<DashboardState, "isAdmin" | "setup" |
 	if (admin && opts.provider !== undefined && opts.provider !== opts.pluginId) {
 		out.push({ tone: "warn", title: "In EmDash ist ein anderer Versand gewählt", text: `Unter Einstellungen › E-Mail ist ${opts.provider ? `„${opts.provider}“` : "kein Anbieter"} gewählt. Bitte „${opts.pluginId}“ wählen, sonst gehen Mails von EmDash nicht über diese Zugangsdaten.`, target: "settings-email" });
 	}
+	// Schlüsselliste EMDASH_ENCRYPTION_KEY (ab 0.5.7), nur Admins
+	const key = admin ? setup.key : null;
+	if (key?.state === "invalid") out.push({ tone: "error", title: "EMDASH_ENCRYPTION_KEY ist ungültig", text: `${key.message ?? ""} Gespeicherte Passwörter und Abmeldelinks funktionieren erst wieder, wenn die Liste stimmt.`.trim(), target: "versand" });
+	else if (key?.state === "short") out.push({ tone: "warn", title: "Schlüssel zu kurz, bitte rotieren", text: key.message ?? undefined, target: "versand" });
+	else if (key?.state === "ok" && key.freeFormat) out.push({ tone: "warn", title: "Schlüssel nicht im EmDash-Format", text: key.message ?? undefined });
+	if (admin && setup.passwordOldKey) out.push({ tone: "warn", title: "SMTP-Passwort mit altem Schlüssel verschlüsselt", text: "Unter Versand das Passwort neu eintragen. Danach kann der alte Schlüssel aus EMDASH_ENCRYPTION_KEY entfernt werden (Abmeldelinks in alten Werbemails beachten).", target: "versand" });
 	if (dash.werbung?.ohneUrl) {
 		out.push({ tone: "error", title: "Werbe-Mails werden nicht verschickt", text: `${dash.werbung.freigegeben === 1 ? "Eine Produktmail ist" : `${dash.werbung.freigegeben} Produktmails sind`} als Werbung freigegeben, aber die Website hat keine Adresse (EmDash › Einstellungen › Website-URL). Ohne sie gibt es keinen Abmeldelink.` });
 	}

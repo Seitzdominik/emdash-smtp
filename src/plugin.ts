@@ -12,7 +12,8 @@
 import { definePlugin } from "emdash";
 import type { PluginContext, ResolvedPlugin } from "emdash";
 import { audit, recent, savedMessage } from "./engine/audit";
-import { adminView, buildStored, resolveConfig, secretsView } from "./engine/config";
+import { encryptionKeyStatus } from "emdash-secrets";
+import { adminView, buildStored, passwordOnOldKey, resolveConfig, secretsView } from "./engine/config";
 import { classifySmtpError, KIND_MESSAGES, SmtpError } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
@@ -136,6 +137,11 @@ export function statsTitle(mailId: string): string {
  * Dashboard (ab 0.4.0, Rolle ab 40). Redakteur:innen sehen nur, ob der Versand läuft; Quelle, Zugangsprobleme,
  * Testmails und Protokoll nur Admins. Keine Empfänger, nur Zahlen.
  */
+function keyStatus(raw: string | undefined) {
+	const s = encryptionKeyStatus(raw);
+	return { state: s.state, count: s.count, freeFormat: s.freeFormat, message: s.message };
+}
+
 export async function dashboardState(ctx: PluginContext) {
 	const admin = isAdmin(ctx as never);
 	const { stored } = await loadStored(ctx);
@@ -164,6 +170,9 @@ export async function dashboardState(ctx: PluginContext) {
 			source: admin ? resolved.source : null,
 			problem: admin ? resolved.problem : null,
 			encryptionReady: admin ? Boolean(key) : null,
+			/** Schlüsselliste (ab 0.5.7): Zustand ohne Werte, nur für Admins */
+			key: admin ? keyStatus(key) : null,
+			passwordOldKey: admin ? await passwordOnOldKey(stored, env) : null,
 		},
 		queue: { geplant, fehlgeschlagen, pruefen, widersprochen },
 		stats: stats && {

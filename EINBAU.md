@@ -53,12 +53,29 @@ Das Passwort wird mit `emdash-secrets` verschlüsselt gespeichert und nie wieder
 „nicht gesetzt“ oder „nicht lesbar“). Dafür muss das Secret **`EMDASH_ENCRYPTION_KEY`** gesetzt sein:
 
 ```bash
-npx emdash secrets generate        # Wert erzeugen, im Passwortmanager sichern
+npx emdash secrets generate        # Wert erzeugen (emdash_enc_v1_…), im Passwortmanager sichern
 npx wrangler secret put EMDASH_ENCRYPTION_KEY
 ```
 
-Nie wechseln. Ein neuer Schlüssel macht das gespeicherte Passwort unlesbar: Dann geht keine Mail raus, bis das
-Passwort neu eingetragen ist (kein stilles Ausweichen auf die Secrets).
+Nie einfach ersetzen: Ein anderer Schlüssel macht das gespeicherte Passwort unlesbar. Dann geht keine Mail raus, bis
+das Passwort neu eingetragen ist (kein stilles Ausweichen auf die Secrets), und Abmeldelinks in schon verschickten
+Werbemails werden ungültig.
+
+**Schlüsselwechsel (ab 0.5.7)** wie in EmDash, als Komma-Liste:
+
+1. Neuen Schlüssel erzeugen und **vorne** eintragen, den alten dahinter lassen:
+   `EMDASH_ENCRYPTION_KEY=emdash_enc_v1_NEU…,emdash_enc_v1_ALT…`. Neue Werte und Abmeldelinks nutzen den ersten,
+   alle Schlüssel der Liste lesen bzw. prüfen.
+2. Unter **E-Mails › Versand** das SMTP-Passwort neu eintragen. Das Dashboard zeigt „SMTP-Passwort mit altem
+   Schlüssel verschlüsselt“, solange das fehlt; beim Lesen wird nie automatisch neu verschlüsselt. Andere Plugins
+   (z. B. Commerce, Mollie-Schlüssel) ebenso.
+3. Den alten Schlüssel erst entfernen, wenn alle Geheimnisse neu gespeichert sind **und** Abmeldelinks in alten
+   Werbemails nicht mehr gebraucht werden (§ 7 UWG, Art. 21 DSGVO: Abmeldungen müssen funktionieren). Im Zweifel
+   den alten Schlüssel dauerhaft hinten in der Liste lassen.
+
+Eine Liste mit einem ungültigen Eintrag (unter 16 Zeichen) scheitert laut: Das Dashboard zeigt einen roten Punkt,
+es wird nichts mit einem falschen Schlüssel verschlüsselt. Ein einzelner Schlüssel ohne Komma gilt wie bisher.
+Schlüssel nicht im Format `emdash_enc_v1_…` funktionieren, das Dashboard empfiehlt dann das Rotieren.
 
 **b) Als Secrets** (wie bisher), gelten nur, wenn im Admin nichts eingetragen ist:
 

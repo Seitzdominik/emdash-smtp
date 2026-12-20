@@ -3,9 +3,11 @@
  *
  * Gespeichert wird nur der SHA-256 der kleingeschriebenen Adresse (Speicher „optout“, ID = Hash). Der Abmeldelink
  * trägt ebenfalls nur diesen Hash, signiert mit HMAC (Schlüssel per HKDF aus EMDASH_ENCRYPTION_KEY, eigener Zweck).
+ * Ab 0.5.7 mit Schlüsselliste wie EmDash: signiert wird mit dem ersten Schlüssel, geprüft gegen alle (und den Rohwert
+ * einer schon früher gesetzten Liste). Links in verschickten Mails bleiben so nach einem Schlüsselwechsel gültig.
  * So steht nie eine Adresse in einer URL oder im Log.
  */
-import { readEncryptionKey } from "emdash-secrets";
+import { parseEncryptionKeys, readEncryptionKey } from "emdash-secrets";
 import { PLUGIN_ID } from "../meta";
 
 export const UNSUBSCRIBE_ROUTE = "unsubscribe";
@@ -27,23 +29,45 @@ export async function addressHash(address: string): Promise<string> {
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-let keyCache: { secret: string; key: CryptoKey } | null = null;
+const keyCache = new Map<string, Promise<CryptoKey>>();
 
-async function hmacKey(secretOverride?: string): Promise<CryptoKey> {
-	const secret = secretOverride ?? (await readEncryptionKey());
-	if (!secret) throw new Error("EMDASH_ENCRYPTION_KEY fehlt (für den Abmeldelink nötig)");
-	if (keyCache?.secret === secret) return keyCache.key;
-	const enc = new TextEncoder();
-	const ikm = await crypto.subtle.importKey("raw", enc.encode(secret), "HKDF", false, ["deriveBits"]);
-	const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: enc.encode(HKDF_SALT), info: enc.encode(HKDF_PURPOSE) }, ikm, 256);
-	const key = await crypto.subtle.importKey("raw", bits, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-	keyCache = { secret, key };
-	return key;
+function hmacKeyFor(secret: string): Promise<CryptoKey> {
+	let k = keyCache.get(secret);
+	if (!k) {
+		k = (async () => {
+			const enc = new TextEncoder();
+			const ikm = await crypto.subtle.importKey("raw", enc.encode(secret), "HKDF", false, ["deriveBits"]);
+			const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: enc.encode(HKDF_SALT), info: enc.encode(HKDF_PURPOSE) }, ikm, 256);
+			return crypto.subtle.importKey("raw", bits, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+		})();
+		k.catch(() => keyCache.delete(secret));
+		keyCache.set(secret, k);
+	}
+	return k;
+}
+
+/** Schlüssel aus EMDASH_ENCRYPTION_KEY (oder Test-Wert): erster signiert, alle prüfen */
+async function hmacSecrets(secretOverride?: string): Promise<{ signWith: string; verifyWith: string[] }> {
+	const raw = secretOverride ?? (await readEncryptionKey());
+	const parsed = parseEncryptionKeys(raw);
+	if (!parsed) throw new Error("EMDASH_ENCRYPTION_KEY fehlt (für den Abmeldelink nötig)");
+	return { signWith: parsed.keys[0]!, verifyWith: parsed.legacy ? [...parsed.keys, parsed.legacy] : parsed.keys };
+}
+
+async function signWith(secret: string, hash: string): Promise<string> {
+	const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKeyFor(secret), new TextEncoder().encode(`optout:${hash}`)));
+	return b64url(sig.slice(0, SIG_BYTES));
 }
 
 async function sign(hash: string, secret?: string): Promise<string> {
-	const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), new TextEncoder().encode(`optout:${hash}`)));
-	return b64url(sig.slice(0, SIG_BYTES));
+	return signWith((await hmacSecrets(secret)).signWith, hash);
+}
+
+function sameText(a: string, b: string): boolean {
+	if (a.length !== b.length) return false;
+	let diff = 0;
+	for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+	return diff === 0;
 }
 
 /** Token für den Abmeldelink: `<hash>.<signatur>` */
@@ -57,11 +81,10 @@ export async function verifyUnsubscribeToken(token: unknown, secret?: string): P
 	if (typeof token !== "string" || token.length > 200) return null;
 	const m = /^([0-9a-f]{64})\.([A-Za-z0-9_-]{10,40})$/.exec(token);
 	if (!m) return null;
-	const expected = await sign(m[1]!, secret);
-	if (expected.length !== m[2]!.length) return null;
-	let diff = 0;
-	for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ m[2]!.charCodeAt(i);
-	return diff === 0 ? m[1]! : null;
+	let ok = false;
+	// Alle Schlüssel prüfen (kein frühes Ende), damit die Laufzeit nicht verrät, welcher passt
+	for (const s of (await hmacSecrets(secret)).verifyWith) ok = sameText(await signWith(s, m[1]!), m[2]!) || ok;
+	return ok ? m[1]! : null;
 }
 
 export function unsubscribeUrl(origin: string, token: string): string {

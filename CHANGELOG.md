@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.7 (2026-12-21)
+
+Schlüsselwechsel wie in EmDash (Sicherheitsprüfung SE-1), mit emdash-secrets 0.2.0.
+
+- `EMDASH_ENCRYPTION_KEY` darf eine Komma-Liste sein: der erste Schlüssel verschlüsselt und signiert, alle lesen
+  bzw. prüfen. Das SMTP-Passwort bleibt lesbar, solange sein Schlüssel in der Liste steht; es wird nie still neu
+  verschlüsselt, erst beim Neueintragen.
+- **Abmeldelinks** in schon verschickten Werbemails bleiben nach dem Wechsel gültig, solange der alte Schlüssel in
+  der Liste steht (auch Links aus einer schon früher gesetzten Liste). Einzelschlüssel: Signatur wie bisher.
+- Dashboard (Admins): rot bei ungültiger Liste; gelb bei zu kurzem Schlüssel („bitte rotieren“), bei einem Schlüssel
+  nicht im Format `emdash_enc_v1_…` und wenn das SMTP-Passwort noch mit einem alten Schlüssel verschlüsselt ist.
+  Der Versand-Bereich zeigt den Hinweis am Passwortfeld.
+- EINBAU: Ablauf für den Schlüsselwechsel statt „nie wechseln“.
+- Abhängigkeit `emdash-secrets` vorerst auf den Commit von 0.2.0 (Tag folgt).
+
 ## 0.5.6 (2026-12-20) – Sicherheit
 
 Behebt einen Fehler, über den Redakteur:innen Einmal-Links (z. B. den Anmeldelink eines Admins) an einen fremden

@@ -42,7 +42,8 @@ describe("Paket", () => {
 		expect([...CAPABILITIES]).toEqual(["hooks.email-transport:register", "content:read"]);
 	});
 
-	it("emdash-secrets per Tag eingebunden (kein lokaler Pfad im Release)", () => {
-		expect(pkg.dependencies["emdash-secrets"]).toMatch(/^github:Seitzdominik\/emdash-secrets#v\d+\.\d+\.\d+$/);
+	it("emdash-secrets per Tag oder vollem Commit eingebunden (kein lokaler Pfad, kein Branch)", () => {
+		// Vollständiger Commit bis zum Tag v0.2.0 (Tag erst mit Dominiks Go); danach wieder #vX.Y.Z
+		expect(pkg.dependencies["emdash-secrets"]).toMatch(/^github:Seitzdominik\/emdash-secrets#(v\d+\.\d+\.\d+|[0-9a-f]{40})$/);
 	});
 });

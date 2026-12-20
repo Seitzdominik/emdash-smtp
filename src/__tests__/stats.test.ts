@@ -178,13 +178,13 @@ describe("Dashboard-Route und Rechte", () => {
 		const ed = fakeCtx({ role: 40 });
 		await countSend(ed.stats as never, "commerce.order-confirmation", true);
 		const e = (await plugin.routes["mails/dashboard"]!.handler(ed.ctx as never)) as { setup: Record<string, unknown>; lastTest: unknown; werbung: unknown; stats: { sent: number; topMails: { titel: string }[] } };
-		expect(e.setup).toEqual({ ready: true, source: null, problem: null, encryptionReady: null });
+		expect(e.setup).toEqual({ ready: true, source: null, problem: null, encryptionReady: null, key: null, passwordOldKey: null });
 		expect(e.lastTest).toBeNull();
 		expect(e.werbung).toBeNull();
 		expect(e.stats.sent).toBe(1);
 		const ad = fakeCtx({ role: 50 });
 		const a = (await plugin.routes["mails/dashboard"]!.handler(ad.ctx as never)) as { setup: Record<string, unknown> };
-		expect(a.setup).toMatchObject({ ready: true, source: "secrets", encryptionReady: true });
+		expect(a.setup).toMatchObject({ ready: true, source: "secrets", encryptionReady: true, key: { state: "ok", count: 1 }, passwordOldKey: false });
 		expect(await plugin.routes["mails/dashboard"]!.handler(fakeCtx({ role: 30 }).ctx as never)).toMatchObject({ ok: false, error: "FORBIDDEN" });
 	});
 
