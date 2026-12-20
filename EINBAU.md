@@ -63,12 +63,16 @@ Werbemails werden ungültig.
 
 **Schlüsselwechsel (ab 0.5.7)** wie in EmDash, als Komma-Liste:
 
+> **Nicht rotieren, bevor alle eingebauten Plugins (Commerce, Forms) emdash-secrets ≥ 0.2.0 nutzen. Sonst werden
+> deren Schlüssel unlesbar.** Ältere Fassungen lesen die Liste als einen einzigen Schlüssel. Prüfen: In jedem
+> Plugin zeigt `package.json` bzw. `package-lock.json` emdash-secrets 0.2.0 oder neuer.
+
 1. Neuen Schlüssel erzeugen und **vorne** eintragen, den alten dahinter lassen:
    `EMDASH_ENCRYPTION_KEY=emdash_enc_v1_NEU…,emdash_enc_v1_ALT…`. Neue Werte und Abmeldelinks nutzen den ersten,
    alle Schlüssel der Liste lesen bzw. prüfen.
 2. Unter **E-Mails › Versand** das SMTP-Passwort neu eintragen. Das Dashboard zeigt „SMTP-Passwort mit altem
    Schlüssel verschlüsselt“, solange das fehlt; beim Lesen wird nie automatisch neu verschlüsselt. Andere Plugins
-   (z. B. Commerce, Mollie-Schlüssel) ebenso.
+   mit emdash-secrets ≥ 0.2.0 (z. B. Commerce, Mollie-Schlüssel) ebenso neu speichern.
 3. Den alten Schlüssel erst entfernen, wenn alle Geheimnisse neu gespeichert sind **und** Abmeldelinks in alten
    Werbemails nicht mehr gebraucht werden (§ 7 UWG, Art. 21 DSGVO: Abmeldungen müssen funktionieren). Im Zweifel
    den alten Schlüssel dauerhaft hinten in der Liste lassen.
@@ -382,8 +386,9 @@ Adresse (SHA-256), nicht die Adresse.
 
 **Abmeldelink.** Einzige öffentliche Route: `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=…` (GET und POST).
 Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel aus `EMDASH_ENCRYPTION_KEY`).
-Ein Wechsel des Schlüssels macht alte Links ungültig. Antwort als Klartext ohne Daten, höchstens 30 Aufrufe je
-IP in 10 Minuten.
+Alte Links bleiben gültig, solange der alte Schlüssel in der Liste steht (Schlüsselwechsel siehe Abschnitt 4);
+ersetzt man den Schlüssel statt ihn hinten zu behalten, werden sie ungültig. Antwort als Klartext ohne Daten,
+höchstens 30 Aufrufe je IP in 10 Minuten.
 
 **Abmeldeseite (ab 0.3.2, empfohlen).** Ohne Einstellung meldet schon der Aufruf des Links ab. Manche
 Mailprogramme und Virenscanner rufen Links vorab auf; das würde Empfänger:innen ungewollt abmelden. Abhilfe:
