@@ -179,9 +179,10 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;curs
 .eda-shortcut__go{color:var(--eda-sub)}
 
 /* Bestätigungsdialog (ab 0.4.1) */
-.eda-confirm{width:min(440px,calc(100vw - 32px));padding:0;border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);color:var(--eda-text);
+/* Position selbst setzen: Grundstyles wie Tailwind-Preflight (*{margin:0}) überschreiben das margin:auto des Browsers */
+dialog.eda-confirm{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 32px);overflow:auto;width:min(440px,calc(100vw - 32px));padding:0;border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);color:var(--eda-text);
 box-shadow:0 24px 64px rgb(0 0 0/.24)}
-.eda-confirm::backdrop{background:rgb(0 0 0/.4)}
+dialog.eda-confirm::backdrop{background:rgb(0 0 0/.45)}
 .eda-confirm form{display:flex;flex-direction:column;gap:12px;padding:20px}
 .eda-confirm .eda-confirm__title{margin:0;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:0}
 .eda-confirm__text{margin:0;color:var(--eda-sub)}

@@ -292,6 +292,12 @@ describe("Bestätigungsdialog (0.4.1)", () => {
 		expect(fehler).toMatch(/disabled="" aria-busy="true">OK …/);
 	});
 
+	it("Position gegen Grundstyles abgesichert (Tailwind-Preflight setzt *{margin:0}, sonst klebt der Dialog oben links)", () => {
+		const rule = /dialog\.eda-confirm\{([^}]*)\}/.exec(UI_CSS)?.[1] ?? "";
+		for (const d of ["position:fixed", "inset:0", "margin:auto", "height:fit-content"]) expect(rule, d).toContain(d);
+		expect(UI_CSS).toMatch(/dialog\.eda-confirm::backdrop\{background:rgb\(0 0 0\/\.45\)\}/);
+	});
+
 	it("Kein window.confirm mehr im Plugin", async () => {
 		const { readFileSync, readdirSync, statSync } = await import("node:fs");
 		const { join } = await import("node:path");

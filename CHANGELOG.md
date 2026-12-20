@@ -15,6 +15,8 @@ Nachtrag an den Bausteinen in `src/admin/ui/`, die Commerce unverändert überni
   - Mit `confirmWord` ist der Knopf erst aktiv, wenn die Eingabe genau passt (Rand egal, Groß- und Kleinschreibung
     zählt). Die Eingabe ist sichtbar beschriftet („Zur Bestätigung … eingeben“).
   - Während `onConfirm` läuft, sind beide Knöpfe gesperrt; ein Fehler erscheint im Dialog, der dann offen bleibt.
+  - Position und Abdunkelung setzt der Baustein selbst (`dialog.eda-confirm`), damit Grundstyles wie das
+    Tailwind-Preflight des EmDash-Admins (`*{margin:0}`) ihn nicht in die Ecke schieben.
   - `useConfirm()` für einfache Nachfragen: `if (!(await ask({ title, confirmLabel }))) return;`.
 - **Im Mail-Plugin** ersetzt der Dialog alle sieben Nachfragen per window.confirm: ungespeicherte Änderungen beim
   Wechseln, eigene Fassung verwerfen, Version laden bzw. wiederherstellen, geplante Mail nicht verschicken,
