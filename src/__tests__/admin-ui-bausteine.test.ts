@@ -491,7 +491,7 @@ describe("Gruppe als Card mit Zusammenfassung (0.5.4)", () => {
 
 describe("Feld mit Info-Knopf und Zeile mit Eyebrow (0.5.4)", () => {
 	it("LabeledField: (i) hinter der Beschriftung, eigener Knopf, nicht Teil des Feldnamens", async () => {
-		const host = await mount(h(LabeledField, { label: "Leistungsart", info: "Steht auf der Rechnung.", hint: "Pflicht für Rechnungen" }, (id: string, d?: string) => h("input", { id, "aria-describedby": d })));
+		const host = await mount(h(LabeledField, { label: "Leistungsart", info: "Steht auf der Rechnung.", hint: "Pflicht für Rechnungen", children: (id: string, d?: string) => h("input", { id, "aria-describedby": d }) }));
 		const row = host.querySelector(".eda-label-row")!;
 		const label = row.querySelector("label.eda-label") as HTMLLabelElement;
 		const btn = row.querySelector("button.eda-info__btn") as HTMLButtonElement;
@@ -514,7 +514,7 @@ describe("Feld mit Info-Knopf und Zeile mit Eyebrow (0.5.4)", () => {
 	});
 
 	it("LabeledField ohne info: Markup wie bisher", () => {
-		const out = html(h(LabeledField, { label: "Name" }, (id: string) => h("input", { id })));
+		const out = html(h(LabeledField, { label: "Name", children: (id: string) => h("input", { id }) }));
 		expect(out).toMatch(/^<div class="eda-field"><label class="eda-label" for="[^"]+">Name<\/label><div class="eda-field__row">/);
 		expect(UI_CSS).toContain(".eda-label-row{display:flex;align-items:center;gap:6px;min-width:0}");
 	});
