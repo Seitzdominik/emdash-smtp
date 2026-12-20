@@ -22,6 +22,21 @@ export const env: Env = readEnv;
 export const ADMIN_ONLY = { ok: false, error: "FORBIDDEN", message: "Das ist Administrator:innen vorbehalten." } as const;
 export const EDITOR_ONLY = { ok: false, error: "FORBIDDEN", message: "Das ist Redakteur:innen und Administrator:innen vorbehalten." } as const;
 
+/**
+ * Abbruch mit HTTP-Status (z. B. 403). EmDash erkennt den Fehler an Form und Namen (isPluginRouteError), auch wenn
+ * das Plugin eine andere Kopie von emdash lädt; Code und Meldung gehen an Admin-Seite und MCP.
+ */
+export function routeError(code: string, message: string, status: number): Error & { code: string; status: number } {
+	const e = new Error(message) as Error & { code: string; status: number };
+	e.name = "PluginRouteError";
+	e.code = code;
+	e.status = status;
+	return e;
+}
+
+/** Anmelde-, Einladungs- und Registrierungsmails von EmDash enthalten Einmal-Links: anpassen nur Rolle 50 (ab 0.5.6) */
+export const AUTH_MAIL_MESSAGE = "Anmelde-, Einladungs- und Registrierungsmails von EmDash darf nur ein Admin anpassen.";
+
 export function role(ctx: RouteContext): number {
 	return ctx.user?.role ?? 0;
 }

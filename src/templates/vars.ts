@@ -16,6 +16,8 @@ export interface VarInfo {
 	beschreibung: string;
 	beispiel?: unknown;
 	optional: boolean;
+	/** Trägt ein Token bzw. einen Einmal-Link (MailVariable.secret) */
+	secret: boolean;
 	/** nur bei items: Felder je Eintrag */
 	fields?: Map<string, VarInfo>;
 }
@@ -44,6 +46,7 @@ function info(v: MailVariable): VarInfo {
 		beschreibung: v.beschreibung,
 		beispiel: v.beispiel,
 		optional: Boolean(v.optional),
+		secret: v.secret === true,
 		fields: kind === "items" ? new Map((v.felder ?? []).map((f) => [f.name, info(f)])) : undefined,
 	};
 }

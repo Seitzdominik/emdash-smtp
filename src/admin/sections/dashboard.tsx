@@ -10,7 +10,7 @@ import type { DashboardState } from "../../plugin";
 import { PLUGIN_ID } from "../../meta";
 import { dateTime, get } from "../api";
 import { BarChart, Card, MainAside, PageHeader, SectionHead, Shortcuts, StatGrid, StatusList, type Shortcut, type StatusItem } from "../ui";
-import { dashboardStatus } from "./status";
+import { dashboardStatus, templateProblems } from "./status";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 function dayLabel(day: string): { label: string; short: string } {
@@ -43,7 +43,15 @@ export function DashboardSection({ go, isAdmin, dash, reloadDash, intro }: Secti
 		text: s.text,
 		action: s.target === "settings-email" ? { label: "Einstellungen › E-Mail öffnen", href: "/_emdash/admin/settings/email" } : s.target ? { label: `${TARGET_LABEL[s.target]} öffnen`, onClick: () => go({ section: s.target as never }) } : undefined,
 	}));
-	const progress = isAdmin ? setupProgress(dash, provider) : undefined;
+	for (const p of templateProblems(mails)) {
+		items.push({
+			tone: "warn",
+			title: `Eigene Fassung „${p.titel}“${p.form ? ` (${p.form})` : ""} ist ungültig`,
+			text: "Bis sie korrigiert ist, verschickt die Website den Standardtext.",
+			action: { label: "Vorlage öffnen", onClick: () => go({ section: "mails", mail: { id: p.id, anrede: p.anrede } }) },
+		});
+	}
+		const progress = isAdmin ? setupProgress(dash, provider) : undefined;
 
 	const custom = mails?.mails.filter((m) => m.status.du.custom || m.status.sie?.custom).length ?? null;
 	const problems = mails?.mails.filter((m) => m.status.du.problem || m.status.sie?.problem).length ?? 0;

@@ -45,6 +45,14 @@ export function escapeHtml(s: string): string {
 	return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
+/**
+ * Bild- und Medienadresse: Platzhalter werden nie eingesetzt (ab 0.5.6), damit kein Einmal-Link als Bildaufruf an
+ * einen fremden Server geht. Adresse mit Platzhalter → kein Bild.
+ */
+function mediaUrl(url: string): string | null {
+	return /[{}]/.test(url) ? null : safeUrl(url);
+}
+
 /** Link nach dem Einsetzen der Platzhalter: nur https:, http:, mailto:; sonst null (Link entfällt) */
 export function safeUrl(url: string): string | null {
 	const u = url.trim();
@@ -158,7 +166,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 			);
 		}
 		case "image": {
-			const src = safeUrl(fill(b.src, ctx.src));
+			const src = mediaUrl(b.src);
 			if (!src) return "";
 			const width = Math.min(b.width ?? INNER, INNER);
 			const img = `<img src="${escapeHtml(src)}" width="${width}" alt="${escapeHtml(oneLine(fill(b.alt, ctx.src)))}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;border-radius:${ctx.brand.radius.card / 2}px">`;
@@ -186,7 +194,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 		}
 		case "video": {
 			const href = safeUrl(fill(b.url, ctx.src));
-			const thumb = safeUrl(fill(b.thumbnail, ctx.src));
+			const thumb = mediaUrl(b.thumbnail);
 			if (!href) return "";
 			const title = oneLine(fill(b.title, ctx.src));
 			const img = thumb

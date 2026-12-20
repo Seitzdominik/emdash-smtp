@@ -176,6 +176,17 @@ Texte, andere Schlüssel werden aus dem Wort gebildet („projekt_team“ → �
 - Platzhalter `{gruppe.feld}`; `{undt.*}` aus den Firmendaten, `{seite.name}` und `{seite.url}` immer da.
   Werte bleiben neutral (keine Du/Sie-Sätze in Variablen); die Anrede steckt in den Texten.
 - `when: "anmeldung"` zeigt einen Baustein nur, wenn der Wert gesetzt ist, `"!anmeldung"` nur, wenn nicht.
+- **Adressen** (ab 0.5.6, damit kein Einmal-Link an einen fremden Server geht):
+  - Bild- und Medienadressen (`image.src`, `video.thumbnail`) ohne Platzhalter, nur feste `https://`-Adressen.
+  - Link-Adressen (`button.url`, `video.url`, `image.link`, Span-`link`) sind entweder genau ein Platzhalter
+    (`{anmeldung.url}`), ohne Platzhalter (`https://…`, `mailto:…`) oder beginnen mit der eigenen Website
+    (`{seite.url}/konto/{bestellung.nummer}`). `https://shop.example/{x}` wird abgelehnt.
+  - **`secret: true`** an einer Variable kennzeichnet Werte mit Token oder Einmal-Link (Anmelde-, Einladungs-,
+    Vertrags-, Zahl-, Download-Links). Sie stehen nur als ganze Adresse eines Buttons oder Links (genau
+    `{name}`), nie im Text, Betreff oder hinter einer anderen Adresse. Bitte alle solchen Variablen kennzeichnen.
+    Manifeste ohne das Feld bleiben gültig; ältere emdash-smtp-Versionen ignorieren es.
+    `{ name: "anmeldung.url", beschreibung: "Einmaliger Anmeldelink", beispiel: "https://…", optional: true, secret: true }`
+  - Die Regeln gelten für Standardtexte, eigene Fassungen, Produktzusätze und MCP gleich.
 - Text als Spans: `{ text, bold?, italic?, link? }` (kursiv ab 0.4.0; ältere emdash-smtp-Versionen ignorieren
   `italic` und zeigen den Text normal, ebenso das Feld `art`).
 - **`art`** (optional, ab 0.4.0) bestimmt das Icon in der Liste:
@@ -231,7 +242,9 @@ Redaktion darauf hinweisen.
 
 Anmeldelink, Einladung und Registrierung von EmDash laufen ebenfalls durch `email:deliver` und kommen
 automatisch ins Layout (IDs `emdash.login-link`, `emdash.invite`, `emdash.signup`, auf der Seite „E-Mails“
-anpassbar). Abschalten unter E-Mails › Einstellungen („EmDash-Mails: Unverändert“).
+anpassbar). Abschalten unter E-Mails › Einstellungen („EmDash-Mails: Unverändert“). Eigene Fassungen dieser
+Mails speichern, zurücksetzen und wiederherstellen dürfen seit 0.5.6 nur Admins (Rolle 50), im Admin wie über MCP;
+Redakteur:innen bekommen 403 und sehen die Mails nur.
 
 ### Produktfeld „E-Mails“ (ab 0.2.2)
 
@@ -395,6 +408,10 @@ Einzelfall reichen, ist rechtlich zu prüfen.
   Redakteur:in; das Dashboard gibt Redakteur:innen keine Zugangsdaten und kein Protokoll. Einzige öffentliche Route ist
   der Abmeldelink (signiert, begrenzt, ohne Daten in der Antwort). MCP-Werkzeuge nur für Texte und Übersicht,
   nie mit Adressen.
+- Einmal-Links (Variablen mit `secret: true`, z. B. der Anmeldelink von EmDash) gehen nur als ganze Adresse eines
+  Buttons oder Links raus, nie in Bildadressen, Text oder an fremde Adressen angehängt. Gespeicherte Fassungen
+  werden vor jedem Versand erneut geprüft; eine ungültige geht nie raus, stattdessen der Standardtext (mit Hinweis
+  im Dashboard). EmDash-Mails ändern nur Admins (ab 0.5.6).
 - Das Passwort steht in keiner Antwort, auch nicht verschlüsselt. EmDash gibt die Plugin-Einstellung weder über
   die Einstellungs-API noch über MCP, Sicherungen oder den Site-Export aus. Ein Test im Paket prüft das an der
   installierten EmDash-Version.

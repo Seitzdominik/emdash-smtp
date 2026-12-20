@@ -28,7 +28,7 @@ export const ORDER: MailManifest = {
 		{ name: "bestellung.gesamt", beschreibung: "Gesamt", beispiel: "119,00 €" },
 		{ name: "bestellung.steuer", beschreibung: "Steuer", beispiel: ["darin 19 % USt: 19,00 €"] },
 		{ name: "bestellung.positionen", beschreibung: "Positionen", felder: [{ name: "titel", beschreibung: "Titel", beispiel: "Kurs" }, { name: "betrag", beschreibung: "Betrag", beispiel: "119,00 €" }] },
-		{ name: "anmeldung.url", beschreibung: "Link", beispiel: "https://shop.example/login?token=x", optional: true },
+		{ name: "anmeldung.url", beschreibung: "Link", beispiel: "https://shop.example/login?token=x", optional: true, secret: true },
 		{ name: "beleg.test", beschreibung: "Test", beispiel: false },
 	],
 	bausteine: [

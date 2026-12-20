@@ -140,6 +140,12 @@ export interface MailVariable {
 	felder?: readonly MailVariable[];
 	/** Die Gruppe (erster Teil des Pfads) darf null sein */
 	optional?: true;
+	/**
+	 * Wert trägt ein Token oder einen Einmal-Link (Anmelde-, Einladungs-, Vertrags-, Zahl-, Download-Link), ab 0.5.6.
+	 * Solche Platzhalter stehen nur als ganze Adresse eines Buttons oder Links (genau `{name}`), nie im Text, nie mit
+	 * Text davor oder dahinter und nie in Bildadressen. Fehlt das Feld, gilt die Variable als nicht geheim.
+	 */
+	secret?: boolean;
 }
 
 export interface MailRequiredBlock {

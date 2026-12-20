@@ -82,7 +82,9 @@ describe("Prüfung der Vorlage", () => {
 		expect(msg).toMatch(/bloecke\[1\]\.content\[0\]\.link: Link muss/);
 		expect(msg).toMatch(/bloecke\[2\]\.src: Bildadresse muss mit https/);
 		expect(msg).toMatch(/bloecke\[2\]\.alt: Darf nicht leer/);
-		expect(msg).not.toMatch(/bloecke\[3\]|bloecke\[4\]/);
+		// ab 0.5.6: Platzhalter in Links nur als ganze Adresse oder hinter {seite.url}/
+		expect(msg).toMatch(/bloecke\[3\]\.url: Platzhalter in Links nur/);
+		expect(msg).not.toMatch(/bloecke\[4\]/);
 	});
 
 	it("Bedingungen nur auf bekannte Variablen oder Gruppen", () => {

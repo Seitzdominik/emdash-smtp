@@ -11,7 +11,7 @@ import { loadBrand, type MailBrand } from "./brand";
 import { getManifest, asTemplateSettings, TEMPLATE_SETTING_KEY } from "./registry";
 import { renderMail, type ExtraGroup, type RenderedMail } from "./render";
 import { productParts, withProductVars, type ProductMailInput } from "./product";
-import { SAMPLE_ID } from "./sample";
+import { SAMPLE_ID, sampleLogo, sampleManifestFor } from "./sample";
 import { asOverrides, customContent, MAIL_SETTING_PREFIX, standardContent } from "./custom";
 import type { Anrede, Block, MailContent, MailManifest, TemplateSettings } from "./types";
 import { validateBlocks, validateContent } from "./validate";
@@ -130,12 +130,13 @@ export async function renderTemplate(id: string, vars: unknown, ctx: TemplateCon
 
 /** Vorschau mit Beispieldaten aus dem Manifest */
 export async function previewTemplate(id: string, ctx: TemplateContext & RenderOptions = {}): Promise<RenderedTemplate> {
-	const manifest = ctx.manifest ?? getManifest(id);
-	if (!manifest) throw new SmtpError("template", `Vorlage ${id} ist nicht registriert`);
 	const brand = ctx.brand ?? (await loadBrand({ origin: ctx.origin, log: ctx.log ?? null }));
+	const logo = id === SAMPLE_ID ? sampleLogo(brand.logo?.url) : "";
+	const manifest = ctx.manifest ?? (id === SAMPLE_ID ? sampleManifestFor(logo) : getManifest(id));
+	if (!manifest) throw new SmtpError("template", `Vorlage ${id} ist nicht registriert`);
 	const vars = exampleVars(manifest);
 	delete vars.seite; // echte Werte der Website statt Beispiel
-	if (id === SAMPLE_ID) (vars.muster as Record<string, unknown>).bild = brand.logo?.url ?? "";
+	if (id === SAMPLE_ID) (vars.muster as Record<string, unknown>).bild = logo;
 	return renderTemplate(id, vars, { ...ctx, manifest, brand });
 }
 

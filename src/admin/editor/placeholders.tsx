@@ -18,7 +18,7 @@ export function PlaceholderRows({ vars, undt, onInsert, filter = "" }: { vars: V
 	);
 	return (
 		<div className="sm-ph-list">
-			{insertable.map((v) => row(v.name, `${v.beschreibung}${v.optional ? " (kann fehlen)" : ""}`, `Einfügen · Beispiel: ${String(v.beispiel ?? "")}`))}
+			{insertable.map((v) => row(v.name, `${v.beschreibung}${v.optional ? " (kann fehlen)" : ""}${v.secret ? " · nur als ganze Adresse eines Buttons oder Links" : ""}`, `Einfügen · Beispiel: ${String(v.beispiel ?? "")}`))}
 			{company.length > 0 && (
 				<p className="sm-sub" style={{ margin: "8px 6px 2px" }}>
 					Firmendaten

@@ -1,10 +1,14 @@
 /**
  * Mustermail mit allen Bausteinen: für die Layout-Vorschau im Admin und die Sichtprüfung im Testdienst.
- * Wird nie von selbst verschickt. `muster.bild` füllt die Vorschau mit dem Logo der Website.
+ * Wird nie von selbst verschickt. Bild und Video zeigen das Logo der Website: Bildadressen dürfen seit 0.5.6 keine
+ * Platzhalter enthalten, deshalb setzt `sampleManifestFor()` die Adresse fest ein (`muster.bild` dient nur als Bedingung).
  */
 import type { Block, MailManifest } from "./types";
 
 const POSITIONEN = "bestellung.positionen";
+
+/** Platzhalter-Bild im Code; die Vorschau ersetzt es durch das Logo der Website */
+export const SAMPLE_IMAGE = "https://www.example.com/logo.png";
 
 const uebersicht = (du: boolean): Block[] => [
 	{
@@ -54,8 +58,8 @@ function content(du: boolean): Block[] {
 			],
 		},
 		{ type: "required", id: "anmeldung" },
-		{ type: "image", when: "muster.bild", src: "{muster.bild}", alt: "Beispielbild (Logo der Website)", width: 240 },
-		{ type: "video", when: "muster.bild", url: "{seite.url}", thumbnail: "{muster.bild}", title: du ? "Video: Willkommen im Kurs" : "Video: Willkommen im Kurs" },
+		{ type: "image", when: "muster.bild", src: SAMPLE_IMAGE, alt: "Beispielbild (Logo der Website)", width: 240 },
+		{ type: "video", when: "muster.bild", url: "{seite.url}", thumbnail: SAMPLE_IMAGE, title: du ? "Video: Willkommen im Kurs" : "Video: Willkommen im Kurs" },
 		{ type: "divider" },
 		{ type: "text", content: [{ text: du ? "Viele Grüße\n{seite.name}" : "Mit freundlichen Grüßen\n{seite.name}" }] },
 	];
@@ -86,7 +90,7 @@ export const SAMPLE_MANIFEST: MailManifest = {
 				{ name: "betrag", beschreibung: "Betrag", beispiel: "119,00 €" },
 			],
 		},
-		{ name: "anmeldung.url", beschreibung: "Anmeldelink", beispiel: "https://www.example.com/konto/anmelden", optional: true },
+		{ name: "anmeldung.url", beschreibung: "Anmeldelink", beispiel: "https://www.example.com/konto/anmelden", optional: true, secret: true },
 		{ name: "anmeldung.gueltigkeit", beschreibung: "Gültigkeit", beispiel: "24 Stunden", optional: true },
 		{ name: "muster.bild", beschreibung: "Beispielbild (Logo der Website)", beispiel: "" },
 	],
@@ -99,3 +103,20 @@ export const SAMPLE_MANIFEST: MailManifest = {
 		sie: { betreff: "Mustermail: Layout von {seite.name}", vorschau: "So sehen Mails von {seite.name} aus.", bloecke: content(false) },
 	},
 };
+
+/**
+ * Mustermail mit dem Logo der Website als fester Bildadresse (nur https). Ohne Logo bleiben Bild und Video aus,
+ * weil die Vorschau `muster.bild` dann leer lässt.
+ */
+export function sampleManifestFor(logoUrl: string | null | undefined): MailManifest {
+	const url = typeof logoUrl === "string" && /^https:\/\/[^\s{}]+$/i.test(logoUrl) ? logoUrl : SAMPLE_IMAGE;
+	const swap = (blocks: Block[]): Block[] =>
+		blocks.map((b) => (b.type === "image" && b.src === SAMPLE_IMAGE ? { ...b, src: url } : b.type === "video" && b.thumbnail === SAMPLE_IMAGE ? { ...b, thumbnail: url } : b));
+	const form = (t: MailManifest["standard"]["du"]) => ({ ...t, bloecke: swap(t.bloecke) });
+	return { ...SAMPLE_MANIFEST, standard: { du: form(SAMPLE_MANIFEST.standard.du), ...(SAMPLE_MANIFEST.standard.sie ? { sie: form(SAMPLE_MANIFEST.standard.sie) } : {}) } };
+}
+
+/** Logo-Adresse, die die Mustermail zeigen darf (nur https, sonst leer) */
+export function sampleLogo(logoUrl: string | null | undefined): string {
+	return typeof logoUrl === "string" && /^https:\/\/[^\s{}]+$/i.test(logoUrl) ? logoUrl : "";
+}

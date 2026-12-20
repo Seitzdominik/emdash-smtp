@@ -2,6 +2,7 @@
  * Statusregeln des Dashboards (rein, testbar). Rot = blockiert den Betrieb, Gelb = sollte erledigt werden.
  * Jeder Punkt nennt, wo er behoben wird.
  */
+import type { MailsList } from "../../mails";
 import type { DashboardState } from "../../plugin";
 
 export interface StatusRule {
@@ -37,6 +38,25 @@ export function dashboardStatus(dash: Pick<DashboardState, "isAdmin" | "setup" |
 	if (admin && dash.lastTest && !dash.lastTest.ok) out.push({ tone: "warn", title: "Letzte Testmail ist fehlgeschlagen", text: dash.lastTest.message, target: "versand" });
 	if (!out.some((s) => s.tone === "error") && setup.ready) {
 		out.unshift({ tone: "ok", title: "Versand läuft", text: admin ? `${setup.source === "secrets" ? "Über die Secrets SMTP_*" : "Über die Zugangsdaten im Admin"}${dash.lastTest?.ok ? ` · letzte Testmail erfolgreich` : ""}` : undefined });
+	}
+	return out;
+}
+
+/** Eigene Fassung, die die Prüfung nicht (mehr) besteht: beim Versand geht der Standardtext raus (ab 0.5.6) */
+export interface TemplateProblem {
+	id: string;
+	titel: string;
+	anrede: "du" | "sie";
+	/** Fassung im Titel nennen, wenn die Mail beide Anreden hat */
+	form: string | null;
+}
+
+export function templateProblems(list: Pick<MailsList, "mails"> | null): TemplateProblem[] {
+	const out: TemplateProblem[] = [];
+	for (const m of list?.mails ?? []) {
+		const both = Boolean(m.status.sie);
+		if (m.status.du.problem) out.push({ id: m.id, titel: m.titel, anrede: "du", form: both ? "Du-Fassung" : null });
+		if (m.status.sie?.problem) out.push({ id: m.id, titel: m.titel, anrede: "sie", form: "Sie-Fassung" });
 	}
 	return out;
 }

@@ -15,6 +15,8 @@ export interface Variable {
 	beispiel: unknown;
 	optional: boolean;
 	kind: "text" | "bool" | "textlist" | "items";
+	/** Einmal-Link: nur als ganze Adresse eines Buttons oder Links (ab 0.5.6) */
+	secret?: boolean;
 }
 
 export interface RequiredInfo {

@@ -40,7 +40,7 @@ export const MCP_TOOLS = {
 	},
 	emails_update: {
 		description:
-			"Eigene Fassung speichern (neue Version). Vorher mit emails_preview prüfen. Pflichtbausteine ({type:'required', name}) müssen enthalten bleiben; nur Platzhalter aus emails_get. Bei Konflikt (CONFLICT) emails_get erneut lesen.",
+			"Eigene Fassung speichern (neue Version). Vorher mit emails_preview prüfen. Pflichtbausteine ({type:'required', name}) müssen enthalten bleiben; nur Platzhalter aus emails_get. Adressen: Bilder ohne Platzhalter; Einmal-Links (secret in emails_get) nur als ganze Button-/Link-Adresse, nie im Text; andere Platzhalter in Links nur hinter {seite.url}/. EmDash-Mails (emdash.*) darf nur ein Admin ändern (sonst 403). Bei Konflikt (CONFLICT) emails_get erneut lesen.",
 		route: "mails/save",
 		input: z.object({ id, anrede, content, revision }),
 		destructive: false,

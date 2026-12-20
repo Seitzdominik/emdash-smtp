@@ -31,38 +31,75 @@ function push(scope: Scope, at: string, message: string) {
 	scope.issues.push({ at, message });
 }
 
-/** Platzhalter, die als Text eingesetzt werden dürfen */
+/** Ein Platzhalter: bekannt und als Text einsetzbar. Gibt die Variable zurück (für die Regeln in Adressen). */
+function checkPlaceholder(scope: Scope, at: string, name: string): VarInfo | "undt" | null {
+	if (name.startsWith(".")) {
+		const field = scope.item?.fields?.get(name.slice(1));
+		if (!field) push(scope, at, `Unbekannter Platzhalter {${name}}.`);
+		else if (field.kind !== "text") push(scope, at, `{${name}} ist kein Text.`);
+		return field && field.kind === "text" ? field : null;
+	}
+	if (name.startsWith("undt.")) {
+		if (!isKnownUndt(scope.catalog, name)) {
+			push(scope, at, `Unbekannter Platzhalter {${name}} (kein Feld der Firmendaten).`);
+			return null;
+		}
+		return "undt";
+	}
+	const v = scope.catalog.vars.get(name);
+	if (!v) push(scope, at, `Unbekannter Platzhalter {${name}}.`);
+	else if (v.kind === "bool") push(scope, at, `{${name}} ist ein Ja/Nein-Wert und nur als Bedingung nutzbar.`);
+	else if (v.kind === "items") push(scope, at, `{${name}} ist eine Liste von Einträgen und nur im Baustein Positionen nutzbar.`);
+	return v && (v.kind === "text" || v.kind === "textlist") ? v : null;
+}
+
+const SECRET_IN_TEXT = (name: string) => `{${name}} enthält einen Einmal-Link und darf nur als Adresse eines Buttons oder Links stehen, nicht im Text.`;
+
+/** Platzhalter, die als Text eingesetzt werden dürfen (geheime Variablen nie) */
 function checkText(scope: Scope, at: string, text: unknown, opts: { required?: boolean; singleLine?: boolean } = {}) {
 	if (typeof text !== "string") return push(scope, at, "Text fehlt.");
 	if (opts.required && !text.trim()) push(scope, at, "Darf nicht leer sein.");
 	if (text.length > MAX_TEXT) push(scope, at, `Höchstens ${MAX_TEXT} Zeichen.`);
 	if (opts.singleLine && /[\r\n]/.test(text)) push(scope, at, "Kein Zeilenumbruch erlaubt.");
 	for (const name of placeholdersIn(text)) {
-		if (name.startsWith(".")) {
-			const field = scope.item?.fields?.get(name.slice(1));
-			if (!field) push(scope, at, `Unbekannter Platzhalter {${name}}.`);
-			else if (field.kind !== "text") push(scope, at, `{${name}} ist kein Text.`);
-			continue;
-		}
-		if (name.startsWith("undt.")) {
-			if (!isKnownUndt(scope.catalog, name)) push(scope, at, `Unbekannter Platzhalter {${name}} (kein Feld der Firmendaten).`);
-			continue;
-		}
-		const v = scope.catalog.vars.get(name);
-		if (!v) push(scope, at, `Unbekannter Platzhalter {${name}}.`);
-		else if (v.kind === "bool") push(scope, at, `{${name}} ist ein Ja/Nein-Wert und nur als Bedingung nutzbar.`);
-		else if (v.kind === "items") push(scope, at, `{${name}} ist eine Liste von Einträgen und nur im Baustein Positionen nutzbar.`);
+		const v = checkPlaceholder(scope, at, name);
+		if (v && v !== "undt" && v.secret) push(scope, at, SECRET_IN_TEXT(name));
 	}
 }
 
+/** Die eigene Adresse der Website als Anfang eines Links: `{seite.url}` gefolgt von /, ?, # oder Ende */
+const OWN_ORIGIN_RE = /^\{seite\.url\}(?:[/?#]|$)/;
+
+/**
+ * Adressen (ab 0.5.6 streng, damit niemand Einmal-Links an fremde Server leitet):
+ * - Bild- und Medienadressen (`image`): keine Platzhalter, nur https://.
+ * - Links: entweder genau ein Platzhalter als ganze Adresse (`{link.url}`), oder ohne Platzhalter, oder beginnend mit
+ *   `{seite.url}/…` (eigene Website). Geheime Variablen (secret) nur als ganze Adresse.
+ */
 function checkUrl(scope: Scope, at: string, url: unknown, opts: { image?: boolean } = {}) {
 	if (typeof url !== "string" || !url.trim()) return push(scope, at, "Adresse fehlt.");
-	checkText(scope, at, url, { singleLine: true });
-	const literal = url.replace(/\{[^}]*\}/g, "x");
-	if (ONLY_PLACEHOLDER_RE.test(url)) return;
-	if (opts.image ? !/^https:\/\//i.test(literal) : !URL_RE.test(literal)) {
-		push(scope, at, opts.image ? "Bildadresse muss mit https:// beginnen." : "Link muss mit https://, http:// oder mailto: beginnen.");
+	if (url.length > MAX_TEXT) return push(scope, at, `Höchstens ${MAX_TEXT} Zeichen.`);
+	if (/[\r\n]/.test(url)) return push(scope, at, "Kein Zeilenumbruch erlaubt.");
+	const names = placeholdersIn(url);
+	if (opts.image) {
+		if (names.length || /[{}]/.test(url)) return push(scope, at, "Bild- und Medienadressen dürfen keine Platzhalter enthalten, nur eine feste https://-Adresse.");
+		if (!/^https:\/\/[^\s]+$/i.test(url)) push(scope, at, "Bildadresse muss mit https:// beginnen.");
+		return;
 	}
+	if (ONLY_PLACEHOLDER_RE.test(url)) {
+		// Ganze Adresse aus einer Variable: der Wert kommt vom Plugin, nicht aus der Vorlage
+		checkPlaceholder(scope, at, names[0]!);
+		return;
+	}
+	for (const name of names) {
+		const v = checkPlaceholder(scope, at, name);
+		if (v && v !== "undt" && v.secret) push(scope, at, `{${name}} enthält einen Einmal-Link und ist nur als ganze Adresse erlaubt (genau {${name}}, ohne Text davor oder dahinter).`);
+	}
+	if (names.length && !OWN_ORIGIN_RE.test(url)) {
+		push(scope, at, "Platzhalter in Links nur als ganze Adresse (z. B. {link.url}) oder hinter der eigenen Website ({seite.url}/…).");
+	}
+	const literal = url.replace(OWN_ORIGIN_RE, (m) => `https://x${m.slice("{seite.url}".length)}`).replace(/\{[^}]*\}/g, "x");
+	if (!URL_RE.test(literal)) push(scope, at, "Link muss mit https://, http:// oder mailto: beginnen.");
 }
 
 function checkSpans(scope: Scope, at: string, spans: unknown) {

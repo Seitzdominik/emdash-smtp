@@ -11,7 +11,7 @@ import type { PluginContext, RouteContext } from "emdash";
 import { audit } from "./engine/audit";
 import { classifySmtpError } from "./engine/errors";
 import { createSession } from "./engine/transport";
-import { activeConfig, by, EDITOR_ONLY, isAdmin, isEditor, logStore, RATE_LIMITED, takeTestSlot } from "./context";
+import { activeConfig, AUTH_MAIL_MESSAGE, by, EDITOR_ONLY, isAdmin, isEditor, logStore, RATE_LIMITED, routeError, takeTestSlot } from "./context";
 import { previewTemplate } from "./templates/api";
 import { asProductEmails, PRODUCT_VARIABLES, validateProductEmails, withProductVars } from "./templates/product";
 import { loadBrand, type MailBrand } from "./templates/brand";
@@ -35,6 +35,7 @@ import {
 import { asTemplateSettings, getManifest, KV_TEMPLATE_SETTINGS, listManifests, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
+import { SYSTEM_PLUGIN } from "./templates/system";
 import { EDITOR_BLOCK_TYPES, type Anrede, type MailContent, type MailManifest, type MailVariable } from "./templates/types";
 import { validateContent, type Issue } from "./templates/validate";
 
@@ -54,6 +55,20 @@ export async function brandFor(ctx: RouteContext): Promise<MailBrand> {
 async function loadOverrides(ctx: PluginContext, id: string): Promise<{ overrides: MailOverrides; revision: string | null }> {
 	const v = await ctx.kv.getVersioned<unknown>(kvMailKey(id));
 	return { overrides: asOverrides(v?.value), revision: v?.revision ?? null };
+}
+
+/** EmDash-eigene Mails (emdash.*): eigene Fassungen nur durch Admins, im Formular wie über MCP (ab 0.5.6) */
+export function isAuthMail(manifest: Pick<MailManifest, "id" | "plugin">): boolean {
+	return manifest.plugin === SYSTEM_PLUGIN || manifest.id.startsWith(`${SYSTEM_PLUGIN}.`);
+}
+
+function canEditMail(ctx: RouteContext, manifest: MailManifest): boolean {
+	return !isAuthMail(manifest) || isAdmin(ctx);
+}
+
+/** Wirft 403, wenn die Rolle die Mail nicht ändern darf */
+function assertCanEdit(ctx: RouteContext, manifest: MailManifest) {
+	if (!canEditMail(ctx, manifest)) throw routeError("FORBIDDEN", AUTH_MAIL_MESSAGE, 403);
 }
 
 const CONFLICT = { ok: false, error: "CONFLICT", message: "Jemand hat diese Mail inzwischen geändert. Bitte neu laden; deine Änderungen bleiben bis dahin im Editor." } as const;
@@ -101,9 +116,9 @@ export async function mailsList(ctx: RouteContext) {
 
 export type MailsList = Awaited<ReturnType<typeof mailsList>>;
 
-export function catalogEntry(v: MailVariable): { name: string; beschreibung: string; beispiel: unknown; optional: boolean; kind: "text" | "bool" | "textlist" | "items"; felder?: { name: string; beschreibung: string; beispiel: unknown }[] } {
+export function catalogEntry(v: MailVariable): { name: string; beschreibung: string; beispiel: unknown; optional: boolean; kind: "text" | "bool" | "textlist" | "items"; secret?: true; felder?: { name: string; beschreibung: string; beispiel: unknown }[] } {
 	const kind = v.felder ? "items" : Array.isArray(v.beispiel) ? "textlist" : typeof v.beispiel === "boolean" ? "bool" : "text";
-	return { name: v.name, beschreibung: v.beschreibung, beispiel: v.beispiel ?? null, optional: Boolean(v.optional), kind, felder: v.felder?.map((f) => ({ name: f.name, beschreibung: f.beschreibung, beispiel: f.beispiel ?? null })) };
+	return { name: v.name, beschreibung: v.beschreibung, beispiel: v.beispiel ?? null, optional: Boolean(v.optional), kind, ...(v.secret === true ? { secret: true as const } : {}), felder: v.felder?.map((f) => ({ name: f.name, beschreibung: f.beschreibung, beispiel: f.beispiel ?? null })) };
 }
 
 /** Eine Mail im Editor */
@@ -118,6 +133,8 @@ export async function mailGet(ctx: RouteContext, idValue: unknown, anredeValue: 
 	return {
 		ok: true as const,
 		isAdmin: isAdmin(ctx),
+		/** false = nur lesen (EmDash-Mails für Redakteur:innen) */
+		canEdit: canEditMail(ctx, manifest),
 		mail: { id: manifest.id, plugin: manifest.plugin, art: mailArtOf(manifest.id, manifest.art), herkunft: herkunftOf(manifest.plugin), titel: manifest.titel, beschreibung: manifest.beschreibung, empfaenger: manifest.empfaenger, anhaenge: [...(manifest.anhaenge ?? [])], version: manifest.version, formen: manifest.standard.sie ? ["du", "sie"] : ["du"] },
 		anrede,
 		variablen: [
@@ -173,6 +190,7 @@ async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: A
 export async function mailSave(ctx: RouteContext, input: WriteInput) {
 	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
 	if (!manifest || manifest.id === SAMPLE_ID) return UNKNOWN;
+	assertCanEdit(ctx, manifest);
 	const anrede = anredeOf(input.anrede, manifest);
 	const brand = await brandFor(ctx);
 	const issues = validateContent(input.content, manifest, { undtKeys: brand.undtKeys });
@@ -183,6 +201,7 @@ export async function mailSave(ctx: RouteContext, input: WriteInput) {
 export async function mailReset(ctx: RouteContext, input: WriteInput) {
 	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
 	if (!manifest || manifest.id === SAMPLE_ID) return UNKNOWN;
+	assertCanEdit(ctx, manifest);
 	const anrede = anredeOf(input.anrede, manifest);
 	const { overrides } = await loadOverrides(ctx, manifest.id);
 	if (!overrides[anrede]?.content) return { ok: false, error: "UNCHANGED", message: "Diese Mail nutzt schon den Standardtext." } as const;
@@ -202,6 +221,7 @@ export async function mailVersion(ctx: RouteContext, input: WriteInput) {
 export async function mailRestore(ctx: RouteContext, input: WriteInput) {
 	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
 	if (!manifest || manifest.id === SAMPLE_ID) return UNKNOWN;
+	assertCanEdit(ctx, manifest);
 	const anrede = anredeOf(input.anrede, manifest);
 	const n = Number(input.version);
 	const entry = Number.isInteger(n) ? await versionStore(ctx).get(versionId(manifest.id, anrede, n)) : null;

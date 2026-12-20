@@ -23,7 +23,7 @@ export const SYSTEM_LINKS = [
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 
-const linkVar = (beispiel: string) => [{ name: "link.url", beschreibung: "Link aus der Mail von EmDash (mit Einmal-Token, nur 15 Minuten gültig)", beispiel }];
+const linkVar = (beispiel: string): MailVariable[] => [{ name: "link.url", beschreibung: "Link aus der Mail von EmDash (mit Einmal-Token, nur 15 Minuten gültig)", beispiel, secret: true }];
 
 function button(label: string): MailManifest["bausteine"][number] {
 	return {
@@ -143,8 +143,10 @@ export function embedSystemMail(subject: string, text: string): { manifest: Mail
 	paragraphs.forEach((p, i) => {
 		const key = `p${i}`;
 		mail[key] = p;
-		variablen.push({ name: `mail.${key}`, beschreibung: `Absatz ${i + 1}`, beispiel: p });
-		if (/^https?:\/\/\S+$/.test(p)) bloecke.push({ type: "button", label: "Link öffnen", url: `{mail.${key}}` });
+		const link = /^https?:\/\/\S+$/.test(p);
+		// Ein Absatz nur aus einem Link trägt meist ein Token: nur als ganze Button-Adresse
+		variablen.push({ name: `mail.${key}`, beschreibung: `Absatz ${i + 1}`, beispiel: p, ...(link ? { secret: true } : {}) });
+		if (link) bloecke.push({ type: "button", label: "Link öffnen", url: `{mail.${key}}` });
 		else bloecke.push({ type: "text", content: [{ text: `{mail.${key}}` }] });
 	});
 	const content: MailContent = { betreff: "{mail.betreff}", vorschau: "", bloecke };

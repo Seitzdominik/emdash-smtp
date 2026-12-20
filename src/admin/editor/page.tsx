@@ -175,7 +175,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	const art = artIcon(state.mail.art);
 	const menu: MenuItem[] = [
 		{ label: "Versionen", icon: "log", onSelect: () => versionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }) },
-		{ label: "Auf Standard zurücksetzen", icon: "refresh", danger: true, disabled: !state.custom || busy !== null, onSelect: () => void reset() },
+		{ label: "Auf Standard zurücksetzen", icon: "refresh", danger: true, disabled: !state.canEdit || !state.custom || busy !== null, onSelect: () => void reset() },
 	];
 	const topIssues = issues.filter((i) => !i.at.startsWith("bloecke["));
 	const at = (f: string) => issues.filter((i) => i.at === f);
@@ -189,7 +189,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 				title={state.mail.titel}
 				status={<StatusChips state={state} />}
 				dirty={dirty}
-				primary={{ label: "Speichern", onClick: save, disabled: !dirty || (busy !== null && busy !== "save"), busy: busy === "save", busyText: "Speichert …" }}
+				primary={{ label: "Speichern", onClick: save, disabled: !state.canEdit || !dirty || (busy !== null && busy !== "save"), busy: busy === "save", busyText: "Speichert …" }}
 				secondary={[
 					{ label: "Verwerfen", onClick: () => (setDraft(state.content), setNotice(null)), disabled: !dirty || busy !== null },
 					{ label: busy === "test" ? "Sendet …" : "Testmail", icon: "send", onClick: test, disabled: busy !== null || Boolean(previewNote) || !dash.setup.ready, title: dash.setup.ready ? "Schickt den aktuellen Stand an deine eigene Adresse" : "Erst den Versand einrichten" },
@@ -226,6 +226,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 					{notice.text}
 				</p>
 			)}
+			{!state.canEdit && <p className="sm-notice sm-notice--warn">Diese Mail enthält einen Einmal-Link von EmDash. Anpassen darf sie nur ein Admin; du kannst sie ansehen und als Testmail schicken.</p>}
 			{state.status.problem && <p className="sm-notice sm-notice--error">Diese Fassung passt nicht mehr zur Vorlage, deshalb geht der Standardtext raus: {state.status.problem}</p>}
 			{state.otherCustom && <p className="sm-sub">Die {anrede === "du" ? "Sie" : "Du"}-Fassung dieser Mail ist ebenfalls angepasst. Änderungen hier gelten nur für die {ANREDE_LABEL[anrede]}-Fassung.</p>}
 
@@ -365,7 +366,7 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 											In Editor laden
 										</Button>
 									)}
-									{v.version !== current && (
+									{v.version !== current && state.canEdit && (
 										<Button size="sm" icon="refresh" disabled={busy} onClick={() => onRestore(v.version)}>
 											{!v.standard ? "Wiederherstellen" : "Standard wiederherstellen"}
 										</Button>
