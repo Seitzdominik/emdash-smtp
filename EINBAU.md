@@ -197,7 +197,7 @@ Texte, andere Schlüssel werden aus dem Wort gebildet („projekt_team“ → �
   der Herkunft in der Liste. Ohne Feld gilt `src/templates/mail-groups.ts` (Commerce), sonst „Weitere“. Bekannte
   Unterkategorien stehen in fester Reihenfolge, eigene danach. Ein ungültiger Wert wird ignoriert.
 - Die Prüfung läuft beim Laden des Manifests und bei jedem Versand. Ein falsches Manifest steht mit Grund in der
-  Liste unter **E-Mails** und unter **E-Mails › Einstellungen**.
+  Liste unter **E-Mails › Vorlagen** und unter **E-Mails › Einstellungen**.
 - Anrede, Logo-Position und Hintergrund stellen Admins unter **E-Mails › Einstellungen** ein. Vorschau und Testmail nutzen
   die Beispielwerte aus dem Manifest.
 - Andere Plugins lesen die gewählte Anrede mit `await mailAnrede()` aus `emdash-smtp/server` (ab 0.5.1), z. B. um
@@ -205,10 +205,11 @@ Texte, andere Schlüssel werden aus dem Wort gebildet („projekt_team“ → �
 
 ### Admin-Bereich „E-Mails“ (ab 0.4.0)
 
-Ein Eintrag in der Seitenleiste mit Bereichen: **Dashboard · E-Mails · Geplant · Versand**, unter der
+Ein Eintrag „E-Mails“ in der Seitenleiste mit Bereichen: **Dashboard · Vorlagen · Geplant · Versand**, unter der
 Linie **Protokoll · Einstellungen**. Redakteur:innen sehen nur die ersten drei; die Routen der anderen prüfen die Rolle
 auch auf dem Server. Direkt verlinken: `/_emdash/admin/plugins/smtp-mailer/#bereich=versand` (Werte `dashboard`,
 `mails`, `geplant`, `versand`, `protokoll`, `einstellungen`) oder auf eine Mail mit `#mail=<id>&anrede=du`.
+Der Bereich `mails` heißt seit 0.5.5 „Vorlagen“ (vorher „E-Mails“); der Wert im Hash bleibt, bestehende Links gelten weiter.
 Die bisherigen Seiten `/mails` und `/geplant` leiten ohne Neuladen auf die Startseite mit dem passenden Bereich um.
 
 Das Dashboard zählt den Versand je Tag und Mail-ID (nur Anzahl versendet/fehlgeschlagen, keine Empfänger oder
@@ -216,7 +217,7 @@ Betreffs, 400 Tage). Gezählt wird erst ab 0.4.0.
 
 ### Texte anpassen (ab 0.2.1)
 
-Der Bereich **E-Mails** im Admin (Rolle Redakteur:in oder Admin) listet alle registrierten Mails. Eine angepasste
+Der Bereich **E-Mails › Vorlagen** im Admin (Rolle Redakteur:in oder Admin) listet alle registrierten Mails. Eine angepasste
 Fassung liegt als Plugin-Einstellung `mail:<id>` (Du und Sie getrennt); `sendTemplate()` nimmt sie automatisch.
 Das aufrufende Plugin muss nichts ändern. `templateVersion` ist dann die Versionsnummer der Fassung (`"7"`),
 sonst `"standard"`.

@@ -1,5 +1,5 @@
 /**
- * Bereich „E-Mails“: Mails nach Herkunft gruppiert (Shop, Kurse, Konto & System …), Zeile mit Icon für die Art,
+ * Bereich „Vorlagen“ (bis 0.5.4 „E-Mails“, Hash weiter bereich=mails): Mails nach Herkunft gruppiert (Shop, Kurse, Konto & System …), Zeile mit Icon für die Art,
  * ganze Zeile öffnet den Editor. Badges nur für Abweichungen („angepasst“, „Vorlage neu“, „Fehler“).
  * Gruppen zuklappbar (Zustand im localStorage), große Gruppen mit Unterkategorien (templates/mail-groups.ts).
  * Ab 0.5.0 mit Werkzeugleiste (§ 11.5): Suche und Filter-Chips „Herkunft“ und „angepasst“, beides im Hash.
@@ -11,7 +11,7 @@ import { errorText, get } from "../api";
 import { subgroupOrder } from "../../templates/mail-groups";
 import { Chip, ListEmpty, ListGroup, ListRow, ListSubgroup, ListToolbar, PageHeader, SectionHead, useListHash, type FilterDef, type IconName, type ListSpec } from "../ui";
 import type { Anrede } from "../route";
-import { sendStatus, type SectionProps } from "./types";
+import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 
 type Mail = MailsList["mails"][number];
@@ -116,7 +116,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 			.catch((e) => setError(errorText(e)));
 	}, []);
 
-	// Aus dem Pfad im Editor („E-Mails › Shop“): zur Gruppe springen
+	// Aus dem Pfad im Editor („Vorlagen › Shop“): zur Gruppe springen
 	React.useEffect(() => {
 		if (!data || !gruppe) return;
 		const el = document.getElementById(groupAnchor(gruppe));
@@ -124,7 +124,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 		el?.focus({ preventScroll: true });
 	}, [data, gruppe]);
 
-	const header = <PageHeader crumbs={[{ label: "E-Mails" }]} title="E-Mails" status={sendStatus(dash, go)} />;
+	const header = <PageHeader crumbs={[rootCrumb(go), { label: "Vorlagen" }]} title="Vorlagen" status={sendStatus(dash, go)} />;
 	if (error)
 		return (
 			<>
@@ -156,11 +156,11 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 		<>
 			{header}
 			<SectionHead
-				title="E-Mails"
+				title="Vorlagen"
 				intro={intro}
 				info={
 					<>
-						<p>Eine Zeile anklicken, um die Mail zu bearbeiten. Verschickt wird die {data.anrede === "sie" ? "Sie" : "Du"}-Fassung{data.isAdmin ? "; die Anrede stellst du unter Einstellungen um" : ""}.</p>
+						<p>Eine Zeile anklicken, um die Vorlage zu bearbeiten. Verschickt wird die {data.anrede === "sie" ? "Sie" : "Du"}-Fassung{data.isAdmin ? "; die Anrede stellst du unter Einstellungen um" : ""}.</p>
 						<p>Badges zeigen nur Abweichungen: „angepasst“ (eigener Text), „Vorlage neu“ (die Vorlage wurde aktualisiert) und „Fehler“ (es geht der Standardtext raus).</p>
 					</>
 				}
@@ -177,15 +177,15 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 			)}
 			{data.mails.length > 0 && (
 				<ListToolbar
-					search={{ value: filter, onChange: (v) => setList({ ...list, q: v }), label: "Mail suchen" }}
+					search={{ value: filter, onChange: (v) => setList({ ...list, q: v }), label: "Vorlage suchen" }}
 					filters={spec.filters}
 					active={list.filters}
 					onFilters={(f) => setList({ ...list, filters: f })}
-					count={filtered ? `${mails.length} von ${data.mails.length} Mails` : `${data.mails.length} Mails`}
+					count={filtered ? `${mails.length} von ${data.mails.length} Vorlagen` : `${data.mails.length} Vorlagen`}
 				/>
 			)}
-			{data.mails.length === 0 && <ListEmpty text="Noch keine Mails registriert. Plugins wie Commerce melden ihre Mails beim Start an." />}
-			{data.mails.length > 0 && mails.length === 0 && <ListEmpty text={q ? `Keine Mail passt zu „${filter}“.` : "Keine Mail passt zu den Filtern."} action={{ label: "Filter zurücksetzen", icon: "close", onClick: () => setList({ q: "", filters: {}, sort: "" }) }} />}
+			{data.mails.length === 0 && <ListEmpty text="Noch keine Vorlagen registriert. Plugins wie Commerce melden ihre Mails beim Start an." />}
+			{data.mails.length > 0 && mails.length === 0 && <ListEmpty text={q ? `Keine Vorlage passt zu „${filter}“.` : "Keine Vorlage passt zu den Filtern."} action={{ label: "Filter zurücksetzen", icon: "close", onClick: () => setList({ q: "", filters: {}, sort: "" }) }} />}
 			{sorted.map((g) => {
 				const parts = bySubgroup(g.list);
 				const row = (m: Mail) => {

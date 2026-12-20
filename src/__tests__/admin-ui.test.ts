@@ -43,7 +43,7 @@ describe("Bereiche und Adressen", () => {
 		expect(parseHash("", "mails")).toEqual({ section: "mails" });
 		for (const r of [{ section: "protokoll" as const }, { section: "mails" as const, mail: { id: "kurse.zugang", anrede: "du" as const } }]) expect(parseHash(`#${buildHash(r)}`, "dashboard")).toEqual(r);
 		expect(buildHash({ section: "dashboard" })).toBe("");
-		// Pfad im Editor „E-Mails › Shop“: Liste mit Gruppe; nur gültige Schlüssel, nur in der Liste
+		// Pfad im Editor „E-Mails › Vorlagen › Shop“: Liste mit Gruppe; nur gültige Schlüssel, nur in der Liste
 		expect(parseHash("#bereich=mails&gruppe=commerce", "dashboard")).toEqual({ section: "mails", gruppe: "commerce" });
 		expect(buildHash({ section: "mails", gruppe: "commerce" })).toBe("bereich=mails&gruppe=commerce");
 		expect(parseHash("#bereich=mails&gruppe=<x>", "dashboard")).toEqual({ section: "mails" });
@@ -367,5 +367,33 @@ describe("Nachträge 0.5.3", () => {
 		const title = UI_CSS.match(/\.eda-group__title\{([^}]*)\}/)?.[1] ?? "";
 		expect(title).not.toContain("border");
 		expect(title).toContain("margin:6px 0 0");
+	});
+});
+
+describe("Bereich „Vorlagen“ (0.5.5)", () => {
+	it("heißt Vorlagen, Hash und Links bleiben bereich=mails bzw. mail=<id>", () => {
+		const mails = NAV.find((n) => n.id === "mails")!;
+		expect(mails.label).toBe("Vorlagen");
+		expect(buildHash({ section: "mails" })).toBe("bereich=mails");
+		expect(parseHash("#bereich=mails&gruppe=commerce", "dashboard")).toMatchObject({ section: "mails", gruppe: "commerce" });
+		expect(parseHash("#mail=commerce.order-confirmation&anrede=sie", "dashboard")).toMatchObject({ section: "mails", mail: { id: "commerce.order-confirmation", anrede: "sie" } });
+		// Seitenleiste und Wurzel des Pfads bleiben „E-Mails“
+		expect(ADMIN_PAGES[0]!.label).toBe("E-Mails");
+	});
+
+	it("Liste, Pfad, Werkzeugleiste, leere Zustände und Abkürzung sagen Vorlagen", async () => {
+		const { readFileSync } = await import("node:fs");
+		const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+		const list = read("../admin/sections/mails.tsx");
+		expect(list).toContain('crumbs={[rootCrumb(go), { label: "Vorlagen" }]} title="Vorlagen"');
+		expect(list).toContain('title="Vorlagen"\n');
+		expect(list).toContain('label: "Vorlage suchen"');
+		expect(list).toContain("von ${data.mails.length} Vorlagen");
+		expect(list).toContain("Noch keine Vorlagen registriert.");
+		expect(list).toContain("Keine Vorlage passt zu den Filtern.");
+		expect(list).not.toMatch(/title="E-Mails"|label: "E-Mails"|"Mail suchen"/);
+		expect(read("../admin/editor/page.tsx")).toContain('{ label: "Vorlagen", onClick: () => go({ section: "mails" }) }');
+		expect(read("../admin/sections/dashboard.tsx")).toContain('title: "Vorlagen", text: mails ? `${mails.mails.length} Vorlagen');
+		expect(read("../admin/sections/einstellungen.tsx")).toContain("unter Vorlagen bearbeiten");
 	});
 });

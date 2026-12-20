@@ -1,6 +1,6 @@
 /**
  * Admin-Seite „E-Mails“ (ab 0.4.0): ein Eintrag in der EmDash-Seitenleiste, Bereiche in der linken Navigation.
- * Redakteur:innen sehen Dashboard, E-Mails und Geplant; Versand, Protokoll und Einstellungen nur Admins (der Server
+ * Redakteur:innen sehen Dashboard, Vorlagen und Geplant; Versand, Protokoll und Einstellungen nur Admins (der Server
  * prüft die Rechte zusätzlich bei jeder Anfrage).
  */
 import * as React from "react";

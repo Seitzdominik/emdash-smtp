@@ -1,5 +1,5 @@
 /**
- * Mail-Editor im Bereich „E-Mails“ (Redakteur:innen und Admins): Live-Vorschau, Platzhalter, Testmail an die eigene
+ * Mail-Editor im Bereich „Vorlagen“ (Redakteur:innen und Admins): Live-Vorschau, Platzhalter, Testmail an die eigene
  * Adresse, Versionen und „Auf Standard zurücksetzen“. Der Server prüft alles selbst (Rolle, Pflichtbausteine,
  * Platzhalter, Links). Speichern, Verwerfen und Testmail stehen in der Kopfzeile.
  */
@@ -86,9 +86,9 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 		return () => clearTimeout(t);
 	}, [draft, id, anrede]);
 
-	// Pfad ohne Dopplung: E-Mails › Shop › Bestellbestätigung. „E-Mails“ führt wie überall zum Dashboard,
-	// „Shop“ zur Gruppe in der Liste.
-	const crumbs = [rootCrumb(go)];
+	// Pfad: E-Mails › Vorlagen › Shop › Bestellbestätigung. „E-Mails“ führt wie überall zum Dashboard, „Vorlagen“
+	// zur Liste, „Shop“ zur Gruppe darin.
+	const crumbs = [rootCrumb(go), { label: "Vorlagen", onClick: () => go({ section: "mails" }) }];
 
 	if (error || !state || !draft)
 		return (

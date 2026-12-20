@@ -22,7 +22,7 @@ export interface Route {
 /** Reihenfolge nach UI-Leitfaden §2: Dashboard zuerst; unter der Trennlinie höchstens zwei Punkte, Einstellungen ganz unten */
 export const NAV: { id: Section; label: string; intro: string; icon: IconName; bottom?: true; adminOnly?: true }[] = [
 	{ id: "dashboard", label: "Dashboard", intro: "Was gerade läuft, was noch fehlt, und wie viele Mails rausgehen.", icon: "dashboard" },
-	{ id: "mails", label: "E-Mails", intro: "Texte der Mails, die diese Website verschickt.", icon: "mail" },
+	{ id: "mails", label: "Vorlagen", intro: "Texte der Mails, die diese Website verschickt.", icon: "mail" },
 	{ id: "geplant", label: "Geplant", intro: "Eigene Mails der Produkte: wann sie rausgehen und was mit ihnen passiert ist.", icon: "clock" },
 	{ id: "versand", label: "Versand", intro: "Über welchen Server die Mails rausgehen, mit Testmail.", icon: "send", adminOnly: true },
 	{ id: "protokoll", label: "Protokoll", intro: "Wer wann etwas geändert hat, ohne Passwörter und Empfängeradressen.", icon: "log", bottom: true, adminOnly: true },

@@ -49,7 +49,7 @@ export function DashboardSection({ go, isAdmin, dash, reloadDash, intro }: Secti
 	const problems = mails?.mails.filter((m) => m.status.du.problem || m.status.sie?.problem).length ?? 0;
 	const s = dash.stats;
 	const shortcuts: Shortcut[] = [
-		{ icon: "mail", title: "E-Mails", text: mails ? `${mails.mails.length} Mails${custom ? `, ${custom} angepasst` : ""}${problems ? `, ${problems} mit Fehler` : ""}` : "Texte anpassen", onClick: () => go({ section: "mails" }) },
+		{ icon: "mail", title: "Vorlagen", text: mails ? `${mails.mails.length} Vorlagen${custom ? `, ${custom} angepasst` : ""}${problems ? `, ${problems} mit Fehler` : ""}` : "Texte anpassen", onClick: () => go({ section: "mails" }) },
 		{ icon: "clock", title: "Geplant", text: `${dash.queue.geplant} geplant${dash.queue.fehlgeschlagen ? `, ${dash.queue.fehlgeschlagen} fehlgeschlagen` : ""}`, onClick: () => go({ section: "geplant" }) },
 	];
 	if (isAdmin) {

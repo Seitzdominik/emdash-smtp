@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5 (2026-12-20)
+
+- Der Bereich **„E-Mails“ heißt jetzt „Vorlagen“**. Geändert sind Reiter, Seitentitel und Pfad
+  („E-Mails › Vorlagen › Shop › Bestellbestätigung“; „Vorlagen“ führt zur Liste), außerdem Suche („Vorlage suchen“),
+  Anzahl, leere Zustände, Abkürzung im Dashboard, Hinweis in den Einstellungen und die Doku.
+- Der Eintrag in der Seitenleiste und der Name des Plugins bleiben „E-Mails“, ebenso das Produktfeld „E-Mails“.
+- Der Hash bleibt `#bereich=mails` bzw. `#mail=<id>&anrede=…`. Links aus Commerce und anderen Plugins funktionieren
+  ohne Weiterleitung.
+
 ## 0.5.4 (2026-12-20)
 
 - **`ListGroup` als Card** (`variant="card"`, für Detailseiten):

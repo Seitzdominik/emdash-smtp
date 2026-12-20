@@ -159,7 +159,7 @@ export function EinstellungenSection({ go, dash, reloadDash, intro }: SectionPro
 				}
 			>
 				<div className="sm-grid">
-					<Setting label="Anrede" hint="Welche Fassung verschickt wird. Beide lassen sich unter E-Mails bearbeiten.">
+					<Setting label="Anrede" hint="Welche Fassung verschickt wird. Beide lassen sich unter Vorlagen bearbeiten.">
 						<Segmented<Anrede> label="Anrede" value={draft.anrede} options={[{ value: "du", label: "Du" }, { value: "sie", label: "Sie" }]} onChange={(anrede) => setDraft({ ...draft, anrede })} />
 					</Setting>
 					<Setting label="Logo">
