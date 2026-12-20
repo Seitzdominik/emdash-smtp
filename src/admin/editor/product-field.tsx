@@ -13,7 +13,9 @@ import { PLUGIN_ID } from "../../meta";
 import type { ProductEmails } from "../../templates/product";
 import type { Anrede, Block, MailContent } from "../../templates/types";
 import { ADMIN_CSS } from "../styles";
+import { Segmented, UI_CSS } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
+import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
 import { ProductMails } from "./product-mails";
 import { EDITOR_CSS } from "./styles";
@@ -123,8 +125,8 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 
 	if (error)
 		return (
-			<div className="sm">
-				<style>{ADMIN_CSS + EDITOR_CSS}</style>
+			<div className="sm eda">
+				<style>{ADMIN_CSS + EDITOR_CSS + UI_CSS}</style>
 				<div className="sm-card">
 					{header}
 					<p className="sm-notice sm-notice--error">{error}</p>
@@ -133,8 +135,8 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 		);
 	if (!open || !info)
 		return (
-			<div className="sm">
-				<style>{ADMIN_CSS + EDITOR_CSS}</style>
+			<div className="sm eda">
+				<style>{ADMIN_CSS + EDITOR_CSS + UI_CSS}</style>
 				<div className="sm-card">
 					{header}
 					{compact(data) ? <p className="sm-sub">Eigene Texte hinterlegt{data.mails?.length ? ` · ${data.mails.length} eigene ${data.mails.length === 1 ? "Mail" : "Mails"}` : ""}.</p> : <p className="sm-sub">Keine eigenen Texte: Es gilt die normale Bestellbestätigung.</p>}
@@ -170,20 +172,18 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 	};
 
 	return (
-		<div className="sm">
-			<style>{ADMIN_CSS + EDITOR_CSS}</style>
+		<div className="sm eda">
+			<style>{ADMIN_CSS + EDITOR_CSS + UI_CSS}</style>
 			<TargetContext.Provider value={targets}>
 				<div className="sm-card">
 					{header}
 					{info.mail.formen.length > 1 && (
-						<div className="sm-row" role="group" aria-label="Anrede">
-							{info.mail.formen.map((a) => (
-								<button key={a} type="button" className="sm-btn sm-btn--chip" aria-pressed={a === anrede} onClick={() => setAnrede(a)}>
-									{a === "du" ? "Du" : "Sie"}-Form
-									{(data.zusatz?.[a]?.length || data.eigene?.[a]) ? " ●" : ""}
-								</button>
-							))}
-						</div>
+						<Segmented<Anrede>
+							label="Fassung bearbeiten"
+							value={anrede}
+							options={info.mail.formen.map((a) => ({ value: a, label: a === "du" ? "Du" : "Sie", badge: data.zusatz?.[a]?.length || data.eigene?.[a] ? "eigene Texte" : undefined }))}
+							onChange={setAnrede}
+						/>
 					)}
 					{otherIssues.length > 0 && <p className="sm-notice sm-notice--error">{otherIssues.map((i) => i.message).join(" ")}</p>}
 
@@ -215,22 +215,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 
 					<details className="sm-details">
 						<summary>Platzhalter (Bestellbestätigung)</summary>
-						<div className="sm-ph-list">
-							{vars
-								.filter((v) => v.kind !== "items" && v.kind !== "textlist")
-								.map((v) => (
-									<button key={v.name} type="button" className="sm-ph-item" onMouseDown={(e) => e.preventDefault()} onClick={() => target.current?.insert(v.name)}>
-										<span className="sm-ph">{v.name}</span>
-										<span className="sm-sub">{v.beschreibung}</span>
-									</button>
-								))}
-							{info.undt.map((u) => (
-								<button key={u.name} type="button" className="sm-ph-item" onMouseDown={(e) => e.preventDefault()} onClick={() => target.current?.insert(u.name)}>
-									<span className="sm-ph">{u.name}</span>
-									<span className="sm-sub">{u.beispiel}</span>
-								</button>
-							))}
-						</div>
+						<PlaceholderRows vars={vars} undt={info.undt} onInsert={(n) => target.current?.insert(n)} />
 					</details>
 
 					<div className="sm-row">

@@ -11,6 +11,7 @@ import type { ApprovalState } from "../../queue/approval";
 import type { ProductMail } from "../../templates/product";
 import type { Anrede, MailContent } from "../../templates/types";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
+import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext } from "./richtext";
 
 const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
@@ -265,23 +266,8 @@ function MailEditor(props: {
 
 			<details className="sm-details">
 				<summary>Platzhalter</summary>
-				<p className="sm-sub">Klick fügt an der Schreibmarke ein.</p>
-				<div className="sm-ph-list">
-					{vars
-						.filter((v) => v.kind !== "items" && v.kind !== "textlist")
-						.map((v) => (
-							<button key={v.name} type="button" className="sm-ph-item" onMouseDown={(e) => e.preventDefault()} onClick={() => targets.current()?.insert(v.name)}>
-								<span className="sm-ph">{v.name}</span>
-								<span className="sm-sub">{v.beschreibung}</span>
-							</button>
-						))}
-					{props.undt.map((u) => (
-						<button key={u.name} type="button" className="sm-ph-item" onMouseDown={(e) => e.preventDefault()} onClick={() => targets.current()?.insert(u.name)}>
-							<span className="sm-ph">{u.name}</span>
-							<span className="sm-sub">{u.beispiel}</span>
-						</button>
-					))}
-				</div>
+				<p className="sm-sub">Klick fügt an der Schreibmarke ein; der Knopf daneben kopiert den Platzhalter.</p>
+				<PlaceholderRows vars={vars} undt={props.undt} onInsert={(n) => targets.current()?.insert(n)} />
 			</details>
 
 			<div className="sm-row">

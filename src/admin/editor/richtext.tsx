@@ -1,9 +1,24 @@
 /**
- * Kleiner Texteditor für Text-Spans ({ text, bold?, link? }): fett, Link, Platzhalter als Chips.
- * Kein HTML im Ergebnis: Das DOM wird bei jeder Eingabe in Spans zurückgelesen; nur <strong>, <a> und Chips zählen.
+ * Kleiner Texteditor für Text-Spans ({ text, bold?, italic?, link? }): fett, kursiv, Link, Platzhalter als Chips.
+ * Kein HTML im Ergebnis: Das DOM wird bei jeder Eingabe in Spans zurückgelesen; nur die Auszeichnungen aus MARKS,
+ * <a> und Chips zählen.
  */
 import * as React from "react";
 import type { Span } from "../../templates/types";
+import { Toolbar, type IconName } from "../ui";
+
+/**
+ * Auszeichnungen, die der Editor kennt. Eine weitere (z. B. unterstrichen) braucht hier einen Eintrag, das Feld in
+ * Span, die Prüfung in validate.ts und die Ausgabe in render.ts.
+ */
+const MARKS = [
+	{ key: "bold", tag: "strong", tags: ["B", "STRONG"], css: (el: HTMLElement) => /^(bold|[6-9]00)$/.test(el.style.fontWeight), command: "bold", icon: "bold", label: "Fett", shortcut: "b" },
+	{ key: "italic", tag: "em", tags: ["I", "EM"], css: (el: HTMLElement) => el.style.fontStyle === "italic", command: "italic", icon: "italic", label: "Kursiv", shortcut: "i" },
+] as const satisfies readonly { key: keyof Span; tag: string; tags: readonly string[]; css: (el: HTMLElement) => boolean; command: string; icon: IconName; label: string; shortcut: string }[];
+
+type MarkKey = (typeof MARKS)[number]["key"];
+type MarkState = Record<MarkKey, boolean>;
+const NO_MARKS = Object.fromEntries(MARKS.map((m) => [m.key, false])) as MarkState;
 
 const PH_RE = /\{(\.?[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*)\}/g;
 
@@ -30,7 +45,8 @@ export function spansToHtml(spans: Span[]): string {
 	const html = spans
 		.map((s) => {
 			let h = textHtml(s.text);
-			if (s.bold) h = `<strong>${h}</strong>`;
+			// gleiche Verschachtelung wie in render.ts: <a><em><strong>
+			for (const m of MARKS) if (s[m.key]) h = `<${m.tag}>${h}</${m.tag}>`;
 			if (s.link) h = `<a href="${esc(s.link)}">${h}</a>`;
 			return h;
 		})
@@ -41,34 +57,40 @@ export function spansToHtml(spans: Span[]): string {
 
 export function domToSpans(root: HTMLElement): Span[] {
 	const out: Span[] = [];
-	const push = (text: string, bold: boolean, link: string | null) => {
+	const push = (text: string, marks: MarkState, link: string | null) => {
 		if (!text) return;
 		const prev = out[out.length - 1];
-		if (prev && Boolean(prev.bold) === bold && (prev.link ?? null) === link) prev.text += text;
-		else out.push({ text, ...(bold ? { bold: true } : {}), ...(link ? { link } : {}) });
+		if (prev && MARKS.every((m) => Boolean(prev[m.key]) === marks[m.key]) && (prev.link ?? null) === link) prev.text += text;
+		else {
+			const span: Span = { text };
+			for (const m of MARKS) if (marks[m.key]) span[m.key] = true;
+			if (link) span.link = link;
+			out.push(span);
+		}
 	};
-	const walk = (node: Node, bold: boolean, link: string | null) => {
+	const walk = (node: Node, marks: MarkState, link: string | null) => {
 		if (node.nodeType === Node.TEXT_NODE) {
-			push((node.textContent ?? "").replace(/ /g, " ").replace(/​/g, ""), bold, link);
+			push((node.textContent ?? "").replace(/\u00a0/g, " ").replace(/\u200b/g, ""), marks, link);
 			return;
 		}
 		if (!(node instanceof HTMLElement)) return;
 		if (node.dataset.ph) {
-			push(`{${node.dataset.ph}}`, bold, link);
+			push(`{${node.dataset.ph}}`, marks, link);
 			return;
 		}
 		const tag = node.tagName;
 		if (tag === "BR") {
-			push("\n", bold, link);
+			push("\n", marks, link);
 			return;
 		}
-		const b = bold || tag === "B" || tag === "STRONG" || /^(bold|[6-9]00)$/.test(node.style.fontWeight);
+		const inner = { ...marks };
+		for (const m of MARKS) if ((m.tags as readonly string[]).includes(tag) || m.css(node)) inner[m.key] = true;
 		const l = tag === "A" ? node.getAttribute("href") || link : link;
 		const block = tag === "DIV" || tag === "P";
-		if (block && out.length && !out[out.length - 1]!.text.endsWith("\n")) push("\n", bold, link);
-		node.childNodes.forEach((c) => walk(c, b, l));
+		if (block && out.length && !out[out.length - 1]!.text.endsWith("\n")) push("\n", marks, link);
+		node.childNodes.forEach((c) => walk(c, inner, l));
 	};
-	root.childNodes.forEach((c) => walk(c, false, null));
+	root.childNodes.forEach((c) => walk(c, NO_MARKS, null));
 	// Abschließende Umbrüche (Artefakt von contentEditable) entfernen
 	while (out.length && out[out.length - 1]!.text.endsWith("\n")) {
 		const last = out[out.length - 1]!;
@@ -200,7 +222,7 @@ export function RichText(props: { value: Span[]; onChange: (v: Span[]) => void; 
 		[emit],
 	);
 
-	const command = (cmd: "bold") => {
+	const command = (cmd: (typeof MARKS)[number]["command"]) => {
 		restoreRange();
 		document.execCommand(cmd);
 		emit();
@@ -225,9 +247,10 @@ export function RichText(props: { value: Span[]; onChange: (v: Span[]) => void; 
 	};
 
 	const onKeyDown = (e: React.KeyboardEvent) => {
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+		const mark = e.metaKey || e.ctrlKey ? MARKS.find((m) => m.shortcut === e.key.toLowerCase()) : undefined;
+		if (mark) {
 			e.preventDefault();
-			command("bold");
+			command(mark.command);
 		} else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
 			e.preventDefault();
 			saveRange();
@@ -251,25 +274,23 @@ export function RichText(props: { value: Span[]; onChange: (v: Span[]) => void; 
 
 	return (
 		<div className="sm-rt" data-invalid={props.invalid || undefined}>
-			<div className="sm-rt-bar" role="toolbar" aria-label={`${props.ariaLabel}: Format`}>
-				<button type="button" className="sm-icon-btn" title="Fett (Strg/Cmd+B)" onMouseDown={(e) => e.preventDefault()} onClick={() => command("bold")}>
-					<strong>F</strong>
-				</button>
-				<button
-					type="button"
-					className="sm-icon-btn"
-					title="Link (Strg/Cmd+K)"
-					onMouseDown={(e) => {
-						e.preventDefault();
-						saveRange();
-					}}
-					onClick={() => {
-						setLinkValue("https://");
-						setLinkOpen(true);
-					}}
-				>
-					Link
-				</button>
+			<div className="sm-rt-bar">
+				<Toolbar
+					label={`${props.ariaLabel}: Format`}
+					buttons={[
+						...MARKS.map((m) => ({ icon: m.icon, label: m.label, shortcut: `Strg/Cmd+${m.shortcut.toUpperCase()}`, onClick: () => command(m.command) })),
+						{
+							icon: "link" as const,
+							label: "Link",
+							shortcut: "Strg/Cmd+K",
+							onMouseDown: saveRange,
+							onClick: () => {
+								setLinkValue("https://");
+								setLinkOpen(true);
+							},
+						},
+					]}
+				/>
 			</div>
 			<div
 				ref={ref}

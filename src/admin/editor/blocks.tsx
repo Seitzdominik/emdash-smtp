@@ -1,9 +1,11 @@
 /**
- * Bausteine bearbeiten: Liste mit Ziehen zum Sortieren (Griff), Knöpfen hoch/runter (Tastatur), Bedingung je
- * Baustein. Pflichtbausteine sind gesperrt: verschieben ja, ändern und löschen nein.
+ * Bausteine bearbeiten: kompakte Köpfe (Icon, Titel, Anzeige-Bedingung als Dropdown, hoch/runter, löschen),
+ * Ziehen zum Sortieren (Griff), „Baustein hinzufügen“ als Popup mit Icons. Pflichtbausteine sind gesperrt:
+ * verschieben ja, ändern und löschen nein. Wird auch im Produktfeld genutzt.
  */
 import * as React from "react";
 import type { Block, NoticeTone, Span } from "../../templates/types";
+import { Icon, IconPicker, Popover, Segmented, type IconName } from "../ui";
 import { PlainField, RichText } from "./richtext";
 import { MediaPicker } from "./media";
 
@@ -39,6 +41,30 @@ export const BLOCK_LABELS: Record<EditorType | "required" | "items", string> = {
 	divider: "Trennlinie",
 	required: "Pflichtbaustein",
 	items: "Positionen",
+};
+
+export const BLOCK_ICONS: Record<EditorType | "required" | "items", IconName> = {
+	text: "text",
+	list: "list",
+	image: "image",
+	button: "button",
+	notice: "notice",
+	steps: "steps",
+	video: "video",
+	divider: "divider",
+	required: "lock",
+	items: "items",
+};
+
+const BLOCK_HINTS: Record<EditorType, string> = {
+	text: "Absatz mit fett, kursiv und Links",
+	list: "Aufzählung mit Punkten",
+	image: "Bild aus der Mediathek oder per Adresse",
+	button: "Auffälliger Link",
+	notice: "Farbiger Kasten für Hinweise",
+	steps: "Nummerierte Schritte",
+	video: "Vorschaubild mit Link zum Video",
+	divider: "Feine Linie zwischen Abschnitten",
 };
 
 export function newBlock(type: EditorType): Block {
@@ -81,8 +107,18 @@ function conditionOptions(vars: Variable[]): { value: string; label: string }[] 
 	return out;
 }
 
+/** Kurztext der Bedingung für den Knopf im Kopf */
+function conditionLabel(when: string | undefined, options: { value: string; label: string }[]): string {
+	if (!when) return "immer";
+	const negated = when.startsWith("!");
+	const name = negated ? when.slice(1) : when;
+	const label = options.find((o) => o.value === name)?.label.replace(/ \([^)]*\)$/, "") ?? name;
+	return negated ? `wenn ${label} fehlt` : `wenn ${label}`;
+}
+
 function Condition({ block, vars, onChange }: { block: Block; vars: Variable[]; onChange: (b: Block) => void }) {
 	const options = React.useMemo(() => conditionOptions(vars), [vars]);
+	const id = React.useId();
 	const when = block.when ?? "";
 	const negated = when.startsWith("!");
 	const name = negated ? when.slice(1) : when;
@@ -92,25 +128,51 @@ function Condition({ block, vars, onChange }: { block: Block; vars: Variable[]; 
 		else next.when = neg ? `!${n}` : n;
 		onChange(next);
 	};
+	const mode = name ? (negated ? "not" : "if") : "always";
 	return (
-		<div className="sm-row sm-cond">
-			<span className="sm-sub">Anzeigen:</span>
-			<select className="sm-input sm-input--sm" value={name ? (negated ? "not" : "if") : "always"} aria-label="Bedingung" onChange={(e) => (e.target.value === "always" ? set("", false) : set(name || options[0]?.value || "", e.target.value === "not"))}>
-				<option value="always">immer</option>
-				<option value="if">nur wenn gesetzt</option>
-				<option value="not">nur wenn nicht gesetzt</option>
-			</select>
-			{name && (
-				<select className="sm-input sm-input--sm" value={name} aria-label="Variable der Bedingung" onChange={(e) => set(e.target.value, negated)}>
-					{!options.some((o) => o.value === name) && <option value={name}>{name}</option>}
-					{options.map((o) => (
-						<option key={o.value} value={o.value}>
-							{o.label}
-						</option>
-					))}
-				</select>
+		<Popover
+			label="Anzeigen"
+			align="end"
+			trigger={(t) => (
+				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="dialog" className={`eda-btn eda-btn--sm eda-btn--ghost sm-cond-btn${when ? " is-on" : ""}`} onClick={t.toggle} aria-label={`Anzeigen: ${conditionLabel(block.when, options)}`} title="Wann dieser Baustein erscheint">
+					<Icon name="eye" size={14} />
+					<span className="sm-cond-text">{conditionLabel(block.when, options)}</span>
+					<Icon name="chevronDown" size={14} />
+				</button>
 			)}
-		</div>
+		>
+			{() => (
+				<div className="sm-cond-pop">
+					<p className="eda-picker__title">Anzeigen</p>
+					<Segmented<"always" | "if" | "not">
+						size="sm"
+						label="Wann anzeigen"
+						value={mode}
+						options={[
+							{ value: "always", label: "immer" },
+							{ value: "if", label: "wenn gesetzt" },
+							{ value: "not", label: "wenn leer" },
+						]}
+						onChange={(v) => (v === "always" ? set("", false) : set(name || options[0]?.value || "", v === "not"))}
+					/>
+					{name && (
+						<div className="eda-field">
+							<label className="eda-label" htmlFor={id}>
+								Angabe
+							</label>
+							<select id={id} className="sm-input sm-input--sm" value={name} onChange={(e) => set(e.target.value, negated)}>
+								{!options.some((o) => o.value === name) && <option value={name}>{name}</option>}
+								{options.map((o) => (
+									<option key={o.value} value={o.value}>
+										{o.label}
+									</option>
+								))}
+							</select>
+						</div>
+					)}
+				</div>
+			)}
+		</Popover>
 	);
 }
 
@@ -143,13 +205,14 @@ function SpanList({ items, onChange, label }: { items: Span[][]; onChange: (v: S
 					<div style={{ flex: 1, minWidth: 0 }}>
 						<RichText singleLine ariaLabel={`${label} ${i + 1}`} value={it} onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))} />
 					</div>
-					<button type="button" className="sm-icon-btn" style={{ marginTop: 34 }} title="Punkt entfernen" disabled={items.length < 2} onClick={() => onChange(items.filter((_, j) => j !== i))}>
-						✕
+					<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" style={{ marginTop: 34 }} title="Punkt entfernen" aria-label={`${label} ${i + 1} entfernen`} disabled={items.length < 2} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+						<Icon name="trash" size={16} />
 					</button>
 				</div>
 			))}
-			<button type="button" className="sm-btn sm-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange([...items, [{ text: "" }]])}>
-				+ Punkt
+			<button type="button" className="eda-btn eda-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange([...items, [{ text: "" }]])}>
+				<Icon name="plus" size={14} />
+				Punkt
 			</button>
 		</div>
 	);
@@ -163,13 +226,13 @@ function BlockFields({ block, onChange, issues, prefix, vars }: { block: Block; 
 		case "notice":
 			return (
 				<>
-					<div className="sm-row">
-						{(["info", "success", "warning"] as NoticeTone[]).map((t) => (
-							<button key={t} type="button" className="sm-btn sm-btn--chip" aria-pressed={block.tone === t} onClick={() => onChange({ ...block, tone: t })}>
-								{t === "info" ? "Info" : t === "success" ? "Erfolg" : "Warnung"}
-							</button>
-						))}
-					</div>
+					<Segmented<NoticeTone>
+						size="sm"
+						label="Farbe des Hinweises"
+						value={block.tone}
+						options={(["info", "success", "warning"] as NoticeTone[]).map((t) => ({ value: t, label: t === "info" ? "Info" : t === "success" ? "Erfolg" : "Warnung" }))}
+						onChange={(tone) => onChange({ ...block, tone })}
+					/>
 					<RichText ariaLabel="Hinweis" value={block.content} invalid={at("content").length > 0} onChange={(content) => onChange({ ...block, content })} />
 				</>
 			);
@@ -230,13 +293,14 @@ function BlockFields({ block, onChange, issues, prefix, vars }: { block: Block; 
 								<PlainField ariaLabel={`Schritt ${i + 1}: Titel`} value={s.title} placeholder="Titel" invalid={at(`items[${i}].title`).length > 0} onChange={(title) => onChange({ ...block, items: block.items.map((x, j) => (j === i ? { ...x, title } : x)) })} />
 								<RichText ariaLabel={`Schritt ${i + 1}: Text`} value={s.content} onChange={(content) => onChange({ ...block, items: block.items.map((x, j) => (j === i ? { ...x, content } : x)) })} />
 							</div>
-							<button type="button" className="sm-icon-btn" title="Schritt entfernen" disabled={block.items.length < 2} onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}>
-								✕
+							<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" title="Schritt entfernen" aria-label={`Schritt ${i + 1} entfernen`} disabled={block.items.length < 2} onClick={() => onChange({ ...block, items: block.items.filter((_, j) => j !== i) })}>
+								<Icon name="trash" size={16} />
 							</button>
 						</div>
 					))}
-					<button type="button" className="sm-btn sm-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...block, items: [...block.items, { title: "", content: [{ text: "" }] }] })}>
-						+ Schritt
+					<button type="button" className="eda-btn eda-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...block, items: [...block.items, { title: "", content: [{ text: "" }] }] })}>
+						<Icon name="plus" size={14} />
+						Schritt
 					</button>
 				</div>
 			);
@@ -279,7 +343,6 @@ export function BlockList(props: {
 	const { blocks, onChange } = props;
 	const [drag, setDrag] = React.useState<number | null>(null);
 	const [over, setOver] = React.useState<number | null>(null);
-	const [adding, setAdding] = React.useState<number | null>(null);
 
 	const move = (from: number, to: number) => {
 		if (to < 0 || to >= blocks.length || from === to) return;
@@ -289,32 +352,31 @@ export function BlockList(props: {
 		onChange(next);
 	};
 	const update = (i: number, b: Block) => onChange(blocks.map((x, j) => (j === i ? b : x)));
+	const title = (b: Block) => (b.type === "required" ? (props.required.find((r) => r.name === b.id)?.titel ?? BLOCK_LABELS.required) : BLOCK_LABELS[b.type]);
 	const remove = (i: number) => onChange(blocks.filter((_, j) => j !== i));
 	const insert = (i: number, t: EditorType) => {
 		const next = [...blocks];
 		next.splice(i, 0, newBlock(t));
 		onChange(next);
-		setAdding(null);
 	};
 
+	const items = props.types.map((t) => ({ id: t, label: BLOCK_LABELS[t], icon: BLOCK_ICONS[t], hint: BLOCK_HINTS[t] }));
 	// Als Funktion aufrufen, nicht als <Komponente/>: sonst baut React die Knöpfe bei jeder Eingabe neu auf
-	const addMenu = (at: number) =>
-		adding === at ? (
-			<div className="sm-add-menu" role="menu">
-				{props.types.map((t) => (
-					<button key={t} type="button" role="menuitem" className="sm-btn sm-btn--sm" onClick={() => insert(at, t)}>
-						{BLOCK_LABELS[t]}
+	const addMenu = (at: number) => (
+		<div className="sm-add-wrap">
+			<IconPicker<EditorType>
+				label="Baustein hinzufügen"
+				items={items}
+				onPick={(t) => insert(at, t)}
+				trigger={(t) => (
+					<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="dialog" className="sm-add" onClick={t.toggle} aria-label={at === blocks.length ? "Baustein am Ende hinzufügen" : `Baustein vor Nr. ${at + 1} hinzufügen`}>
+						<Icon name="plus" size={14} />
+						<span>Baustein</span>
 					</button>
-				))}
-				<button type="button" className="sm-btn sm-btn--sm" onClick={() => setAdding(null)}>
-					Abbrechen
-				</button>
-			</div>
-		) : (
-			<button type="button" className="sm-add" onClick={() => setAdding(at)} aria-label="Baustein hier einfügen">
-				+ Baustein
-			</button>
-		);
+				)}
+			/>
+		</div>
+	);
 
 	return (
 		<div className="sm-blocks">
@@ -359,25 +421,28 @@ export function BlockList(props: {
 										setOver(null);
 									}}
 								>
-									⠿
+									<Icon name="grip" size={16} />
 								</span>
-								<strong>{req ? req.titel : BLOCK_LABELS[b.type]}</strong>
-								{locked && <span className="sm-badge">gesperrt</span>}
+								<span className="sm-block-icon">
+									<Icon name={BLOCK_ICONS[b.type]} size={16} />
+								</span>
+								<strong className="sm-block-title">{req ? req.titel : BLOCK_LABELS[b.type]}</strong>
+								{locked && <span className="eda-chip eda-chip--mini">gesperrt</span>}
 								<span style={{ flex: 1 }} />
-								<button type="button" className="sm-icon-btn" title="Nach oben" aria-label={`${BLOCK_LABELS[b.type]} nach oben`} disabled={i === 0} onClick={() => move(i, i - 1)}>
-									↑
+								{!locked && <Condition block={b} vars={props.vars} onChange={(x) => update(i, x)} />}
+								<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" title="Nach oben" aria-label={`${title(b)} nach oben`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+									<Icon name="arrowUp" size={16} />
 								</button>
-								<button type="button" className="sm-icon-btn" title="Nach unten" aria-label={`${BLOCK_LABELS[b.type]} nach unten`} disabled={i === blocks.length - 1} onClick={() => move(i, i + 1)}>
-									↓
+								<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost" title="Nach unten" aria-label={`${title(b)} nach unten`} disabled={i === blocks.length - 1} onClick={() => move(i, i + 1)}>
+									<Icon name="arrowDown" size={16} />
 								</button>
 								{!locked && (
-									<button type="button" className="sm-icon-btn sm-danger" title="Baustein löschen" aria-label={`${BLOCK_LABELS[b.type]} löschen`} onClick={() => remove(i)}>
-										✕
+									<button type="button" className="eda-btn eda-btn--icon eda-btn--ghost sm-danger" title="Baustein löschen" aria-label={`${title(b)} löschen`} onClick={() => remove(i)}>
+										<Icon name="trash" size={16} />
 									</button>
 								)}
 							</div>
 							{req ? <p className="sm-sub">{req.beschreibung} Der Inhalt kommt beim Versand aus den Daten und lässt sich nicht ändern.</p> : locked ? <p className="sm-sub">Inhalt aus den Daten.</p> : <BlockFields block={b} prefix={prefix} issues={props.issues} vars={props.vars} onChange={(x) => update(i, x)} />}
-							{!locked && <Condition block={b} vars={props.vars} onChange={(x) => update(i, x)} />}
 							{own
 								.filter((x) => !FIELD_SUFFIXES.some((f) => x.at === `${prefix}.${f}`))
 								.map((x, n) => (

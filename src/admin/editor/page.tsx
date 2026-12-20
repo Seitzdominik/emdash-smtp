@@ -1,148 +1,25 @@
 /**
- * Seite „E-Mails“ (Redakteur:innen und Admins): registrierte Mails ansehen und anpassen.
- *
- * Liste → Editor mit Live-Vorschau, Platzhaltern, Testmail an die eigene Adresse, Versionen und „Auf Standard
- * zurücksetzen“. Der Server prüft alles selbst (Rolle, Pflichtbausteine, Platzhalter, Links).
+ * Mail-Editor im Bereich „E-Mails“ (Redakteur:innen und Admins): Live-Vorschau, Platzhalter, Testmail an die eigene
+ * Adresse, Versionen und „Auf Standard zurücksetzen“. Der Server prüft alles selbst (Rolle, Pflichtbausteine,
+ * Platzhalter, Links). Speichern, Verwerfen und Testmail stehen in der Kopfzeile.
  */
-import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import * as React from "react";
-import type { MailEditorState, MailsList } from "../../mails";
-import { PLUGIN_ID } from "../../meta";
+import type { MailEditorState } from "../../mails";
 import type { Anrede, Block, MailContent } from "../../templates/types";
-import { ADMIN_CSS } from "../styles";
-import { EDITOR_CSS } from "./styles";
+import { dateTime, errorText, post, seconds, type Failure as ApiFailure } from "../api";
+import { artIcon } from "../sections/mails";
+import { rootCrumb, type SectionProps } from "../sections/types";
+import { Chip, Icon, MenuButton, PageHeader, Segmented, useGuard, type MenuItem } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
+import { PlaceholderRows } from "./placeholders";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
 
-const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
-
-type Failure = { ok: false; error: string; message?: string; issues?: BlockIssue[]; kind?: string; detail?: string | null };
-
-async function post<T>(route: string, body: unknown = {}): Promise<T | Failure> {
-	const res = await apiFetch(`${API}/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-	return parseApiResponse<T | Failure>(res, "Anfrage fehlgeschlagen");
-}
-
-async function get<T>(route: string): Promise<T | Failure> {
-	const res = await apiFetch(`${API}/${route}`);
-	return parseApiResponse<T | Failure>(res, "Anfrage fehlgeschlagen");
-}
-
-function errorText(e: unknown): string {
-	return e instanceof Error ? e.message : String(e);
-}
-
-function dateTime(iso: string | null | undefined): string {
-	if (!iso) return "";
-	const d = new Date(iso);
-	return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-}
+type Failure = Omit<ApiFailure, "issues"> & { issues?: BlockIssue[] };
+/** Routen des Editors melden Bausteinfehler */
+const call = post as unknown as <T>(route: string, body?: unknown) => Promise<T | Failure>;
 
 const ANREDE_LABEL: Record<Anrede, string> = { du: "Du", sie: "Sie" };
-const EMPF_LABEL = { kunde: "an Kund:innen", admin: "an das Team", nutzer: "an Nutzer:innen" } as Record<string, string>;
-
-/** Mail-ID und Anrede in der Adresse halten, damit Neuladen im Editor bleibt */
-function readHash(): { id: string; anrede: Anrede } | null {
-	const m = /^#mail=([a-z0-9.-]+)(?:&anrede=(du|sie))?$/.exec(window.location.hash);
-	return m ? { id: m[1]!, anrede: (m[2] as Anrede) ?? "du" } : null;
-}
-
-function writeHash(sel: { id: string; anrede: Anrede } | null) {
-	const url = new URL(window.location.href);
-	url.hash = sel ? `mail=${sel.id}&anrede=${sel.anrede}` : "";
-	window.history.replaceState(null, "", url.href);
-}
-
-export function MailsPage() {
-	const [sel, setSel] = React.useState<{ id: string; anrede: Anrede } | null>(() => (typeof window === "undefined" ? null : readHash()));
-	const open = (next: { id: string; anrede: Anrede } | null) => {
-		writeHash(next);
-		setSel(next);
-	};
-	return (
-		<div className="sm sm-wide">
-			<style>{ADMIN_CSS + EDITOR_CSS}</style>
-			{sel ? <Editor key={`${sel.id}:${sel.anrede}`} id={sel.id} anrede={sel.anrede} onOpen={open} /> : <MailList onOpen={open} />}
-		</div>
-	);
-}
-
-// ------------------------------------------------------------------ Liste
-
-function MailList({ onOpen }: { onOpen: (s: { id: string; anrede: Anrede }) => void }) {
-	const [data, setData] = React.useState<MailsList | null>(null);
-	const [error, setError] = React.useState<string | null>(null);
-	const [filter, setFilter] = React.useState("");
-
-	React.useEffect(() => {
-		get<MailsList>("mails/list")
-			.then((r) => (r.ok ? setData(r) : setError(r.message ?? r.error)))
-			.catch((e) => setError(errorText(e)));
-	}, []);
-
-	if (error) return <p className="sm-notice sm-notice--error">{error}</p>;
-	if (!data) return <p className="sm-sub">Lade …</p>;
-
-	const q = filter.trim().toLowerCase();
-	const mails = data.mails.filter((m) => !q || `${m.titel} ${m.beschreibung} ${m.id}`.toLowerCase().includes(q));
-	const groups = new Map<string, typeof mails>();
-	for (const m of mails) groups.set(m.plugin, [...(groups.get(m.plugin) ?? []), m]);
-
-	return (
-		<>
-			<div className="sm-head">
-				<div>
-					<h2>E-Mails</h2>
-					<p className="sm-sub">Texte der Mails anpassen, die diese Website verschickt. Standard-Anrede: {ANREDE_LABEL[data.anrede]}. Layout und Farben stellt ein Admin auf der Seite „SMTP-Versand“ ein.</p>
-				</div>
-				<input className="sm-input" style={{ maxWidth: 260 }} type="search" placeholder="Mail suchen" aria-label="Mail suchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
-			</div>
-			{data.rejected.length > 0 && (
-				<div className="sm-notice sm-notice--warn">
-					<strong>Nicht registrierte Vorlagen</strong>
-					{data.rejected.map((r) => (
-						<span key={r.id}>
-							{r.id}: {r.issues[0]?.message}
-						</span>
-					))}
-				</div>
-			)}
-			{data.mails.length === 0 && (
-				<div className="sm-card">
-					<p>Noch keine Mails registriert. Plugins wie Commerce melden ihre Mails beim Start an.</p>
-				</div>
-			)}
-			{[...groups].map(([plugin, list]) => (
-				<div key={plugin} className="sm-card">
-					<h3>{plugin}</h3>
-					<ul className="sm-mail-list">
-						{list.map((m) => (
-							<li key={m.id}>
-								<div className="sm-mail-main">
-									<strong>{m.titel}</strong>
-									<span className="sm-sub">
-										{m.beschreibung} · {EMPF_LABEL[m.empfaenger] ?? m.empfaenger}
-									</span>
-								</div>
-								<div className="sm-row">
-									{m.formen.map((a) => {
-										const st = m.status[a];
-										return (
-											<button key={a} type="button" className="sm-btn sm-btn--sm" onClick={() => onOpen({ id: m.id, anrede: a })} title={st?.problem ?? undefined}>
-												{ANREDE_LABEL[a]}
-												{st?.problem ? <span className="sm-badge sm-badge--error">Fehler</span> : st?.outdated ? <span className="sm-badge sm-badge--warn">Vorlage neu</span> : st?.custom ? <span className="sm-badge sm-badge--ok">angepasst</span> : <span className="sm-badge">Standard</span>}
-											</button>
-										);
-									})}
-								</div>
-							</li>
-						))}
-					</ul>
-				</div>
-			))}
-		</>
-	);
-}
+const EMPF_LABEL = { kunde: "an Kund:innen", admin: "an das Team", nutzer: "an Nutzer:innen", shop: "an den Shop", buchhaltung: "an die Buchhaltung" } as Record<string, string>;
 
 // ------------------------------------------------------------------ Editor
 
@@ -158,7 +35,8 @@ function same(a: unknown, b: unknown): boolean {
 	return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s: { id: string; anrede: Anrede } | null) => void }) {
+export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: string; anrede: Anrede }) {
+	const guard = useGuard();
 	const [state, setState] = React.useState<MailEditorState | null>(null);
 	const [draft, setDraft] = React.useState<MailContent | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
@@ -171,6 +49,7 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 	const [busy, setBusy] = React.useState<null | "save" | "test" | "reset" | "restore">(null);
 	const [notice, setNotice] = React.useState<{ tone: "ok" | "error" | "warn"; text: string } | null>(null);
 	const target = React.useRef<InsertTarget | null>(null);
+	const versionsRef = React.useRef<HTMLDivElement>(null);
 	const targets = React.useMemo(() => ({ set: (t: InsertTarget | null) => (target.current = t), current: () => target.current }), []);
 
 	const apply = (s: MailEditorState) => {
@@ -180,29 +59,18 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 	};
 
 	React.useEffect(() => {
-		post<MailEditorState>("mails/get", { id, anrede })
+		call<MailEditorState>("mails/get", { id, anrede })
 			.then((r) => (r.ok ? apply(r) : setError(r.message ?? r.error)))
 			.catch((e) => setError(errorText(e)));
 	}, [id, anrede]);
 
 	const dirty = Boolean(state && draft && !same(draft, state.content));
 
-	// Ungespeicherte Änderungen beim Verlassen der Seite schützen
-	React.useEffect(() => {
-		if (!dirty) return;
-		const h = (e: BeforeUnloadEvent) => {
-			e.preventDefault();
-			e.returnValue = "";
-		};
-		window.addEventListener("beforeunload", h);
-		return () => window.removeEventListener("beforeunload", h);
-	}, [dirty]);
-
 	// Vorschau mit kurzer Verzögerung nach jeder Änderung
 	React.useEffect(() => {
 		if (!draft) return;
 		const t = setTimeout(() => {
-			post<Preview & { ok: true }>("mails/preview", { id, anrede, content: draft })
+			call<Preview & { ok: true }>("mails/preview", { id, anrede, content: draft })
 				.then((r) => {
 					if (r.ok) {
 						setPreview(r);
@@ -218,21 +86,16 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 		return () => clearTimeout(t);
 	}, [draft, id, anrede]);
 
-	const leave = (next: { id: string; anrede: Anrede } | null) => {
-		if (dirty && !window.confirm("Ungespeicherte Änderungen verwerfen?")) return;
-		onOpen(next);
-	};
+	const toList = () => go({ section: "mails" });
+	const crumbs = [rootCrumb(go), { label: "E-Mails", onClick: toList }];
 
-	if (error)
+	if (error || !state || !draft)
 		return (
 			<>
-				<button type="button" className="sm-btn sm-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => onOpen(null)}>
-					← Alle E-Mails
-				</button>
-				<p className="sm-notice sm-notice--error">{error}</p>
+				<PageHeader crumbs={[...crumbs, { label: "Mail" }]} title="Mail bearbeiten" />
+				{error ? <p className="sm-notice sm-notice--error">{error}</p> : <p className="sm-sub">Lade …</p>}
 			</>
 		);
-	if (!state || !draft) return <p className="sm-sub">Lade …</p>;
 
 	const result = (r: MailEditorState | Failure, okText: string) => {
 		if (r.ok) {
@@ -248,7 +111,7 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 		setBusy("save");
 		setNotice(null);
 		try {
-			result(await post<MailEditorState>("mails/save", { id, anrede, content: draft, revision: state.revision }), "Gespeichert. Ab jetzt verschickt die Website diese Fassung.");
+			result(await call<MailEditorState>("mails/save", { id, anrede, content: draft, revision: state.revision }), "Gespeichert. Ab jetzt verschickt die Website diese Fassung.");
 		} catch (e) {
 			setNotice({ tone: "error", text: errorText(e) });
 		} finally {
@@ -261,7 +124,7 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 		setBusy("reset");
 		setNotice(null);
 		try {
-			result(await post<MailEditorState>("mails/reset", { id, anrede, revision: state.revision }), "Zurückgesetzt. Die Website verschickt wieder den Standardtext.");
+			result(await call<MailEditorState>("mails/reset", { id, anrede, revision: state.revision }), "Zurückgesetzt. Die Website verschickt wieder den Standardtext.");
 		} catch (e) {
 			setNotice({ tone: "error", text: errorText(e) });
 		} finally {
@@ -274,7 +137,7 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 		setBusy("restore");
 		setNotice(null);
 		try {
-			result(await post<MailEditorState>("mails/restore", { id, anrede, version, revision: state.revision }), `Version ${version} wiederhergestellt.`);
+			result(await call<MailEditorState>("mails/restore", { id, anrede, version, revision: state.revision }), `Version ${version} wiederhergestellt.`);
 		} catch (e) {
 			setNotice({ tone: "error", text: errorText(e) });
 		} finally {
@@ -284,7 +147,7 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 
 	const loadVersion = async (version: number) => {
 		if (dirty && !window.confirm("Ungespeicherte Änderungen durch diese Version ersetzen?")) return;
-		const r = await post<{ ok: true; content: MailContent }>("mails/version", { id, anrede, version });
+		const r: { ok: true; content: MailContent } | Failure = await call<{ ok: true; content: MailContent }>("mails/version", { id, anrede, version });
 		if (r.ok) {
 			setDraft(r.content);
 			setNotice({ tone: "warn", text: `Version ${version} im Editor geladen. Erst „Speichern“ macht sie aktiv.` });
@@ -295,7 +158,7 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 		setBusy("test");
 		setNotice(null);
 		try {
-			const r = await post<{ ok: true; totalMs: number; to: string }>("mails/test", { id, anrede, content: draft });
+			const r: { ok: true; totalMs: number; to: string } | Failure = await call<{ ok: true; totalMs: number; to: string }>("mails/test", { id, anrede, content: draft });
 			if (r.ok) setNotice({ tone: "ok", text: `Testmail an ${r.to} gesendet (${(r.totalMs / 1000).toFixed(1).replace(".", ",")} s). Betreff beginnt mit „[Test]“.` });
 			else {
 				setIssues(r.issues ?? []);
@@ -308,36 +171,70 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 		}
 	};
 
+	const art = artIcon(state.mail.art);
+	const menu: MenuItem[] = [
+		{ label: "Versionen", icon: "log", onSelect: () => versionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+		{ label: "Auf Standard zurücksetzen", icon: "refresh", danger: true, disabled: !state.custom || busy !== null, onSelect: () => void reset() },
+	];
 	const topIssues = issues.filter((i) => !i.at.startsWith("bloecke["));
 	const at = (f: string) => issues.filter((i) => i.at === f);
 	const vars: Variable[] = state.variablen as Variable[];
 
 	return (
 		<TargetContext.Provider value={targets}>
-			<div className="sm-head">
-				<div className="sm-stack" style={{ gap: 4 }}>
-					<button type="button" className="sm-link-btn" onClick={() => leave(null)}>
-						← Alle E-Mails
-					</button>
-					<h2>{state.mail.titel}</h2>
-					<p className="sm-sub">
-						{state.mail.beschreibung} · {EMPF_LABEL[state.mail.empfaenger] ?? state.mail.empfaenger}
-						{state.mail.anhaenge.length > 0 && <> · Anhang: {state.mail.anhaenge.join(", ")}</>}
-					</p>
-				</div>
+			<PageHeader
+				crumbs={[...crumbs, { label: state.mail.titel }]}
+				title={state.mail.titel}
+				status={<StatusChips state={state} />}
+				dirty={dirty}
+				actions={
+					<>
+						<button type="button" className="eda-btn" disabled={busy !== null || Boolean(previewNote) || !dash.setup.ready} onClick={test} title={dash.setup.ready ? "Schickt den aktuellen Stand an deine eigene Adresse" : "Erst den Versand einrichten"}>
+							<Icon name="send" size={16} />
+							{busy === "test" ? "Sendet …" : "Testmail"}
+						</button>
+						<button type="button" className="eda-btn" disabled={!dirty || busy !== null} onClick={() => (setDraft(state.content), setNotice(null))}>
+							Verwerfen
+						</button>
+						<button type="button" className="eda-btn eda-btn--primary" disabled={!dirty || busy !== null} onClick={save}>
+							{busy === "save" ? "Speichert …" : "Speichern"}
+						</button>
+						<MenuButton label="Weitere Aktionen" items={menu} />
+					</>
+				}
+			/>
+
+			<div className="sm-editor-top">
+				<p className="sm-sub" style={{ margin: 0 }}>
+					<span className="sm-art" title={art.label}>
+						<Icon name={art.icon} size={16} />
+						<span className="eda-sr">{art.label}:</span>
+					</span>
+					{state.mail.beschreibung} · {EMPF_LABEL[state.mail.empfaenger] ?? state.mail.empfaenger}
+					{state.mail.anhaenge.length > 0 && <> · Anhang: {state.mail.anhaenge.join(", ")}</>}
+				</p>
 				{state.mail.formen.length > 1 && (
-					<div className="sm-row" role="group" aria-label="Anrede">
-						{(state.mail.formen as Anrede[]).map((a) => (
-							<button key={a} type="button" className="sm-btn sm-btn--chip" aria-pressed={a === anrede} onClick={() => a !== anrede && leave({ id, anrede: a })}>
-								{ANREDE_LABEL[a]}-Form
-							</button>
-						))}
+					<div className="sm-anrede">
+						<Segmented<Anrede>
+							label="Fassung bearbeiten"
+							value={anrede}
+							options={(state.mail.formen as Anrede[]).map((a) => ({ value: a, label: ANREDE_LABEL[a], badge: a !== anrede && state.otherCustom ? "angepasst" : undefined }))}
+							onChange={(a) => a !== anrede && guard(() => go({ section: "mails", mail: { id, anrede: a } }))}
+						/>
+						<span className="sm-sub">
+							Verschickt wird: {ANREDE_LABEL[dash.settings.anrede]}
+							{isAdmin ? " · in den Einstellungen änderbar" : ""}
+						</span>
 					</div>
 				)}
 			</div>
-
-			<StatusLine state={state} dirty={dirty} />
-			{state.otherCustom && <p className="sm-sub">Hinweis: Die {anrede === "du" ? "Sie" : "Du"}-Form dieser Mail ist ebenfalls angepasst. Änderungen hier gelten nur für die {ANREDE_LABEL[anrede]}-Form.</p>}
+			{notice && (
+				<p className={`sm-notice sm-notice--${notice.tone}`} role="status">
+					{notice.text}
+				</p>
+			)}
+			{state.status.problem && <p className="sm-notice sm-notice--error">Diese Fassung passt nicht mehr zur Vorlage, deshalb geht der Standardtext raus: {state.status.problem}</p>}
+			{state.otherCustom && <p className="sm-sub">Die {anrede === "du" ? "Sie" : "Du"}-Fassung dieser Mail ist ebenfalls angepasst. Änderungen hier gelten nur für die {ANREDE_LABEL[anrede]}-Fassung.</p>}
 
 			<div className="sm-editor">
 				<div className="sm-stack sm-editor-main">
@@ -374,53 +271,21 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 
 					<BlockList blocks={draft.bloecke} onChange={(bloecke: Block[]) => setDraft({ ...draft, bloecke })} issues={issues} vars={vars} required={state.bausteine} types={state.editorTypes as never} />
 
-					<div className="sm-card sm-actions">
-						{notice && <p className={`sm-notice sm-notice--${notice.tone}`}>{notice.text}</p>}
-						<div className="sm-row">
-							<button type="button" className="sm-btn sm-btn--primary" disabled={!dirty || busy !== null} onClick={save}>
-								{busy === "save" ? "Speichere …" : "Speichern"}
-							</button>
-							<button type="button" className="sm-btn" disabled={!dirty || busy !== null} onClick={() => setDraft(state.content)}>
-								Änderungen verwerfen
-							</button>
-							<button type="button" className="sm-btn" disabled={busy !== null || Boolean(previewNote)} onClick={test} title="Schickt den aktuellen Stand an deine eigene Adresse">
-								{busy === "test" ? "Sende …" : "Testmail an mich"}
-							</button>
-							<span style={{ flex: 1 }} />
-							{state.custom && (
-								<button type="button" className="sm-btn sm-btn--danger" disabled={busy !== null} onClick={reset}>
-									Auf Standard zurücksetzen
-								</button>
-							)}
-						</div>
-						{!same(draft, state.standard) && !state.custom && <p className="sm-sub">Beim Speichern entsteht eine eigene Fassung. Der Standardtext bleibt erhalten und lässt sich jederzeit zurückholen.</p>}
-					</div>
+					{!same(draft, state.standard) && !state.custom && <p className="sm-sub">Beim Speichern entsteht eine eigene Fassung. Der Standardtext bleibt erhalten und lässt sich jederzeit zurückholen.</p>}
 
-					<Versions state={state} busy={busy !== null} onLoad={loadVersion} onRestore={restore} />
+					<div ref={versionsRef} style={{ scrollMarginTop: 120 }}>
+						<Versions state={state} busy={busy !== null} onLoad={loadVersion} onRestore={restore} />
+					</div>
 				</div>
 
 				<div className="sm-stack sm-editor-side">
 					<div className="sm-card sm-preview">
 						<div className="sm-between">
-							<div className="sm-row" role="tablist" aria-label="Vorschau">
-								<button type="button" role="tab" className="sm-btn sm-btn--chip" aria-pressed={tab === "html"} aria-selected={tab === "html"} onClick={() => setTab("html")}>
-									Vorschau
-								</button>
-								<button type="button" role="tab" className="sm-btn sm-btn--chip" aria-pressed={tab === "text"} aria-selected={tab === "text"} onClick={() => setTab("text")}>
-									Textfassung
-								</button>
-							</div>
+							<Segmented<"html" | "text"> size="sm" label="Ansicht der Vorschau" value={tab} options={[{ value: "html", label: "Vorschau" }, { value: "text", label: "Textfassung" }]} onChange={setTab} />
 							{tab === "html" && (
 								<div className="sm-row">
-									<button type="button" className="sm-btn sm-btn--chip" aria-pressed={width === "desktop"} onClick={() => setWidth("desktop")}>
-										Desktop
-									</button>
-									<button type="button" className="sm-btn sm-btn--chip" aria-pressed={width === "mobile"} onClick={() => setWidth("mobile")}>
-										Handy
-									</button>
-									<button type="button" className="sm-btn sm-btn--chip" aria-pressed={scheme === "dark"} onClick={() => setScheme(scheme === "dark" ? "light" : "dark")} title="Dunkelmodus der Mailprogramme">
-										Dunkel
-									</button>
+									<Segmented<"desktop" | "mobile"> size="sm" label="Breite" value={width} options={[{ value: "desktop", label: "Desktop" }, { value: "mobile", label: "Handy" }]} onChange={setWidth} />
+									<Segmented<"light" | "dark"> size="sm" label="Farbschema der Mailprogramme" value={scheme} options={[{ value: "light", label: "Hell" }, { value: "dark", label: "Dunkel" }]} onChange={setScheme} />
 								</div>
 							)}
 						</div>
@@ -442,56 +307,39 @@ function Editor({ id, anrede, onOpen }: { id: string; anrede: Anrede; onOpen: (s
 	);
 }
 
-function StatusLine({ state, dirty }: { state: MailEditorState; dirty: boolean }) {
+function StatusChips({ state }: { state: MailEditorState }) {
 	const s = state.status;
 	return (
-		<div className="sm-row">
+		<>
 			{state.custom ? (
-				<span className="sm-badge sm-badge--ok">
-					Eigene Fassung, Version {state.custom.version} · {dateTime(state.custom.updatedAt)}
-					{state.custom.updatedBy ? ` · ${state.custom.updatedBy}` : ""}
+				<span title={`Version ${state.custom.version} · ${dateTime(state.custom.updatedAt)}${state.custom.updatedBy ? ` · ${state.custom.updatedBy}` : ""}`}>
+					<Chip tone="info">angepasst · Version {state.custom.version}</Chip>
 				</span>
 			) : (
-				<span className="sm-badge">Standardtext</span>
+				<Chip>Standardtext</Chip>
 			)}
-			{s.outdated && !s.problem && <span className="sm-badge sm-badge--warn">Die Vorlage wurde aktualisiert (jetzt {state.mail.version}); deine Fassung passt weiter.</span>}
-			{s.problem && <span className="sm-badge sm-badge--error">Passt nicht mehr zur Vorlage, es geht der Standardtext raus: {s.problem}</span>}
-			{dirty && <span className="sm-badge sm-badge--warn">Ungespeicherte Änderungen</span>}
-		</div>
+			{s.outdated && !s.problem && (
+				<span title={`Die Vorlage wurde aktualisiert (jetzt ${state.mail.version}); deine Fassung passt weiter.`}>
+					<Chip tone="warn">Vorlage neu</Chip>
+				</span>
+			)}
+			{s.problem && (
+				<span title={`Passt nicht mehr zur Vorlage, es geht der Standardtext raus: ${s.problem}`}>
+					<Chip tone="error">Fehler</Chip>
+				</span>
+			)}
+		</>
 	);
 }
 
 function Placeholders({ vars, undt, onInsert }: { vars: Variable[]; undt: { name: string; beispiel: string }[]; onInsert: (name: string) => void }) {
 	const [q, setQ] = React.useState("");
-	const match = (s: string) => !q || s.toLowerCase().includes(q.toLowerCase());
-	const insertable = vars.filter((v) => v.kind !== "items" && v.kind !== "textlist");
 	return (
 		<div className="sm-card">
 			<h3>Platzhalter</h3>
-			<p className="sm-sub">In ein Feld klicken, dann hier einen Platzhalter wählen. Beim Versand steht dort der echte Wert.</p>
+			<p className="sm-sub">In ein Feld klicken, dann hier einen Platzhalter wählen, oder ihn kopieren. Beim Versand steht dort der echte Wert.</p>
 			<input className="sm-input" type="search" placeholder="Filtern" aria-label="Platzhalter filtern" value={q} onChange={(e) => setQ(e.target.value)} />
-			<div className="sm-ph-list">
-				{insertable
-					.filter((v) => match(`${v.name} ${v.beschreibung}`))
-					.map((v) => (
-						<button key={v.name} type="button" className="sm-ph-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert(v.name)} title={`Beispiel: ${String(v.beispiel ?? "")}`}>
-							<span className="sm-ph">{v.name}</span>
-							<span className="sm-sub">
-								{v.beschreibung}
-								{v.optional ? " (kann fehlen)" : ""}
-							</span>
-						</button>
-					))}
-				{undt.filter((u) => match(u.name)).length > 0 && <p className="sm-sub" style={{ marginTop: 8 }}>Firmendaten</p>}
-				{undt
-					.filter((u) => match(u.name))
-					.map((u) => (
-						<button key={u.name} type="button" className="sm-ph-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onInsert(u.name)}>
-							<span className="sm-ph">{u.name}</span>
-							<span className="sm-sub">{u.beispiel}</span>
-						</button>
-					))}
-			</div>
+			<PlaceholderRows vars={vars} undt={undt} onInsert={onInsert} filter={q} />
 		</div>
 	);
 }

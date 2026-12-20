@@ -1,22 +1,14 @@
 /**
- * Seite „Geplant / Versendet“ (ab 0.3.0): Produktmails in der Warteschlange.
+ * Bereich „Geplant“ (ab 0.3.0, im Rahmen ab 0.4.0): Produktmails in der Warteschlange.
  *
  * Redakteur:innen sehen Status, Produkt, Mail und Zeitpunkt (ohne Adressen) und können geplante Mails abbrechen.
  * Admins sehen zusätzlich die Empfängeradresse und pflegen die Widerspruchsliste (Werbung).
  */
-import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import * as React from "react";
-import { PLUGIN_ID } from "../meta";
 import type { QueueStatus } from "../queue/store";
-import { ADMIN_CSS } from "./styles";
-
-const API = `/_emdash/api/plugins/${PLUGIN_ID}`;
-type Failure = { ok: false; error: string; message?: string };
-
-async function post<T>(route: string, body: unknown = {}): Promise<T | Failure> {
-	const res = await apiFetch(`${API}/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-	return parseApiResponse<T | Failure>(res, "Anfrage fehlgeschlagen");
-}
+import { EMAIL_RE, errorText, post } from "./api";
+import { rootCrumb, sendStatus, type SectionProps } from "./sections/types";
+import { Icon, LabeledField, PageHeader, SectionHead } from "./ui";
 
 interface Item {
 	key: string;
@@ -62,7 +54,7 @@ const STATUS_TONE: Partial<Record<QueueStatus, string>> = { versendet: "ok", gep
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–");
 
-export function QueuePage() {
+export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 	const [status, setStatus] = React.useState<QueueStatus | "">("");
 	const [data, setData] = React.useState<ListResponse | null>(null);
 	const [more, setMore] = React.useState<Item[]>([]);
@@ -72,7 +64,7 @@ export function QueuePage() {
 	const load = React.useCallback(() => {
 		post<ListResponse>("mails/queue", { status: status || undefined })
 			.then((r) => (r.ok ? (setData(r), setMore([]), setError(null)) : setError(r.message ?? r.error)))
-			.catch((e) => setError(e instanceof Error ? e.message : String(e)));
+			.catch((e) => setError(errorText(e)));
 	}, [status]);
 	React.useEffect(load, [load]);
 
@@ -87,25 +79,35 @@ export function QueuePage() {
 		const r = await post<{ ok: true }>("mails/queue-cancel", { key: item.key });
 		setNote(r.ok ? { tone: "ok", text: "Abgebrochen." } : { tone: "error", text: r.message ?? r.error });
 		load();
+		void reloadDash();
 	};
 
 	const retry = async (item: Item) => {
 		const r = await post<{ ok: true }>("mails/queue-retry", { key: item.key });
 		setNote(r.ok ? { tone: "ok", text: "Erneut eingeplant. Der nächste Lauf (spätestens in 5 Minuten) prüft die Mail neu." } : { tone: "error", text: r.message ?? r.error });
 		load();
+		void reloadDash();
 	};
 	const items = [...(data?.items ?? []), ...more];
 	return (
-		<div className="sm">
-			<style>{ADMIN_CSS}</style>
+		<>
+			<PageHeader
+				crumbs={[rootCrumb(go), { label: "Geplant" }]}
+				title="Geplant"
+				status={sendStatus(dash)}
+				actions={
+					<button type="button" className="eda-btn" onClick={() => (load(), void reloadDash())}>
+						<Icon name="refresh" size={16} />
+						Aktualisieren
+					</button>
+				}
+			/>
+			<SectionHead title="Geplant" intro={intro} />
 			<div className="sm-card">
-				<div>
-					<h2>Geplant / Versendet</h2>
-					<p className="sm-sub">
-						Eigene Mails der Produkte. Sie werden alle 5 Minuten verschickt, sobald sie fällig sind. Vor dem Senden gelten immer die aktuellen Texte am Produkt; Empfängeradressen
-						werden 90 Tage nach dem Versand gelöscht.
-					</p>
-				</div>
+				<p className="sm-sub">
+					Sie werden alle 5 Minuten verschickt, sobald sie fällig sind. Vor dem Senden gelten immer die aktuellen Texte am Produkt; Empfängeradressen werden 90 Tage nach dem Versand
+					gelöscht.
+				</p>
 				{error && <p className="sm-notice sm-notice--error">{error}</p>}
 				{data && (
 					<div className="sm-row" role="group" aria-label="Status">
@@ -179,48 +181,97 @@ export function QueuePage() {
 				)}
 			</div>
 			{data?.isAdmin && <OptoutCard />}
-		</div>
+		</>
 	);
 }
 
 function OptoutCard() {
 	const [state, setState] = React.useState<{ count: number } | null>(null);
 	const [address, setAddress] = React.useState("");
+	/** Ergebnis der letzten Prüfung für genau diese Adresse */
+	const [checked, setChecked] = React.useState<{ address: string; listed: boolean } | null>(null);
 	const [note, setNote] = React.useState<{ tone: string; text: string } | null>(null);
+	const [busy, setBusy] = React.useState(false);
 	const load = () => {
 		post<{ ok: true; count: number }>("admin/optout").then((r) => r.ok && setState(r));
 	};
 	React.useEffect(load, []);
+	const valid = EMAIL_RE.test(address.trim());
 	const act = async (action: "check" | "add" | "remove") => {
-		const r = await post<{ ok: true; listed: boolean; changed?: boolean }>("admin/optout-change", { address, action });
-		if (!r.ok) return setNote({ tone: "error", text: r.message ?? r.error });
-		if (action === "check") setNote({ tone: "ok", text: r.listed ? "Diese Adresse hat der Werbung widersprochen." : "Kein Widerspruch für diese Adresse." });
-		else if (action === "add") setNote({ tone: "ok", text: r.changed ? "Eingetragen: Diese Adresse bekommt keine Werbung mehr." : "War schon eingetragen." });
-		else setNote({ tone: "ok", text: r.changed ? "Entfernt. Nur tun, wenn die Person ausdrücklich wieder Werbung möchte." : "War nicht eingetragen." });
-		load();
+		setBusy(true);
+		try {
+			const r = await post<{ ok: true; listed: boolean; changed?: boolean }>("admin/optout-change", { address, action });
+			if (!r.ok) return setNote({ tone: "error", text: r.message ?? r.error });
+			setChecked({ address, listed: r.listed });
+			if (action === "check") setNote({ tone: r.listed ? "warn" : "ok", text: r.listed ? "Diese Adresse hat der Werbung widersprochen." : "Kein Widerspruch für diese Adresse." });
+			else if (action === "add") setNote({ tone: "ok", text: r.changed ? "Eingetragen: Diese Adresse bekommt keine Werbung mehr." : "War schon eingetragen." });
+			else setNote({ tone: "ok", text: r.changed ? "Entfernt. Nur tun, wenn die Person ausdrücklich wieder Werbung möchte." : "War nicht eingetragen." });
+			load();
+		} catch (e) {
+			setNote({ tone: "error", text: errorText(e) });
+		} finally {
+			setBusy(false);
+		}
 	};
+	const listed = checked?.address === address && checked.listed;
 	return (
 		<div className="sm-card">
 			<div>
-				<h2>Widerspruch gegen Werbung</h2>
+				<h3>Widerspruch gegen Werbung</h3>
 				<p className="sm-sub">
 					{state ? `${state.count} ${state.count === 1 ? "Adresse" : "Adressen"}` : "…"} auf der Liste. Gespeichert wird nur ein Prüfwert der Adresse, nicht die Adresse selbst. Einträge
 					kommen über den Abmeldelink in Werbe-Mails oder von hier (z. B. nach einem Widerspruch per Mail).
 				</p>
 			</div>
-			<div className="sm-row">
-				<input type="email" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="name@example.com" aria-label="E-Mail-Adresse" style={{ minWidth: 260 }} />
-				<button type="button" className="sm-btn sm-btn--sm" disabled={!address} onClick={() => act("check")}>
-					Prüfen
-				</button>
-				<button type="button" className="sm-btn sm-btn--sm" disabled={!address} onClick={() => act("add")}>
-					Eintragen
-				</button>
-				<button type="button" className="sm-btn sm-btn--sm sm-btn--danger" disabled={!address} onClick={() => act("remove")}>
-					Entfernen
-				</button>
-			</div>
-			{note && <p className={`sm-notice sm-notice--${note.tone}`}>{note.text}</p>}
+			<form
+				onSubmit={(e) => {
+					e.preventDefault();
+					if (valid) void act("check");
+				}}
+				noValidate
+			>
+				<LabeledField
+					label="E-Mail-Adresse"
+					hint="Erst prüfen; „Entfernen“ erscheint nur, wenn die Adresse auf der Liste steht."
+					actions={
+						<>
+							<button type="submit" className="eda-btn" disabled={!valid || busy}>
+								Prüfen
+							</button>
+							<button type="button" className="eda-btn" disabled={!valid || busy || listed} onClick={() => void act("add")}>
+								Adresse eintragen
+							</button>
+							{listed && (
+								<button type="button" className="eda-btn eda-btn--danger" disabled={busy} onClick={() => confirm("Widerspruch wirklich entfernen? Die Adresse bekommt danach wieder Werbung.") && void act("remove")}>
+									<Icon name="trash" size={16} />
+									Entfernen
+								</button>
+							)}
+						</>
+					}
+				>
+					{(id, desc) => (
+						<input
+							id={id}
+							aria-describedby={desc}
+							className="sm-input"
+							type="email"
+							autoComplete="off"
+							value={address}
+							onChange={(e) => {
+								setAddress(e.target.value);
+								setNote(null);
+							}}
+							placeholder="name@example.com"
+						/>
+					)}
+				</LabeledField>
+			</form>
+			{note && (
+				<p className={`sm-notice sm-notice--${note.tone}`} role="status">
+					{note.text}
+				</p>
+			)}
 		</div>
 	);
 }
