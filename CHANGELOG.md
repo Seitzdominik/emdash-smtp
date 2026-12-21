@@ -15,6 +15,15 @@ Schlüsselwechsel wie in EmDash (Sicherheitsprüfung SE-1), mit emdash-secrets 0
 - EINBAU: Ablauf für den Schlüsselwechsel statt „nie wechseln“.
 - Abhängigkeit `emdash-secrets` vorerst auf den Commit von 0.2.0 (Tag folgt).
 
+Navigation im Admin:
+
+- Ein Klick auf den **aktiven Bereich** führt zu seiner Übersicht: aus einer offenen Vorlage zurück zur Liste, bei
+  gesetzter Suche oder Filtern zur ganzen Liste. Steht man schon dort, lädt nichts neu.
+- **„E-Mails“ in der Seitenleiste von EmDash** öffnet das Dashboard, auch wenn die Seite schon offen ist.
+- Bei ungespeicherten Änderungen kommt in beiden Fällen die Rückfrage.
+- Rahmen `src/admin/ui/shell.tsx` ist jetzt die gemeinsame Fassung mit emdash-commerce und emdash-forms:
+  `onNavigate(id, { discarded })` kommt auch für den aktiven Bereich.
+
 ## 0.5.6 (2026-12-20) – Sicherheit
 
 Behebt einen Fehler, über den Redakteur:innen Einmal-Links (z. B. den Anmeldelink eines Admins) an einen fremden

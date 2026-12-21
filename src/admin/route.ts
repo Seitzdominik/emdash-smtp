@@ -78,6 +78,15 @@ export function buildHash(r: Route): string {
 	return r.section === "dashboard" ? "" : `bereich=${r.section}`;
 }
 
+/**
+ * Steht die Seite schon auf der Übersicht des Bereichs, also ohne offene Mail, Gruppe, Suche und Filter? Suche und
+ * Filter der Listen stehen nur im Hash (ui/toolbar.tsx), nicht in der Route.
+ */
+export function isOverview(r: Route, hash: string): boolean {
+	if (buildHash(r) !== buildHash({ section: r.section })) return false;
+	return [...new URLSearchParams(hash.replace(/^#/, "")).keys()].every((k) => k === "bereich");
+}
+
 /** Route auf das beschränken, was jemand sehen darf */
 export function allowedRoute(r: Route, isAdmin: boolean): Route {
 	return visibleSections(isAdmin).includes(r.section) ? r : { section: "dashboard" };

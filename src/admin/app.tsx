@@ -6,10 +6,10 @@
 import * as React from "react";
 import type { DashboardState } from "../plugin";
 import { post, errorText } from "./api";
-import { allowedRoute, buildHash, NAV, parseHash, visibleSections, type Route, type Section } from "./route";
+import { allowedRoute, buildHash, isOverview, NAV, parseHash, visibleSections, type Route, type Section } from "./route";
 import { ADMIN_CSS } from "./styles";
 import { EDITOR_CSS } from "./editor/styles";
-import { AdminShell, UI_CSS, type NavItem } from "./ui";
+import { AdminShell, UI_CSS, type NavigateInfo, type NavItem } from "./ui";
 import { DashboardSection } from "./sections/dashboard";
 import { MailListSection } from "./sections/mails";
 import { Editor } from "./editor/page";
@@ -65,6 +65,9 @@ export function MailApp({ start }: { start: Section }) {
 		window.scrollTo?.({ top: 0 });
 	}, []);
 
+	/** Zählt hoch, wenn ein Klick auf den aktiven Bereich ihn frisch öffnet (Entwürfe, Suche und Filter sind dann weg) */
+	const [visit, setVisit] = React.useState(0);
+
 	const css = <style>{ADMIN_CSS + EDITOR_CSS + UI_CSS + APP_CSS}</style>;
 	if (error)
 		return (
@@ -91,18 +94,27 @@ export function MailApp({ start }: { start: Section }) {
 		bottom: n.bottom,
 		badge: n.id === "geplant" ? dash.queue.fehlgeschlagen + dash.queue.pruefen || undefined : undefined,
 	}));
+	const toOverview = (id: Section, { discarded }: NavigateInfo) => {
+		if (id === current.section) {
+			if (isOverview(current, window.location.hash) && !discarded) return;
+			setVisit((v) => v + 1);
+		}
+		go({ section: id });
+	};
 	const props: SectionProps = { go, isAdmin, dash, reloadDash, intro: NAV.find((n) => n.id === current.section)!.intro };
 
 	return (
 		<div className="sm sm-app eda">
 			{css}
-			<AdminShell items={items} active={current.section} navLabel="Bereiche der E-Mails" onNavigate={(id) => go({ section: id })}>
+			<AdminShell items={items} active={current.section} navLabel="Bereiche der E-Mails" onNavigate={toOverview}>
+				<React.Fragment key={visit}>
 				{current.section === "dashboard" && <DashboardSection {...props} />}
 				{current.section === "mails" && (current.mail ? <Editor key={`${current.mail.id}:${current.mail.anrede}`} id={current.mail.id} anrede={current.mail.anrede} {...props} /> : <MailListSection key={current.gruppe ?? ""} gruppe={current.gruppe} {...props} />)}
 				{current.section === "geplant" && <QueueSection {...props} />}
 				{current.section === "versand" && <VersandSection {...props} />}
 				{current.section === "protokoll" && <ProtokollSection {...props} />}
 				{current.section === "einstellungen" && <EinstellungenSection {...props} />}
+				</React.Fragment>
 			</AdminShell>
 		</div>
 	);

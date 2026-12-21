@@ -4,7 +4,7 @@
 export { Icon, isIconName, type IconName } from "./icons";
 export { Button, buttonClass, BUTTON_VARIANTS, type ButtonProps, type ButtonVariant, type LinkButtonProps } from "./button";
 export { CopyButton, IconPicker, LabeledField, MenuButton, Popover, SaveStatus, Segmented, Toolbar, type MenuItem, type PickItem, type ToolbarButton } from "./controls";
-export { AdminShell, Chip, DISCARD_QUESTION, PageHeader, SectionHead, splitHeaderActions, useGuard, type ChipTone, type Crumb, type HeaderAction, type NavItem } from "./shell";
+export { AdminShell, Chip, DISCARD_QUESTION, PageHeader, SectionHead, splitHeaderActions, useGuard, type ChipTone, type Crumb, type HeaderAction, type NavigateInfo, type NavItem } from "./shell";
 export { Card, MainAside } from "./layout";
 export { InfoButton } from "./info";
 export { ConfirmDialog, confirmRunner, confirmWordMatches, useConfirm, type ConfirmDialogProps, type ConfirmOptions } from "./confirm";

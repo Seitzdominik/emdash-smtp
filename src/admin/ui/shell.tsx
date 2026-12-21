@@ -1,9 +1,13 @@
+// Gemeinsame Fassung für emdash-smtp, emdash-commerce und emdash-forms. Gepflegt wird sie hier (Mail-Pilot), die anderen kopieren sie. Stand: emdash-commerce 27cef52.
 /**
  * Seitenrahmen für alle EmDash-Plugins (UI-Leitfaden §2): Kopfzeile über die ganze Breite, linke Navigation mit
  * Icons (Dashboard zuerst, Trennlinie, Einstellungen ganz unten), Inhalt rechts.
  *
  * Der jeweilige Bereich füllt die Kopfzeile selbst mit <PageHeader> (Breadcrumb, Titel, Status, Speicherstatus,
  * Aktionen). Ungespeicherte Änderungen meldet er mit `dirty`; der Rahmen fragt dann vor dem Wechsel nach.
+ *
+ * Ein Klick auf einen Eintrag führt immer zur Übersicht des Bereichs, auch beim aktiven (dort aus einem Detail
+ * heraus). Der Eintrag des Plugins in der Seitenleiste von EmDash führt zum ersten Bereich (Dashboard).
  */
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -28,19 +32,51 @@ interface ShellCtx {
 	right: HTMLElement | null;
 	setDirty(d: boolean): void;
 	/** Wechsel mit Nachfrage (Dialog) bei ungespeicherten Änderungen */
-	guard(go: () => void): void;
+	guard(go: () => void, stay?: () => void): void;
 }
 
 const Ctx = React.createContext<ShellCtx>({ left: null, right: null, setDirty: () => {}, guard: (go) => go() });
 
 export const DISCARD_QUESTION = "Ungespeicherte Änderungen verwerfen?";
 
+/** `discarded`: Die Person hat gerade ungespeicherte Änderungen verworfen; der Bereich muss sie auch vergessen */
+export interface NavigateInfo {
+	discarded: boolean;
+}
+
+interface LinkLike {
+	origin: string;
+	pathname: string;
+	search: string;
+	hash: string;
+	target?: string;
+}
+
+interface ClickLike {
+	button: number;
+	metaKey: boolean;
+	ctrlKey: boolean;
+	shiftKey: boolean;
+	altKey: boolean;
+	defaultPrevented: boolean;
+}
+
+/**
+ * Einfacher Klick auf einen Link zur eigenen Seite ohne Bereich, also auf den Eintrag des Plugins in der Seitenleiste
+ * von EmDash. Dessen Router wechselt dann nur die Adresse (pushState, kein hashchange), die Ansicht bliebe stehen.
+ */
+export function isHomeClick(e: ClickLike, link: LinkLike, here: Pick<LinkLike, "origin" | "pathname">): boolean {
+	const path = (p: string) => p.replace(/\/$/, "");
+	if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return false;
+	return link.origin === here.origin && path(link.pathname) === path(here.pathname) && !link.search && !link.hash && (!link.target || link.target === "_self");
+}
+
 /** Nachfrage vor dem Verlassen eines Bereichs mit ungespeicherten Änderungen */
 export function useGuard() {
 	return React.useContext(Ctx).guard;
 }
 
-export function AdminShell<T extends string>(props: { items: NavItem<T>[]; active: T; onNavigate: (id: T) => void; navLabel: string; children: React.ReactNode }) {
+export function AdminShell<T extends string>(props: { items: NavItem<T>[]; active: T; onNavigate: (id: T, info: NavigateInfo) => void; navLabel: string; children: React.ReactNode }) {
 	const [left, setLeft] = React.useState<HTMLElement | null>(null);
 	const [right, setRight] = React.useState<HTMLElement | null>(null);
 	const dirty = React.useRef(false);
@@ -61,20 +97,50 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 			left,
 			right,
 			setDirty: (d) => void (dirty.current = d),
-			guard: (go) => {
+			guard: (go, stay) => {
 				const leave = () => {
 					dirty.current = false;
 					go();
 				};
 				if (!dirty.current) return leave();
-				void ask({ title: DISCARD_QUESTION, text: "Die Änderungen auf dieser Seite sind noch nicht gespeichert.", confirmLabel: "Verwerfen", cancelLabel: "Weiter bearbeiten", tone: "danger" }).then((ok) => ok && leave());
+				void ask({ title: DISCARD_QUESTION, text: "Die Änderungen auf dieser Seite sind noch nicht gespeichert.", confirmLabel: "Verwerfen", cancelLabel: "Weiter bearbeiten", tone: "danger" }).then((ok) => (ok ? leave() : stay?.()));
 			},
 		}),
 		[left, right, ask],
 	);
 
+	const navigate = (id: T, stay?: () => void) => {
+		const discarded = dirty.current;
+		ctx.guard(() => props.onNavigate(id, { discarded }), stay);
+	};
+	const goHome = React.useRef<(stay?: () => void) => void>(() => {});
+	goHome.current = (stay) => props.items[0] && navigate(props.items[0].id, stay);
+
+	React.useEffect(() => {
+		const click = (e: MouseEvent) => {
+			const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+			if (!a || !isHomeClick(e, a, window.location)) return;
+			// Der Link von EmDash tut bei defaultPrevented nichts; der Bereich setzt die Adresse selbst
+			e.preventDefault();
+			goHome.current();
+		};
+		document.addEventListener("click", click, true);
+		// Derselbe Wechsel ohne Link, z. B. aus der Befehlspalette von EmDash (Browser mit Navigation API)
+		const api = (window as { navigation?: EventTarget }).navigation;
+		const path = window.location.pathname;
+		const moved = (e: Event) => {
+			if ((e as Event & { navigationType?: string }).navigationType !== "push" || window.location.pathname !== path || window.location.hash) return;
+			goHome.current(() => window.history.back());
+		};
+		api?.addEventListener("currententrychange", moved);
+		return () => {
+			document.removeEventListener("click", click, true);
+			api?.removeEventListener("currententrychange", moved);
+		};
+	}, []);
+
 	const navButton = (t: NavItem<T>) => (
-		<button key={t.id} type="button" aria-current={props.active === t.id ? "page" : undefined} onClick={() => props.active !== t.id && ctx.guard(() => props.onNavigate(t.id))}>
+		<button key={t.id} type="button" aria-current={props.active === t.id ? "page" : undefined} onClick={() => navigate(t.id)}>
 			<Icon name={t.icon} />
 			<span>{t.label}</span>
 			{t.badge ? (
