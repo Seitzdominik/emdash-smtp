@@ -11,7 +11,7 @@ Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse und Forms:
 - **Rechte Spalte** (`MainAside`) klebt auf derselben Höhe wie das Bereichsmenü links.
 - **Fokus unter der Kopfzeile**: Felder und Knöpfe, die per Tastatur oder Skript den Fokus bekommen, und angesprungene
   Gruppen verschwinden nicht mehr hinter der festen Kopfzeile. Der Rahmen (`AdminShell`) misst ihre Höhe
-  (`--eda-head-h`), weil sie am Handy umbricht.
+  (`--eda-head-h`), weil sie am Handy umbricht. Bei Eingabefeldern bleibt auch der Feldname darüber sichtbar.
 
 Mail-Admin:
 

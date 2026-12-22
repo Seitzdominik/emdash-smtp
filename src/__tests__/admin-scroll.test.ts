@@ -85,6 +85,9 @@ describe("Fokus unter der festen Kopfzeile", () => {
 		measure();
 		expect(document.querySelector<HTMLElement>(".eda-shell")!.style.getPropertyValue("--eda-head-h")).toBe("185px");
 		expect(UI_CSS).toMatch(/\.eda-group,\.eda-main :is\([^)]*input[^)]*\)\{scroll-margin-top:calc\(var\(--eda-head-h,84px\) \+ 12px\)\}/);
+		// Eingabefelder nach der allgemeinen Regel (gleiches Gewicht): Platz für den Feldnamen darüber
+		const fields = UI_CSS.indexOf(".eda-main :is(input,select,textarea,[contenteditable]){scroll-margin-top:calc(var(--eda-head-h,84px) + 48px)}");
+		expect(fields).toBeGreaterThan(UI_CSS.indexOf(".eda-group,.eda-main :is("));
 	});
 });
 

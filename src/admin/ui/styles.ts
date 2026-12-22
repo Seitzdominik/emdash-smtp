@@ -94,6 +94,8 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-group{display:flex;flex-direction:column;gap:8px}
 /* Fokussierte Felder und angesprungene Gruppen halten unter der festen Kopfzeile; ihre Höhe misst der Rahmen */
 .eda-group,.eda-main :is(a,button,input,select,textarea,summary,[tabindex],[contenteditable]){scroll-margin-top:calc(var(--eda-head-h,84px) + 12px)}
+/* Eingabefelder: mehr Abstand, damit der Feldname darüber (am Handy bis zu zwei Zeilen) mit sichtbar ist */
+.eda-main :is(input,select,textarea,[contenteditable]){scroll-margin-top:calc(var(--eda-head-h,84px) + 48px)}
 .eda-group:focus{outline:none}
 .eda-group__title{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:0 16px 2px;font-size:13px;font-weight:600;color:var(--eda-sub);text-transform:uppercase;letter-spacing:.04em}
 .eda-group__count{font-weight:500;text-transform:none;letter-spacing:0}
