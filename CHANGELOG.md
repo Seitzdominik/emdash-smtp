@@ -5,8 +5,8 @@
 Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse und Forms:
 
 - **Listenzeile** (`ListRow`): `eyebrow` ist jetzt einfache graue Schrift direkt über dem Titel statt einer eigenen
-  Zeile mit Abstand, und gehört zum Namen des Links. Neu: `hints` (Hinweise unter dem Titel mit gelbem, rotem oder
-  grauem Punkt), `image` (Bild statt Symbol) und `iconSize="lg"` (48 px). Zeilen ohne diese Angaben sehen aus wie bisher.
+  Zeile mit Abstand, und gehört zum Namen des Links. Neu: `hints` (Hinweise unter dem Titel mit gelbem, rotem,
+  grünem oder grauem Punkt), `image` (Bild statt Symbol) und `iconSize="lg"` (48 px). Zeilen ohne diese Angaben sehen aus wie bisher.
 - **Etiketten** (`Chip`), aktive Filter, gedrückte Knöpfe und Link-Knöpfe sind in Hell und Dunkel besser lesbar (Kontrast mindestens 4,5:1).
 - **Rechte Spalte** (`MainAside`) klebt auf derselben Höhe wie das Bereichsmenü links.
 

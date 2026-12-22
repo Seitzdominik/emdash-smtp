@@ -139,6 +139,7 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-row__hint{position:relative;min-width:0;padding-left:12px}
 .eda-row__hint::before{content:"";position:absolute;left:0;top:calc(.7em - 3.5px);width:7px;height:7px;border-radius:50%;background:var(--eda-warn)}
 .eda-row__hint--error::before{background:var(--eda-danger)}
+.eda-row__hint--ok::before{background:var(--eda-ok)}
 .eda-row__hint--neutral::before{background:var(--eda-sub)}
 .eda-row--lg{padding-block:8px}
 .eda-row__icon--lg{width:48px;height:48px}

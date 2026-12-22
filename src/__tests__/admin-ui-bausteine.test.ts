@@ -531,14 +531,16 @@ describe("Feld mit Info-Knopf und Zeile mit Eyebrow (0.5.4)", () => {
 					end: "open",
 					actionLabel: "öffnen",
 					eyebrow: "Ware · 7 %",
-					hints: [{ tone: "error", text: "Preis fehlt" }, { tone: "warn", text: "Leistungsart fehlt" }, { tone: "neutral", text: "Verkauf aus" }],
+					hints: [{ tone: "error", text: "Preis fehlt" }, { tone: "warn", text: "Leistungsart fehlt" }, { tone: "neutral", text: "Verkauf aus" }, { tone: "ok", text: "Bezahlt" }],
 				}),
 			),
 		);
 		const link = host.querySelector("li > a.eda-row")!;
 		expect([...link.querySelector(".eda-row__text")!.children].map((c) => c.className || c.tagName)).toEqual(["eda-row__eyebrow", "STRONG", "eda-row__sub", "eda-row__hints", "eda-sr"]);
-		expect(link.textContent).toBe("Ware · 7 %, Grundkurs29,00 €, Fehler: Preis fehlt, Hinweis: Leistungsart fehlt, Verkauf aus: öffnen");
-		expect([...link.querySelectorAll(".eda-row__hint")].map((c) => c.className)).toEqual(["eda-row__hint eda-row__hint--error", "eda-row__hint eda-row__hint--warn", "eda-row__hint eda-row__hint--neutral"]);
+		expect(link.textContent).toBe("Ware · 7 %, Grundkurs29,00 €, Fehler: Preis fehlt, Hinweis: Leistungsart fehlt, Verkauf aus, Bezahlt: öffnen");
+		expect([...link.querySelectorAll(".eda-row__hint")].map((c) => c.className)).toEqual(["eda-row__hint eda-row__hint--error", "eda-row__hint eda-row__hint--warn", "eda-row__hint eda-row__hint--neutral", "eda-row__hint eda-row__hint--ok"]);
+		// jeder Ton hat seine Punktfarbe; warn ist die Grundregel
+		for (const [tone, color] of [["error", "danger"], ["ok", "ok"], ["neutral", "sub"]]) expect(UI_CSS).toContain(`.eda-row__hint--${tone}::before{background:var(--eda-${color})}`);
 		// einfache Schrift im Fluss, nicht mehr absolut gesetzt
 		expect(UI_CSS).toMatch(/\.eda-row__eyebrow\{font-size:12px;line-height:1\.3;color:var\(--eda-sub\);/);
 		expect(UI_CSS).not.toContain("eda-row--eyebrow");

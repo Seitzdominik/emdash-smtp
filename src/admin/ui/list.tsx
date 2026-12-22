@@ -151,15 +151,16 @@ export function ListCard({ columns, label, children }: { columns?: RowColumns; l
 }
 
 /**
- * Hinweis unter dem Titel einer Zeile: Punkt in Gelb (`warn`), Rot (`error`) oder Grau (`neutral`, z. B. „Verkauf aus“).
- * Der Text sagt immer, worum es geht. Screenreader hören davor „Hinweis:“ bzw. „Fehler:“, bei `neutral` nur den Text.
+ * Hinweis unter dem Titel einer Zeile: Punkt in Gelb (`warn`), Rot (`error`), Grün (`ok`, z. B. „Bezahlt“) oder Grau
+ * (`neutral`, z. B. „Verkauf aus“). Der Text sagt immer, worum es geht. Screenreader hören davor „Hinweis:“ bzw.
+ * „Fehler:“, bei `ok` und `neutral` nur den Text.
  */
 export interface RowHint {
-	tone: "warn" | "error" | "neutral";
+	tone: "warn" | "error" | "ok" | "neutral";
 	text: string;
 }
 
-const HINT_PREFIX = { warn: ", Hinweis: ", error: ", Fehler: ", neutral: ", " } as const;
+const HINT_PREFIX = { warn: ", Hinweis: ", error: ", Fehler: ", ok: ", ", neutral: ", " } as const;
 
 const filled = (n: React.ReactNode) => n !== undefined && n !== null && n !== false && n !== "";
 
