@@ -48,6 +48,8 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .eda .sm-rt-area:focus,.eda .sm-rt-area:focus-visible{outline:none}
 .sm-rt-bar{display:flex;gap:4px;padding:2px 4px;border-bottom:1px solid var(--sm-line)}
 .sm-rt-area{min-height:44px;padding:8px 10px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Über dem Text liegen Formatleiste und Bausteintitel: beide sollen beim Fokus unter der Kopfzeile sichtbar sein */
+.eda-main .sm-rt-area[contenteditable]{scroll-margin-top:calc(var(--eda-head-h,84px) + 96px)}
 .sm-rt-area a{color:var(--sm-brand);text-decoration:underline}
 .sm-rt-area em,.sm-rt-area i{font-style:italic}
 .sm-rt-link{padding:6px;border-top:1px solid var(--sm-line)}

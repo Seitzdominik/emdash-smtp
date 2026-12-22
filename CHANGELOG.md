@@ -19,6 +19,7 @@ Mail-Admin:
   EmDash-Admin nicht das Fenster scrollt.
 - **Versand**: „Speichern“ mit Fehlern führt zum ersten fehlerhaften Feld; Hinweis und Fehler gehören jetzt auch für
   Screenreader zum Feld.
+- **Vorlagen-Editor**: Beim Fokus auf einen Text bleiben Formatleiste und Bausteintitel sichtbar.
 
 ## 0.5.7 (2026-12-21)
 
