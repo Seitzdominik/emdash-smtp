@@ -150,11 +150,16 @@ export function ListCard({ columns, label, children }: { columns?: RowColumns; l
 	);
 }
 
-/** Hinweis unter dem Titel einer Zeile: Punkt in Gelb (`warn`) oder Rot (`error`), der Text sagt immer, worum es geht */
+/**
+ * Hinweis unter dem Titel einer Zeile: Punkt in Gelb (`warn`), Rot (`error`) oder Grau (`neutral`, z. B. „Verkauf aus“).
+ * Der Text sagt immer, worum es geht. Screenreader hören davor „Hinweis:“ bzw. „Fehler:“, bei `neutral` nur den Text.
+ */
 export interface RowHint {
-	tone: "warn" | "error";
+	tone: "warn" | "error" | "neutral";
 	text: string;
 }
+
+const HINT_PREFIX = { warn: ", Hinweis: ", error: ", Fehler: ", neutral: ", " } as const;
 
 const filled = (n: React.ReactNode) => n !== undefined && n !== null && n !== false && n !== "";
 
@@ -231,7 +236,7 @@ export function ListRow(props: {
 					<span className="eda-row__hints">
 						{props.hints.map((hint, i) => (
 							<span key={i} className={`eda-row__hint eda-row__hint--${hint.tone}`}>
-								<span className="eda-sr">, {hint.tone === "error" ? "Fehler" : "Hinweis"}: </span>
+								<span className="eda-sr">{HINT_PREFIX[hint.tone]}</span>
 								{hint.text}
 							</span>
 						))}

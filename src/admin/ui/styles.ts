@@ -65,7 +65,7 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-btn--icon:hover:not(:disabled){color:var(--eda-text)}
 .eda-btn--icon.eda-btn--sm{min-height:28px;width:28px}
 .eda-btn.is-on{background:var(--eda-fill);color:var(--eda-text)}
-.eda-btn[aria-pressed=true]{border-color:var(--eda-brand);color:var(--eda-brand);background:var(--eda-tint)}
+.eda-btn[aria-pressed=true]{border-color:var(--eda-brand);color:color-mix(in srgb,var(--eda-brand) 60%,var(--eda-text));background:var(--eda-tint)}
 
 /* Chips (Abweichungen). Schrift zur Textfarbe gemischt: mindestens 4,5:1 auf der eigenen Fläche, hell und dunkel */
 .eda-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;background:var(--eda-fill);color:color-mix(in srgb,var(--eda-sub) 70%,var(--eda-text));white-space:nowrap}
@@ -139,6 +139,7 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-row__hint{position:relative;min-width:0;padding-left:12px}
 .eda-row__hint::before{content:"";position:absolute;left:0;top:calc(.7em - 3.5px);width:7px;height:7px;border-radius:50%;background:var(--eda-warn)}
 .eda-row__hint--error::before{background:var(--eda-danger)}
+.eda-row__hint--neutral::before{background:var(--eda-sub)}
 .eda-row--lg{padding-block:8px}
 .eda-row__icon--lg{width:48px;height:48px}
 .eda-row__img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
@@ -159,7 +160,7 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-fchip{display:inline-flex;align-items:center;gap:4px;min-height:30px;margin:0;padding:3px 10px;border:1px dashed var(--eda-line);border-radius:999px;background:transparent;color:var(--eda-sub);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .eda-fchip svg{display:block;flex:none}
 .eda-fchip:hover{color:var(--eda-text);border-color:color-mix(in srgb,var(--eda-text) 30%,var(--eda-line))}
-.eda-fchip.is-on{border-style:solid;border-color:var(--eda-brand);background:var(--eda-tint);color:var(--eda-brand);font-weight:600;padding-right:4px;cursor:default}
+.eda-fchip.is-on{border-style:solid;border-color:var(--eda-brand);background:var(--eda-tint);color:color-mix(in srgb,var(--eda-brand) 60%,var(--eda-text));font-weight:600;padding-right:4px;cursor:default}
 .eda-fchip__x{display:grid;place-items:center;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
 .eda-fchip__x:hover{background:color-mix(in srgb,var(--eda-brand) 18%,transparent)}
 
