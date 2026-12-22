@@ -377,7 +377,9 @@ describe("Hauptteil + Seitenspalte und Card", () => {
 		const out = html(h(MainAside, { aside: h("p", null, "Zu erledigen"), asideLabel: "Zu erledigen" }, h("p", null, "Zahlen")));
 		expect(out).toBe('<div class="eda-split"><div class="eda-split__main"><p>Zahlen</p></div><aside class="eda-split__aside" aria-label="Zu erledigen"><p>Zu erledigen</p></aside></div>');
 		expect(UI_CSS).toContain(".eda-split{display:grid;grid-template-columns:minmax(0,3fr) var(--eda-aside,minmax(260px,1fr))");
-		expect(UI_CSS).toContain(".eda-split__aside{position:sticky;top:96px}");
+		expect(UI_CSS).toContain(".eda-split__aside{position:sticky;top:84px}");
+		// bündig zum Bereichsmenü links
+		expect(UI_CSS).toContain(".eda-nav{position:sticky;top:84px;");
 		expect(UI_CSS).toContain("@container eda (max-width:1100px){.eda-split{grid-template-columns:minmax(0,1fr)}");
 		expect(html(h(MainAside, { aside: null, asideLabel: "Vorschau", asideWidth: "minmax(340px,480px)", scroll: true }, null))).toContain('style="--eda-aside:minmax(340px,480px)"');
 	});
@@ -519,30 +521,48 @@ describe("Feld mit Info-Knopf und Zeile mit Eyebrow (0.5.4)", () => {
 		expect(UI_CSS).toContain(".eda-label-row{display:flex;align-items:center;gap:6px;min-width:0}");
 	});
 
-	it("ListRow eyebrow: vor und außerhalb des Links, nicht im Namen der Zeile", async () => {
+	it("ListRow: Art, Titel, Hinweise in dieser Reihenfolge, alles im Namen des Links", async () => {
 		const host = await mount(
 			h("ul", null,
-				h(ListRow, { title: "Grundkurs", sub: "29,00 €", href: "#produkt=1", end: "open", eyebrow: [h(Chip, { key: 1, tone: "info" }, "Kurs"), h(Chip, { key: 2, tone: "warn" }, "Leistungsart fehlt")] }),
-				h(ListRow, { icon: "package", title: "Paket", onClick: () => {}, eyebrow: "Neu" }),
+				h(ListRow, {
+					title: "Grundkurs",
+					sub: "29,00 €",
+					href: "#produkt=1",
+					end: "open",
+					actionLabel: "öffnen",
+					eyebrow: "Ware · 7 %",
+					hints: [{ tone: "error", text: "Preis fehlt" }, { tone: "warn", text: "Leistungsart fehlt" }],
+				}),
 			),
 		);
-		const [li1, li2] = [...host.querySelectorAll("li")];
-		expect(li1!.className).toBe("eda-rowwrap");
-		expect(li2!.className).toBe("eda-rowwrap eda-rowwrap--icon");
-		const eyebrow = li1!.querySelector(".eda-row__eyebrow")!;
-		const link = li1!.querySelector("a.eda-row")!;
-		expect(eyebrow.nextElementSibling).toBe(link);
-		expect(link.contains(eyebrow)).toBe(false);
-		expect(link.className).toBe("eda-row eda-row--noicon eda-row--eyebrow");
-		expect(link.textContent).not.toContain("Kurs");
-		expect(eyebrow.textContent).toBe("KursLeistungsart fehlt");
-		expect(li2!.querySelector("button.eda-row")!.className).toBe("eda-row eda-row--eyebrow");
+		const link = host.querySelector("li > a.eda-row")!;
+		expect([...link.querySelector(".eda-row__text")!.children].map((c) => c.className || c.tagName)).toEqual(["eda-row__eyebrow", "STRONG", "eda-row__sub", "eda-row__hints", "eda-sr"]);
+		expect(link.textContent).toBe("Ware · 7 %, Grundkurs29,00 €, Fehler: Preis fehlt, Hinweis: Leistungsart fehlt: öffnen");
+		expect([...link.querySelectorAll(".eda-row__hint")].map((c) => c.className)).toEqual(["eda-row__hint eda-row__hint--error", "eda-row__hint eda-row__hint--warn"]);
+		// einfache Schrift im Fluss, nicht mehr absolut gesetzt
+		expect(UI_CSS).toMatch(/\.eda-row__eyebrow\{font-size:12px;line-height:1\.3;color:var\(--eda-sub\);/);
+		expect(UI_CSS).not.toContain("eda-row--eyebrow");
+		expect(UI_CSS).not.toContain("eda-rowwrap");
 	});
 
-	it("ListRow ohne eyebrow unverändert; CSS: Platz über dem Titel, Klicks gehen durch", () => {
-		expect(html(h(ListRow, { title: "A", href: "#x" }))).toMatch(/^<li><a class="eda-row eda-row--noicon" href="#x">/);
-		expect(UI_CSS).toContain(".eda-row--eyebrow{padding-top:36px}");
-		expect(UI_CSS).toMatch(/\.eda-row__eyebrow\{position:absolute;top:12px;left:16px;[^}]*pointer-events:none\}/);
-		expect(UI_CSS).toContain(".eda-rowwrap--icon>.eda-row__eyebrow{left:62px}");
+	it("ListRow: Bild in 48 px mit festen Maßen; lädt es nicht, kommt das Symbol", async () => {
+		const host = await mount(h("ul", null, h(ListRow, { icon: "package", iconLabel: "Ware", image: "/bild.webp", iconSize: "lg", title: "Fotobuch", onClick: () => {} })));
+		const row = host.querySelector("button.eda-row")!;
+		expect(row.className).toBe("eda-row eda-row--lg");
+		const img = row.querySelector<HTMLImageElement>(".eda-row__icon--lg > img")!;
+		expect(Object.fromEntries(["src", "alt", "width", "height", "loading"].map((k) => [k, img.getAttribute(k)]))).toEqual({ src: "/bild.webp", alt: "", width: "48", height: "48", loading: "lazy" });
+		expect(row.querySelector(".eda-row__icon svg")).toBeNull();
+		await act(async () => void img.dispatchEvent(new Event("error")));
+		expect(row.querySelector("img")).toBeNull();
+		expect(row.querySelector(".eda-row__icon--lg > svg")!.getAttribute("width")).toBe("22");
+		expect(row.querySelector(".eda-row__icon .eda-sr")!.textContent).toBe("Ware");
+		expect(UI_CSS).toContain(".eda-row__icon--lg{width:48px;height:48px}");
+	});
+
+	it("ListRow ohne Art, Hinweis, Bild: Markup wie bisher", () => {
+		const alt = '<li><button type="button" class="eda-row"><span class="eda-row__icon" title="Ware"><svg ICON</svg><span class="eda-sr">Ware</span></span><span class="eda-row__text"><strong>A</strong><span class="eda-row__sub">B</span></span><span class="eda-row__badges"></span><span class="eda-row__edit" aria-hidden="true"><svg ICON</svg></span></button></li>';
+		const out = html(h(ListRow, { icon: "package", iconLabel: "Ware", title: "A", sub: "B", onClick: () => {}, eyebrow: "", hints: [] }));
+		expect(out.replace(/<svg .*?<\/svg>/g, "<svg ICON</svg>")).toBe(alt);
+		expect(html(h(ListRow, { title: "A", href: "#x" }))).toMatch(/^<li><a class="eda-row eda-row--noicon" href="#x"><span class="eda-row__text"><strong>A<\/strong><\/span>/);
 	});
 });

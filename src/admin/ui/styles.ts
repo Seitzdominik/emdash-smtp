@@ -57,7 +57,7 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-btn--primary:hover:not(:disabled){background:var(--eda-brand);border-color:var(--eda-brand);filter:brightness(1.08)}
 .eda-btn--danger{background:var(--eda-danger);border-color:var(--eda-danger);color:#fff;min-width:110px}
 .eda-btn--danger:hover:not(:disabled){background:var(--eda-danger);border-color:var(--eda-danger);filter:brightness(1.08)}
-.eda-btn--link{border-color:transparent;background:transparent;color:var(--eda-brand);padding-inline:4px;min-width:0}
+.eda-btn--link{border-color:transparent;background:transparent;color:color-mix(in srgb,var(--eda-brand) 60%,var(--eda-text));padding-inline:4px;min-width:0}
 .eda-btn--link:hover:not(:disabled){background:transparent;border-color:transparent;text-decoration:underline}
 .eda-btn--sm{min-height:30px;padding:3px 10px;font-size:13px}
 .eda-btn--sm.eda-btn--primary,.eda-btn--sm.eda-btn--danger{min-width:0}
@@ -67,12 +67,12 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-btn.is-on{background:var(--eda-fill);color:var(--eda-text)}
 .eda-btn[aria-pressed=true]{border-color:var(--eda-brand);color:var(--eda-brand);background:var(--eda-tint)}
 
-/* Chips (Abweichungen) */
-.eda-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;background:var(--eda-fill);color:var(--eda-sub);white-space:nowrap}
-.eda-chip--ok{color:var(--eda-ok);background:color-mix(in srgb,var(--eda-ok) 12%,transparent)}
-.eda-chip--warn{color:var(--eda-warn);background:color-mix(in srgb,var(--eda-warn) 13%,transparent)}
-.eda-chip--error{color:var(--eda-danger);background:color-mix(in srgb,var(--eda-danger) 12%,transparent)}
-.eda-chip--info{color:var(--eda-brand);background:var(--eda-tint)}
+/* Chips (Abweichungen). Schrift zur Textfarbe gemischt: mindestens 4,5:1 auf der eigenen Fläche, hell und dunkel */
+.eda-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;background:var(--eda-fill);color:color-mix(in srgb,var(--eda-sub) 70%,var(--eda-text));white-space:nowrap}
+.eda-chip--ok{color:color-mix(in srgb,var(--eda-ok) 50%,var(--eda-text));background:color-mix(in srgb,var(--eda-ok) 12%,transparent)}
+.eda-chip--warn{color:color-mix(in srgb,var(--eda-warn) 40%,var(--eda-text));background:color-mix(in srgb,var(--eda-warn) 13%,transparent)}
+.eda-chip--error{color:color-mix(in srgb,var(--eda-danger) 70%,var(--eda-text));background:color-mix(in srgb,var(--eda-danger) 12%,transparent)}
+.eda-chip--info{color:color-mix(in srgb,var(--eda-brand) 60%,var(--eda-text));background:var(--eda-tint)}
 .eda-chip--mini{font-size:10px;padding:0 6px;margin-left:6px}
 .eda-chip--link{border:0;margin:0;font-family:inherit;line-height:inherit;cursor:pointer;text-decoration:none}
 .eda-chip--link svg{display:inline-block;margin-right:-3px;opacity:.7}
@@ -133,11 +133,15 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-row__badges:empty{display:block}
 .eda-row__edit{color:var(--eda-sub);opacity:.55;display:grid;place-items:center;width:28px}
 .eda-row:hover .eda-row__edit,.eda-row:focus-visible .eda-row__edit{opacity:1;color:var(--eda-text)}
-/* Zeile mit kleiner Zeile über dem Titel (ab 0.5.4): außerhalb des Links, aber auf der Fläche der Zeile; Klicks gehen durch */
-.eda-rowwrap{position:relative}
-.eda-row--eyebrow{padding-top:36px}
-.eda-row__eyebrow{position:absolute;top:12px;left:16px;right:60px;z-index:1;display:flex;gap:6px;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;pointer-events:none}
-.eda-rowwrap--icon>.eda-row__eyebrow{left:62px}
+/* Art über dem Titel, Hinweise darunter, Bild oder Symbol in 48 px */
+.eda-row__eyebrow{font-size:12px;line-height:1.3;color:var(--eda-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eda-row__hints{display:flex;flex-wrap:wrap;gap:0 12px;font-size:12px;line-height:1.4;color:var(--eda-text)}
+.eda-row__hint{position:relative;min-width:0;padding-left:12px}
+.eda-row__hint::before{content:"";position:absolute;left:0;top:calc(.7em - 3.5px);width:7px;height:7px;border-radius:50%;background:var(--eda-warn)}
+.eda-row__hint--error::before{background:var(--eda-danger)}
+.eda-row--lg{padding-block:8px}
+.eda-row__icon--lg{width:48px;height:48px}
+.eda-row__img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 @container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row--noicon{grid-template-columns:minmax(0,1fr) auto}.eda-row__cell,.eda-row__badges{grid-column:2/-2;justify-content:flex-start}.eda-row--noicon .eda-row__cell,.eda-row--noicon .eda-row__badges{grid-column:1/-2}.eda-row__badges:empty{display:none}}
 .eda-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px 16px;border:1px dashed var(--eda-line);border-radius:12px;color:var(--eda-sub)}
 .eda-empty p{margin:0}
@@ -162,7 +166,7 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 /* Hauptteil + Seitenspalte (§ 11.1) */
 .eda-split{display:grid;grid-template-columns:minmax(0,3fr) var(--eda-aside,minmax(260px,1fr));gap:16px;align-items:start}
 .eda-split__main,.eda-split__aside{display:flex;flex-direction:column;gap:16px;min-width:0}
-.eda-split__aside{position:sticky;top:96px}
+.eda-split__aside{position:sticky;top:84px}
 .eda-split__aside--scroll{max-height:calc(100vh - 120px);overflow:auto}
 @container eda (max-width:1100px){.eda-split{grid-template-columns:minmax(0,1fr)}.eda-split__aside{position:static;max-height:none;overflow:visible}}
 

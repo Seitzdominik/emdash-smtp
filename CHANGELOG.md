@@ -1,5 +1,15 @@
 # Changelog
 
+## Unveröffentlicht
+
+Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse und Forms:
+
+- **Listenzeile** (`ListRow`): `eyebrow` ist jetzt einfache graue Schrift direkt über dem Titel statt einer eigenen
+  Zeile mit Abstand, und gehört zum Namen des Links. Neu: `hints` (Hinweise unter dem Titel mit gelbem oder rotem
+  Punkt), `image` (Bild statt Symbol) und `iconSize="lg"` (48 px). Zeilen ohne diese Angaben sehen aus wie bisher.
+- **Etiketten** (`Chip`) und Link-Knöpfe sind in Hell und Dunkel besser lesbar (Kontrast mindestens 4,5:1).
+- **Rechte Spalte** (`MainAside`) klebt auf derselben Höhe wie das Bereichsmenü links.
+
 ## 0.5.7 (2026-12-21)
 
 Schlüsselwechsel wie in EmDash (Sicherheitsprüfung SE-1), mit emdash-secrets 0.2.0.
@@ -13,7 +23,7 @@ Schlüsselwechsel wie in EmDash (Sicherheitsprüfung SE-1), mit emdash-secrets 0
   nicht im Format `emdash_enc_v1_…` und wenn das SMTP-Passwort noch mit einem alten Schlüssel verschlüsselt ist.
   Der Versand-Bereich zeigt den Hinweis am Passwortfeld.
 - EINBAU: Ablauf für den Schlüsselwechsel statt „nie wechseln“.
-- Abhängigkeit `emdash-secrets` vorerst auf den Commit von 0.2.0 (Tag folgt).
+- Abhängigkeit `emdash-secrets` auf `#v0.2.0`.
 
 Navigation im Admin:
 

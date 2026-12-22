@@ -150,14 +150,52 @@ export function ListCard({ columns, label, children }: { columns?: RowColumns; l
 	);
 }
 
+/** Hinweis unter dem Titel einer Zeile: Punkt in Gelb (`warn`) oder Rot (`error`), der Text sagt immer, worum es geht */
+export interface RowHint {
+	tone: "warn" | "error";
+	text: string;
+}
+
+const filled = (n: React.ReactNode) => n !== undefined && n !== null && n !== false && n !== "";
+
+/** Bild oder Symbol am Anfang der Zeile. Lädt das Bild nicht, steht dort das Symbol. */
+function RowLead({ icon, image, label, size }: { icon?: IconName; image?: string; label?: string; size: "md" | "lg" }) {
+	const [broken, setBroken] = React.useState<string | null>(null);
+	const px = size === "lg" ? 48 : 32;
+	const showImage = Boolean(image) && broken !== image;
+	return (
+		<span className={`eda-row__icon${size === "lg" ? " eda-row__icon--lg" : ""}`} title={label}>
+			{showImage ? (
+				<img className="eda-row__img" src={image} alt="" width={px} height={px} loading="lazy" decoding="async" onError={() => setBroken(image!)} />
+			) : (
+				icon && (size === "lg" ? <Icon name={icon} size={22} /> : <Icon name={icon} />)
+			)}
+			{label && <span className="eda-sr">{label}</span>}
+		</span>
+	);
+}
+
 /**
  * Zeile einer Liste. Die ganze Zeile ist ein Knopf (`onClick`) bzw. Link (`href`); am Ende Stift (`end="edit"`,
  * Standard) oder Pfeil (`end="open"`). `cells`: weitere Spalten nach dem Titel (z. B. Datum, Betrag), bündig nach
  * dem Raster der Gruppe. Ohne `onClick`/`href` ist die Zeile nicht klickbar und hat kein Zeichen am Ende.
+ *
+ * Der Text steht von oben nach unten: `eyebrow` (Art), `title`, `sub`, `hints`. Screenreader lesen ihn genauso, er
+ * gehört ganz zum Namen des Links bzw. Knopfs („Digital, Grundkurs, Hinweis: Leistungsart fehlt“).
  */
 export function ListRow(props: {
 	icon?: IconName;
 	iconLabel?: string;
+	/**
+	 * Adresse eines Bilds statt des Symbols, am besten schon klein geladen (96 px für 48 px). `icon` trotzdem setzen: Es
+	 * erscheint, wenn das Bild fehlt oder nicht lädt.
+	 */
+	image?: string;
+	/**
+	 * Größe von Bild bzw. Symbol: `md` 32 px (Standard), `lg` 48 px. In einer Liste für alle Zeilen gleich setzen, sonst
+	 * stehen die Titel nicht bündig. Mit eigenem Spaltenkopf im Raster die feste Breite angeben, nicht `auto`.
+	 */
+	iconSize?: "md" | "lg";
 	title: React.ReactNode;
 	sub?: React.ReactNode;
 	cells?: React.ReactNode[];
@@ -169,25 +207,36 @@ export function ListRow(props: {
 	end?: "edit" | "open";
 	/** Raster nur für diese Zeile (sonst von Gruppe bzw. Card) */
 	columns?: RowColumns;
-	/**
-	 * Kleine Zeile über dem Titel, z. B. Badges „Kurs“, „Leistungsart fehlt“ (ab 0.5.4). Steht außerhalb des Links bzw.
-	 * Knopfs der Zeile, damit sie nicht zu dessen Namen gehört; Screenreader lesen sie vor der Zeile.
-	 */
+	/** Graue Schrift direkt über dem Titel, z. B. die Art („Digital“, „Ware · 7 %“). Nur Text, nichts Klickbares. */
 	eyebrow?: React.ReactNode;
+	/** Hinweise unter dem Titel, nebeneinander, jeder mit eigenem Punkt. Nur bei Bedarf; leer = keine Zeile. */
+	hints?: RowHint[];
 }) {
 	const clickable = Boolean(props.onClick || props.href);
-	const eyebrow = props.eyebrow !== undefined && props.eyebrow !== null && props.eyebrow !== false && props.eyebrow !== "";
+	const lead = Boolean(props.icon || props.image);
+	const large = lead && props.iconSize === "lg";
 	const inner = (
 		<>
-			{props.icon && (
-				<span className="eda-row__icon" title={props.iconLabel}>
-					<Icon name={props.icon} />
-					{props.iconLabel && <span className="eda-sr">{props.iconLabel}</span>}
-				</span>
-			)}
+			{lead && <RowLead icon={props.icon} image={props.image} label={props.iconLabel} size={large ? "lg" : "md"} />}
 			<span className="eda-row__text">
+				{filled(props.eyebrow) && (
+					<span className="eda-row__eyebrow">
+						{props.eyebrow}
+						<span className="eda-sr">, </span>
+					</span>
+				)}
 				<strong>{props.title}</strong>
 				{props.sub && <span className="eda-row__sub">{props.sub}</span>}
+				{props.hints && props.hints.length > 0 && (
+					<span className="eda-row__hints">
+						{props.hints.map((hint, i) => (
+							<span key={i} className={`eda-row__hint eda-row__hint--${hint.tone}`}>
+								<span className="eda-sr">, {hint.tone === "error" ? "Fehler" : "Hinweis"}: </span>
+								{hint.text}
+							</span>
+						))}
+					</span>
+				)}
 				{props.actionLabel && clickable && <span className="eda-sr">: {props.actionLabel}</span>}
 			</span>
 			{props.cells?.map((c, i) => (
@@ -202,10 +251,9 @@ export function ListRow(props: {
 		</>
 	);
 	const style = colsStyle(props.columns);
-	const cls = `eda-row${props.icon ? "" : " eda-row--noicon"}${eyebrow ? " eda-row--eyebrow" : ""}`;
+	const cls = `eda-row${lead ? "" : " eda-row--noicon"}${large ? " eda-row--lg" : ""}`;
 	return (
-		<li className={eyebrow ? `eda-rowwrap${props.icon ? " eda-rowwrap--icon" : ""}` : undefined}>
-			{eyebrow && <div className="eda-row__eyebrow">{props.eyebrow}</div>}
+		<li>
 			{props.href ? (
 				<a className={cls} href={props.href} style={style}>
 					{inner}
