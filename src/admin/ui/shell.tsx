@@ -81,6 +81,17 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 	const [right, setRight] = React.useState<HTMLElement | null>(null);
 	const dirty = React.useRef(false);
 	const [dialog, ask] = useConfirm();
+	const head = React.useRef<HTMLElement>(null);
+	const shell = React.useRef<HTMLDivElement>(null);
+
+	// Höhe der Kopfzeile (am Handy bricht sie um) für den Abstand beim Fokussieren und Anspringen, siehe styles.ts
+	React.useEffect(() => {
+		const el = head.current;
+		if (!el || typeof ResizeObserver === "undefined") return;
+		const seen = new ResizeObserver(() => shell.current?.style.setProperty("--eda-head-h", `${el.offsetHeight}px`));
+		seen.observe(el);
+		return () => seen.disconnect();
+	}, []);
 
 	React.useEffect(() => {
 		const h = (e: BeforeUnloadEvent) => {
@@ -155,11 +166,11 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 
 	return (
 		<Ctx.Provider value={ctx}>
-			<header className="eda-head">
+			<header className="eda-head" ref={head}>
 				<div className="eda-head__left" ref={setLeft} />
 				<div className="eda-head__right" ref={setRight} />
 			</header>
-			<div className="eda-shell">
+			<div className="eda-shell" ref={shell}>
 				<nav className="eda-nav" aria-label={props.navLabel}>
 					{top.map(navButton)}
 					{bottom.length > 0 && <div className="eda-nav__sep" role="separator" />}
