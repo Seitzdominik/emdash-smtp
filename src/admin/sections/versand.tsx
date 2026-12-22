@@ -177,6 +177,11 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 	const [confirmDialog, ask] = useConfirm();
 	const [serverIssues, setServerIssues] = React.useState<FieldIssue[]>([]);
 	const [touched, setTouched] = React.useState(false);
+	/** Zählt abgelehnte Speicherversuche: danach springt der Fokus auf das erste fehlerhafte Feld */
+	const [rejected, setRejected] = React.useState(0);
+	React.useEffect(() => {
+		if (rejected) document.getElementById(FORM_ID)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	}, [rejected]);
 
 	React.useEffect(() => {
 		setForm(formFrom(state));
@@ -211,7 +216,7 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 	const save = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setTouched(true);
-		if (local.length || needsPassword) return;
+		if (local.length || needsPassword) return setRejected((n) => n + 1);
 		setBusy(true);
 		setMessage(null);
 		try {
@@ -224,6 +229,7 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 			} else {
 				setServerIssues((res.issues ?? []) as FieldIssue[]);
 				setTouched(false);
+				setRejected((n) => n + 1);
 				setMessage({ ok: false, text: res.message ?? (res.issues?.length ? "Bitte die markierten Felder prüfen." : "Speichern fehlgeschlagen.") });
 			}
 		} catch (err) {
@@ -302,7 +308,7 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 					<input className="sm-input sm-mono" value={form.host} disabled={!canSave} autoComplete="off" spellCheck={false} onChange={(e) => (setPreset(null), set({ host: e.target.value }))} aria-invalid={Boolean(issueOf("host"))} />
 				</Field>
 				<Field label={FIELD_LABELS.port} error={issueOf("port")}>
-					<select className="sm-input" value={form.port} disabled={!canSave} onChange={(e) => (setPreset(null), set({ port: Number(e.target.value) }))}>
+					<select className="sm-input" value={form.port} disabled={!canSave} onChange={(e) => (setPreset(null), set({ port: Number(e.target.value) }))} aria-invalid={Boolean(issueOf("port"))}>
 						{PORTS.map((p) => (
 							<option key={p} value={p}>
 								{PORT_LABELS[p]}
@@ -344,12 +350,13 @@ function CredentialsCard({ state, onSaved, header }: { state: AdminState; onSave
 
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
 	const id = React.useId();
-	const child = React.isValidElement(children) ? React.cloneElement(children as React.ReactElement<{ id?: string }>, { id }) : children;
+	const note = error || hint ? `${id}-note` : undefined;
+	const child = React.isValidElement(children) ? React.cloneElement(children as React.ReactElement<{ id?: string; "aria-describedby"?: string }>, { id, "aria-describedby": note }) : children;
 	return (
 		<div className="sm-field">
 			<label htmlFor={id}>{label}</label>
 			{child}
-			{error ? <small className="sm-err">{error}</small> : hint ? <small>{hint}</small> : null}
+			{error ? <small id={note} className="sm-err">{error}</small> : hint ? <small id={note}>{hint}</small> : null}
 		</div>
 	);
 }

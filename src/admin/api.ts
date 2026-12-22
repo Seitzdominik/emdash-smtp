@@ -21,6 +21,12 @@ export function errorText(e: unknown): string {
 	return e instanceof Error ? e.message : String(e);
 }
 
+/** Zum Seitenanfang. Im EmDash-Admin scrollt nicht das Fenster, sondern ein Element um die Plugin-Seite. */
+export function scrollToTop(): void {
+	for (let el = document.querySelector<HTMLElement>(".sm-app"); el; el = el.parentElement) el.scrollTop = 0;
+	window.scrollTo?.({ top: 0 });
+}
+
 export function dateTime(iso: string | null | undefined): string {
 	if (!iso) return "";
 	const d = new Date(iso);

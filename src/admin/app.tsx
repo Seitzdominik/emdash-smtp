@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import type { DashboardState } from "../plugin";
-import { post, errorText } from "./api";
+import { post, errorText, scrollToTop } from "./api";
 import { allowedRoute, buildHash, isOverview, NAV, parseHash, visibleSections, type Route, type Section } from "./route";
 import { ADMIN_CSS } from "./styles";
 import { EDITOR_CSS } from "./editor/styles";
@@ -62,7 +62,7 @@ export function MailApp({ start }: { start: Section }) {
 	const go = React.useCallback((r: Route) => {
 		writeHash(r);
 		setRoute(r);
-		window.scrollTo?.({ top: 0 });
+		scrollToTop();
 	}, []);
 
 	/** Zählt hoch, wenn ein Klick auf den aktiven Bereich ihn frisch öffnet (Entwürfe, Suche und Filter sind dann weg) */

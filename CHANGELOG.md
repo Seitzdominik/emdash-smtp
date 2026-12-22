@@ -9,6 +9,16 @@ Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse und Forms:
   grünem oder grauem Punkt), `image` (Bild statt Symbol) und `iconSize="lg"` (48 px). Zeilen ohne diese Angaben sehen aus wie bisher.
 - **Etiketten** (`Chip`), aktive Filter, gedrückte Knöpfe und Link-Knöpfe sind in Hell und Dunkel besser lesbar (Kontrast mindestens 4,5:1).
 - **Rechte Spalte** (`MainAside`) klebt auf derselben Höhe wie das Bereichsmenü links.
+- **Fokus unter der Kopfzeile**: Felder und Knöpfe, die per Tastatur oder Skript den Fokus bekommen, und angesprungene
+  Gruppen verschwinden nicht mehr hinter der festen Kopfzeile. Der Rahmen (`AdminShell`) misst ihre Höhe
+  (`--eda-head-h`), weil sie am Handy umbricht.
+
+Mail-Admin:
+
+- Ein **neuer Bereich** beginnt wieder oben. Bisher blieb die Scrollposition des vorigen Bereichs stehen, weil im
+  EmDash-Admin nicht das Fenster scrollt.
+- **Versand**: „Speichern“ mit Fehlern führt zum ersten fehlerhaften Feld; Hinweis und Fehler gehören jetzt auch für
+  Screenreader zum Feld.
 
 ## 0.5.7 (2026-12-21)
 
