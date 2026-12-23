@@ -1,10 +1,10 @@
 /**
- * Info-Knopf (UI-Leitfaden § 11.4, ab 0.5.0): i im Kreis, öffnet ein kleines Popover mit Erklärung. Per Tastatur
+ * Info-Button (UI-Leitfaden § 11.4, ab 0.5.0): i im Kreis, öffnet ein kleines Popover mit Erklärung. Per Tastatur
  * erreichbar (Enter/Leertaste öffnen, der Fokus springt ins Popover, Escape und Klick daneben schließen, der Fokus
- * kehrt zum Knopf zurück). aria-expanded und aria-controls am Knopf.
+ * kehrt zum Button zurück). aria-expanded und aria-controls am Button.
  *
  * Unter einer Überschrift steht höchstens ein Satz; alles, was man einmal liest und danach nicht mehr, kommt hier
- * hinein. Warnungen, die jetzt eine Entscheidung verlangen, gehören nicht hinter den Info-Knopf.
+ * hinein. Warnungen, die jetzt eine Entscheidung verlangen, gehören nicht hinter den Info-Button.
  */
 import * as React from "react";
 import { buttonClass } from "./button";
@@ -12,7 +12,7 @@ import { Popover } from "./controls";
 import { Icon } from "./icons";
 
 export function InfoButton(props: {
-	/** Beschriftung des Knopfs für Screenreader und Tooltip, z. B. „Mehr zum Versand“ */
+	/** Beschriftung des Buttons für Screenreader und Tooltip, z. B. „Mehr zum Versand“ */
 	label: string;
 	/** Überschrift im Popover */
 	title?: string;

@@ -377,9 +377,9 @@ describe("Hauptteil + Seitenspalte und Card", () => {
 		const out = html(h(MainAside, { aside: h("p", null, "Zu erledigen"), asideLabel: "Zu erledigen" }, h("p", null, "Zahlen")));
 		expect(out).toBe('<div class="eda-split"><div class="eda-split__main"><p>Zahlen</p></div><aside class="eda-split__aside" aria-label="Zu erledigen"><p>Zu erledigen</p></aside></div>');
 		expect(UI_CSS).toContain(".eda-split{display:grid;grid-template-columns:minmax(0,3fr) var(--eda-aside,minmax(260px,1fr))");
-		expect(UI_CSS).toContain(".eda-split__aside{position:sticky;top:84px}");
+		expect(UI_CSS).toContain(".eda-split__aside{position:sticky;top:calc(var(--eda-head-h,93px) - 9px)}");
 		// bündig zum Bereichsmenü links
-		expect(UI_CSS).toContain(".eda-nav{position:sticky;top:84px;");
+		expect(UI_CSS).toContain(".eda-nav{position:sticky;top:calc(var(--eda-head-h,93px) - 9px);");
 		expect(UI_CSS).toContain("@container eda (max-width:1100px){.eda-split{grid-template-columns:minmax(0,1fr)}");
 		expect(html(h(MainAside, { aside: null, asideLabel: "Vorschau", asideWidth: "minmax(340px,480px)", scroll: true }, null))).toContain('style="--eda-aside:minmax(340px,480px)"');
 	});

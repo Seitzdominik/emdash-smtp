@@ -20,12 +20,12 @@ const colsStyle = (columns?: RowColumns) => (columns ? ({ "--eda-row-cols": colu
 
 /**
  * Gruppe mit Überschrift. `anchor`: id des Abschnitts, damit man ihn ansteuern kann (scrollt mit Abstand zur
- * Kopfzeile). Mit `open`/`onToggle` zuklappbar: die Überschrift wird ein Knopf mit Pfeil, aria-expanded und
+ * Kopfzeile). Mit `open`/`onToggle` zuklappbar: die Überschrift wird ein Button mit Pfeil, aria-expanded und
  * aria-controls. `plain`: Inhalt ohne Card (z. B. für Unterkategorien mit eigenen Cards).
  *
  * `variant="card"` (ab 0.5.4, z. B. für Detailseiten): Der ganze Abschnitt ist eine Card, die Überschrift steht darin
  * (normale Schreibweise), `summary` rechts in derselben Zeile. Zugeklappt bleibt nur die Kopfzeile. Die ganze
- * Kopfzeile ist der Knopf; die Zusammenfassung gehört zu seinem Namen („Positionen, 1 Position · 29,00 €“).
+ * Kopfzeile ist der Button; die Zusammenfassung gehört zu seinem Namen („Positionen, 1 Position · 29,00 €“).
  * Inhalt: Zeilen (<ListRow>) ohne weitere Card, mit `plain` beliebiger Inhalt mit Innenabstand. Mehrere Card-Gruppen
  * untereinander in <ListGroupStack>, dann stehen sie 8 px auseinander.
  */
@@ -182,12 +182,12 @@ function RowLead({ icon, image, label, size }: { icon?: IconName; image?: string
 }
 
 /**
- * Zeile einer Liste. Die ganze Zeile ist ein Knopf (`onClick`) bzw. Link (`href`); am Ende Stift (`end="edit"`,
+ * Zeile einer Liste. Die ganze Zeile ist ein Button (`onClick`) bzw. Link (`href`); am Ende Stift (`end="edit"`,
  * Standard) oder Pfeil (`end="open"`). `cells`: weitere Spalten nach dem Titel (z. B. Datum, Betrag), bündig nach
  * dem Raster der Gruppe. Ohne `onClick`/`href` ist die Zeile nicht klickbar und hat kein Zeichen am Ende.
  *
  * Der Text steht von oben nach unten: `eyebrow` (Art), `title`, `sub`, `hints`. Screenreader lesen ihn genauso, er
- * gehört ganz zum Namen des Links bzw. Knopfs („Digital, Grundkurs, Hinweis: Leistungsart fehlt“).
+ * gehört ganz zum Namen des Links bzw. Buttons („Digital, Grundkurs, Hinweis: Leistungsart fehlt“).
  */
 export function ListRow(props: {
 	icon?: IconName;
@@ -277,7 +277,7 @@ export function ListRow(props: {
 	);
 }
 
-/** Leerer Zustand einer Liste: ein Satz und, wo es passt, ein Knopf (z. B. „Filter zurücksetzen“, „Neuer Vertrag“) */
+/** Leerer Zustand einer Liste: ein Satz und, wo es passt, ein Button (z. B. „Filter zurücksetzen“, „Neuer Vertrag“) */
 export function ListEmpty({ text, action }: { text: React.ReactNode; action?: { label: string; onClick: () => void; icon?: IconName; primary?: boolean } }) {
 	return (
 		<div className="eda-empty" role="status">

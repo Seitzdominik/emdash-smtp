@@ -5,9 +5,9 @@
  *   aria-labelledby, der Fokus bleibt im Dialog (Tab läuft im Kreis).
  * - Beim Öffnen springt der Fokus ins Eingabefeld (mit `confirmWord`) bzw. auf „Abbrechen“; Escape und „Abbrechen“
  *   schließen, danach kehrt der Fokus zum Auslöser zurück.
- * - Mit `confirmWord` ist der Knopf erst aktiv, wenn die Eingabe genau passt (Leerzeichen am Rand egal, Groß- und
+ * - Mit `confirmWord` ist der Button erst aktiv, wenn die Eingabe genau passt (Leerzeichen am Rand egal, Groß- und
  *   Kleinschreibung zählt).
- * - Während `onConfirm` läuft, ist der Knopf gesperrt (kein doppeltes Auslösen); ein Fehler erscheint im Dialog, der
+ * - Während `onConfirm` läuft, ist der Button gesperrt (kein doppeltes Auslösen); ein Fehler erscheint im Dialog, der
  *   dann offen bleibt. Schließen nach Erfolg ist Sache des Aufrufers (oder `useConfirm`).
  */
 import * as React from "react";

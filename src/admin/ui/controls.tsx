@@ -1,6 +1,6 @@
 /**
- * Kleine Bedienelemente für alle EmDash-Plugins: Speicherstatus, Umschalter, Popover/Menü, Kopierknopf,
- * Baustein-Auswahl mit Icons, Format-Leiste, Feld mit Knopf. Ohne Abhängigkeit zum Plugin.
+ * Kleine Bedienelemente für alle EmDash-Plugins: Speicherstatus, Umschalter, Popover/Menü, Kopier-Button,
+ * Baustein-Auswahl mit Icons, Format-Leiste, Feld mit Button. Ohne Abhängigkeit zum Plugin.
  */
 import * as React from "react";
 import { buttonClass } from "./button";
@@ -58,8 +58,8 @@ export function Segmented<T extends string>(props: { label: string; value: T; op
 // ------------------------------------------------------------------ Popover
 
 /**
- * Kleines Popover an einem Knopf: Escape und Klick daneben schließen, der Fokus springt ins Popover und danach
- * zurück zum Knopf.
+ * Kleines Popover an einem Button: Escape und Klick daneben schließen, der Fokus springt ins Popover und danach
+ * zurück zum Button.
  */
 export function Popover(props: {
 	trigger: (p: { open: boolean; toggle: () => void; ref: React.Ref<HTMLButtonElement>; "aria-expanded": boolean; "aria-haspopup": "dialog" | "menu"; "aria-controls": string | undefined }) => React.ReactNode;
@@ -84,7 +84,7 @@ export function Popover(props: {
 	}, []);
 	React.useEffect(() => {
 		if (!open) return;
-		// Erstes Bedienelement; ohne eines (reiner Text, z. B. Info-Knopf) das Fenster selbst, damit Screenreader es vorlesen
+		// Erstes Bedienelement; ohne eines (reiner Text, z. B. Info-Button) das Fenster selbst, damit Screenreader es vorlesen
 		const first = props.initialFocus === "box" ? null : box.current?.querySelector<HTMLElement>("button:not(:disabled),select,input,a[href],[tabindex='0']");
 		(first ?? box.current)?.focus();
 		const onDown = (e: MouseEvent) => {
@@ -124,7 +124,7 @@ export interface MenuItem {
 	disabled?: boolean;
 }
 
-/** Menü hinter einem Knopf (z. B. „…“ mit weiteren Aktionen); Pfeiltasten wandern durch die Einträge */
+/** Menü hinter einem Button (z. B. „…“ mit weiteren Aktionen); Pfeiltasten wandern durch die Einträge */
 export function MenuButton(props: { label: string; icon?: IconName; text?: string; items: MenuItem[]; align?: "start" | "end"; size?: "sm" }) {
 	const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
 		if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -169,7 +169,7 @@ export function MenuButton(props: { label: string; icon?: IconName; text?: strin
 	);
 }
 
-// ------------------------------------------------------------------ Kopierknopf
+// ------------------------------------------------------------------ Kopier-Button
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
 	const [done, setDone] = React.useState(false);
@@ -213,7 +213,7 @@ export interface PickItem<T extends string> {
 	hint?: string;
 }
 
-/** Popup mit zwei Spalten und Icons. `trigger` bekommt die Props für den auslösenden Knopf. */
+/** Popup mit zwei Spalten und Icons. `trigger` bekommt die Props für den auslösenden Button. */
 export function IconPicker<T extends string>(props: { label: string; items: PickItem<T>[]; onPick: (id: T) => void; trigger: Parameters<typeof Popover>[0]["trigger"]; align?: "start" | "end" }) {
 	const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
 		const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
@@ -288,10 +288,10 @@ export function Toolbar({ label, buttons }: { label: string; buttons: ToolbarBut
 	);
 }
 
-// ------------------------------------------------------------------ Feld mit Beschriftung und Knopf daneben
+// ------------------------------------------------------------------ Feld mit Beschriftung und Button daneben
 
 /**
- * Feld mit Beschriftung. `info` (ab 0.5.4): Info-Knopf (i) direkt hinter der Beschriftung, eigener Knopf mit Namen
+ * Feld mit Beschriftung. `info` (ab 0.5.4): Info-Button (i) direkt hinter der Beschriftung, eigener Button mit Namen
  * „Mehr zu <Beschriftung>“; er gehört nicht zum Namen des Felds.
  */
 export function LabeledField(props: { label: string; hint?: string; error?: string | null; info?: React.ReactNode; children: (id: string, describedBy: string | undefined) => React.ReactNode; actions?: React.ReactNode }) {

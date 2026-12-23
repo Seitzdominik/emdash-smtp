@@ -1,7 +1,7 @@
 /**
  * „Braucht Aktion“ als Klickzeile (UI-Leitfaden § 11.6, ab 0.5.0): Icon in Art und Farbe, ein Satz, eine graue
  * Meta-Zeile, Pfeil. Die ganze Zeile öffnet den Datensatz bzw. den Ort, an dem man es erledigt; in der Zeile gibt
- * es keine eigenen Knöpfe. Derselbe Baustein dient für „Zu erledigen“ im Dashboard und für Hinweise über Listen.
+ * es keine eigenen Buttons. Derselbe Baustein dient für „Zu erledigen“ im Dashboard und für Hinweise über Listen.
  */
 import * as React from "react";
 import { Icon, type IconName } from "./icons";

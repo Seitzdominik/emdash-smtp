@@ -31,16 +31,16 @@ export function MainAside(props: { children: React.ReactNode; aside: React.React
 type CardTag = "section" | "div" | "form";
 
 /**
- * Card mit Titelleiste: links Titel (mit Info-Knopf für längere Erklärungen) und höchstens ein Satz darunter,
+ * Card mit Titelleiste: links Titel (mit Info-Button für längere Erklärungen) und höchstens ein Satz darunter,
  * rechts die Aktionen der Card. `flush`: Inhalt ohne Innenabstand (z. B. Zeilen einer Liste).
  */
 export function Card(
 	props: {
 		title?: React.ReactNode;
 		intro?: React.ReactNode;
-		/** Inhalt des Info-Knopfs neben dem Titel */
+		/** Inhalt des Info-Buttons neben dem Titel */
 		info?: React.ReactNode;
-		/** Beschriftung des Info-Knopfs, Standard „Mehr zu <Titel>“ */
+		/** Beschriftung des Info-Buttons, Standard „Mehr zu <Titel>“ */
 		infoLabel?: string;
 		actions?: React.ReactNode;
 		flush?: boolean;

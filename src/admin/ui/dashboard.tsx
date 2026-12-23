@@ -12,7 +12,7 @@ export interface StatusItem {
 	tone: Tone;
 	title: string;
 	text?: React.ReactNode;
-	/** Wohin die Zeile führt; die ganze Zeile ist dann klickbar (ab 0.5.0 ohne eigenen Knopf) */
+	/** Wohin die Zeile führt; die ganze Zeile ist dann klickbar (ab 0.5.0 ohne eigenen Button) */
 	action?: { label: string; onClick?: () => void; href?: string };
 }
 

@@ -31,8 +31,9 @@ margin:-24px -24px 20px;padding:30px 24px 14px;background:var(--eda-elev);border
 
 /* Raster: Navigation · Inhalt */
 .eda-shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
-@container eda (max-width:820px){.eda-shell{grid-template-columns:minmax(0,1fr)}.eda-nav{position:static!important;flex-direction:row!important;flex-wrap:wrap}.eda-nav button{width:auto!important}.eda-nav__sep{display:none}}
-.eda-nav{position:sticky;top:84px;display:flex;flex-direction:column;gap:2px}
+@container eda (max-width:820px){.eda-shell{grid-template-columns:minmax(0,1fr)}.eda-nav{position:static!important;flex-direction:row!important;flex-wrap:wrap}.eda-nav button{width:auto!important;scroll-margin-top:calc(var(--eda-head-h,84px) + 12px)}.eda-nav__sep{display:none}}
+/* Klebt 15px unter der Kopfzeile (24px Innenpolster des Scrollbereichs minus 9px): einzeilig 84px, umgebrochen mehr */
+.eda-nav{position:sticky;top:calc(var(--eda-head-h,93px) - 9px);display:flex;flex-direction:column;gap:2px}
 .eda-nav__sep{height:1px;background:var(--eda-line);margin:10px 4px}
 .eda-nav button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:9px;background:none;font:inherit;color:var(--eda-sub);cursor:pointer;text-align:left}
 .eda-nav button:hover{color:var(--eda-text);background:var(--eda-fill)}
@@ -46,7 +47,7 @@ margin:-24px -24px 20px;padding:30px 24px 14px;background:var(--eda-elev);border
 .eda-pagehead__title{display:flex;align-items:center;gap:6px}
 .eda-pagehead p{margin:4px 0 0;color:var(--eda-sub);max-width:75ch}
 
-/* Knöpfe: feste Stufen (§ 11.3) – primary, danger (gefüllt), secondary (Outline), link, icon (Outline) */
+/* Buttons: feste Stufen (§ 11.3) – primary, danger (gefüllt), secondary (Outline), link, icon (Outline) */
 .eda-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;margin:0;border-radius:var(--eda-r);border:1px solid var(--eda-line);
 background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line-height:1.2;cursor:pointer;white-space:nowrap;text-decoration:none}
 .eda-btn svg{display:inline-block;flex:none}
@@ -104,7 +105,7 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-group__toggle:focus-visible{outline:2px solid var(--eda-brand);outline-offset:2px}
 .eda-group__body{display:flex;flex-direction:column;gap:14px}
 .eda-group__body[hidden]{display:none}
-/* Gruppe als Card (ab 0.5.4): Kopfzeile ist der Knopf, Zusammenfassung rechts, ohne Linie zum Inhalt */
+/* Gruppe als Card (ab 0.5.4): Kopfzeile ist der Button, Zusammenfassung rechts, ohne Linie zum Inhalt */
 .eda-group--card{gap:0;border:1px solid var(--eda-line);border-radius:12px;background:var(--eda-bg);overflow:hidden}
 .eda-group__head{margin:0;padding:0;font-size:14px;font-weight:600;color:var(--eda-text);text-transform:none;letter-spacing:0}
 .eda-group__headbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin:0;padding:12px 16px;border:0;border-radius:11px;background:none;color:inherit;font:inherit;text-align:left;box-sizing:border-box}
@@ -172,11 +173,11 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 /* Hauptteil + Seitenspalte (§ 11.1) */
 .eda-split{display:grid;grid-template-columns:minmax(0,3fr) var(--eda-aside,minmax(260px,1fr));gap:16px;align-items:start}
 .eda-split__main,.eda-split__aside{display:flex;flex-direction:column;gap:16px;min-width:0}
-.eda-split__aside{position:sticky;top:84px}
+.eda-split__aside{position:sticky;top:calc(var(--eda-head-h,93px) - 9px)}
 .eda-split__aside--scroll{max-height:calc(100vh - 120px);overflow:auto}
 @container eda (max-width:1100px){.eda-split{grid-template-columns:minmax(0,1fr)}.eda-split__aside{position:static;max-height:none;overflow:visible}}
 
-/* Info-Knopf (§ 11.4) */
+/* Info-Button (§ 11.4) */
 .eda-info{vertical-align:middle}
 .eda-info__btn{display:grid;place-items:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--eda-sub);cursor:pointer}
 .eda-info__btn svg{display:block}
@@ -241,7 +242,7 @@ a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--e
 .eda-picker__item:hover,.eda-picker__item:focus-visible{background:var(--eda-fill);border-color:var(--eda-line)}
 .eda-picker__item svg{color:var(--eda-sub);flex:none}
 
-/* Kopierknopf und Format-Leiste */
+/* Kopier-Button und Format-Leiste */
 .eda-copy{position:relative;min-height:26px;width:26px}
 .eda-copy.is-done{color:var(--eda-ok)}
 .eda-copy__done{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;color:var(--eda-ok);white-space:nowrap;pointer-events:none}

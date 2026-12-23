@@ -87,6 +87,8 @@ describe("Fokus unter der festen Kopfzeile", () => {
 		expect(UI_CSS).toMatch(/\.eda-group,\.eda-main :is\([^)]*input[^)]*\)\{scroll-margin-top:calc\(var\(--eda-head-h,84px\) \+ 12px\)\}/);
 		// Eingabefelder nach der allgemeinen Regel (gleiches Gewicht): Platz für den Feldnamen darüber
 		const fields = UI_CSS.indexOf(".eda-main :is(input,select,textarea,[contenteditable]){scroll-margin-top:calc(var(--eda-head-h,84px) + 48px)}");
+		// Umgebrochene Bereichsnavigation scrollt mit und braucht denselben Abstand; die klebende (breit) nicht
+		expect(UI_CSS).toMatch(/@container eda \(max-width:820px\)\{.*\.eda-nav button\{width:auto!important;scroll-margin-top:calc\(var\(--eda-head-h,84px\) \+ 12px\)\}/);
 		expect(fields).toBeGreaterThan(UI_CSS.indexOf(".eda-group,.eda-main :is("));
 	});
 });

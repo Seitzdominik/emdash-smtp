@@ -284,7 +284,7 @@ export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: Rea
 	);
 }
 
-/** Überschrift des Bereichs mit höchstens einem Satz Erklärung; längere Erklärungen über `info` (Info-Knopf) */
+/** Überschrift des Bereichs mit höchstens einem Satz Erklärung; längere Erklärungen über `info` (Info-Button) */
 export function SectionHead({ title, intro, info, children }: { title: string; intro?: React.ReactNode; info?: React.ReactNode; children?: React.ReactNode }) {
 	return (
 		<div className="eda-pagehead">
