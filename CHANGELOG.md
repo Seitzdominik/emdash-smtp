@@ -1,17 +1,19 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.5.8 (2026-12-23)
 
 Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse und Forms:
 
 - **Listenzeile** (`ListRow`): `eyebrow` ist jetzt einfache graue Schrift direkt über dem Titel statt einer eigenen
   Zeile mit Abstand, und gehört zum Namen des Links. Neu: `hints` (Hinweise unter dem Titel mit gelbem, rotem,
   grünem oder grauem Punkt), `image` (Bild statt Symbol) und `iconSize="lg"` (48 px). Zeilen ohne diese Angaben sehen aus wie bisher.
-- **Etiketten** (`Chip`), aktive Filter, gedrückte Knöpfe und Link-Knöpfe sind in Hell und Dunkel besser lesbar (Kontrast mindestens 4,5:1).
+- **Etiketten** (`Chip`), aktive Filter, gedrückte Buttons und Link-Buttons sind in Hell und Dunkel besser lesbar (Kontrast mindestens 4,5:1).
 - **Rechte Spalte** (`MainAside`) klebt auf derselben Höhe wie das Bereichsmenü links.
-- **Fokus unter der Kopfzeile**: Felder und Knöpfe, die per Tastatur oder Skript den Fokus bekommen, und angesprungene
+- **Fokus unter der Kopfzeile**: Felder und Buttons, die per Tastatur oder Skript den Fokus bekommen, und angesprungene
   Gruppen verschwinden nicht mehr hinter der festen Kopfzeile. Der Rahmen (`AdminShell`) misst ihre Höhe
   (`--eda-head-h`), weil sie am Handy umbricht. Bei Eingabefeldern bleibt auch der Feldname darüber sichtbar.
+  Am Handy gilt das auch für die umgebrochene Bereichsnavigation.
+- **Bereichsmenü** und rechte Spalte kleben auch dann unter der Kopfzeile, wenn diese auf mittlerer Breite umbricht.
 
 Mail-Admin:
 

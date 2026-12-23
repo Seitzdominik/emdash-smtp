@@ -1,6 +1,6 @@
 {
   "name": "emdash-smtp",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "description": "SMTP-Versand für EmDash: Zugangsdaten im Admin (Passwort verschlüsselt) oder per Secrets, Vorlagen für verbreitete Anbieter, Testmail, Protokoll und sendMail() mit Anhängen für andere Plugins.",
   "type": "module",
   "main": "src/index.ts",

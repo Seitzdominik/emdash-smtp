@@ -109,7 +109,7 @@ function conditionOptions(vars: Variable[]): { value: string; label: string }[] 
 	return out;
 }
 
-/** Kurztext der Bedingung für den Knopf im Kopf */
+/** Kurztext der Bedingung für den Button im Kopf */
 function conditionLabel(when: string | undefined, options: { value: string; label: string }[]): string {
 	if (!when) return "immer";
 	const negated = when.startsWith("!");
@@ -364,7 +364,7 @@ export function BlockList(props: {
 	};
 
 	const items = props.types.map((t) => ({ id: t, label: BLOCK_LABELS[t], icon: BLOCK_ICONS[t], hint: BLOCK_HINTS[t] }));
-	// Als Funktion aufrufen, nicht als <Komponente/>: sonst baut React die Knöpfe bei jeder Eingabe neu auf
+	// Als Funktion aufrufen, nicht als <Komponente/>: sonst baut React die Buttons bei jeder Eingabe neu auf
 	const addMenu = (at: number) => (
 		<div className="sm-add-wrap">
 			<IconPicker<EditorType>

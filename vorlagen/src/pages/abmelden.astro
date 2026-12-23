@@ -5,7 +5,7 @@
  * Einbau: Datei nach `src/pages/abmelden.astro` der Website kopieren und in astro.config
  *   smtpMailer({ ..., unsubscribePage: "/abmelden" })
  * setzen. Der Link in Werbemails führt dann hierher statt sofort abzumelden (Link-Scanner der Mailprogramme
- * rufen Links auf, drücken aber keine Knöpfe). Der Knopf schickt POST an emdash-smtp; danach kommt man mit
+ * rufen Links auf, drücken aber keine Buttons). Der Button schickt POST an emdash-smtp; danach kommt man mit
  * `?status=abgemeldet` (ohne Token) zurück.
  *
  * Gestaltung gern an die Website anpassen (Layout, Schriften). Bitte beibehalten:
@@ -60,7 +60,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 				) : action ? (
 					<>
 						<h1>Werbung abbestellen</h1>
-						<p>Mit dem Knopf bekommst du an diese E-Mail-Adresse keine Werbung mehr von uns.</p>
+						<p>Mit dem Button bekommst du an diese E-Mail-Adresse keine Werbung mehr von uns.</p>
 						<form method="post" action={action}>
 							<input type="hidden" name="bestaetigt" value="1" />
 							<button type="submit">Keine Werbung mehr erhalten</button>

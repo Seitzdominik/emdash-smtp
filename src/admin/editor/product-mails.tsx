@@ -270,7 +270,7 @@ function MailEditor(props: {
 
 			<details className="sm-details">
 				<summary>Platzhalter</summary>
-				<p className="sm-sub">Klick fügt an der Schreibmarke ein; der Knopf daneben kopiert den Platzhalter.</p>
+				<p className="sm-sub">Klick fügt an der Schreibmarke ein; der Button daneben kopiert den Platzhalter.</p>
 				<PlaceholderRows vars={vars} undt={props.undt} onInsert={(n) => targets.current()?.insert(n)} />
 			</details>
 

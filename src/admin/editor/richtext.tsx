@@ -106,7 +106,7 @@ export interface InsertTarget {
 	insert(name: string): void;
 }
 
-/** Zuletzt fokussiertes Feld; der Platzhalter-Knopf fügt dort an der Schreibmarke ein */
+/** Zuletzt fokussiertes Feld; der Platzhalter-Button fügt dort an der Schreibmarke ein */
 export const TargetContext = React.createContext<{ set(t: InsertTarget | null): void; current(): InsertTarget | null }>({ set: () => {}, current: () => null });
 
 /** Einzeiliges Eingabefeld, das Platzhalter an der Schreibmarke annimmt */

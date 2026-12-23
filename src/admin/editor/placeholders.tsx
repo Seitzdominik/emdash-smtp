@@ -1,4 +1,4 @@
-/** Platzhalter-Liste: Klick fügt an der Schreibmarke ein, der Kopierknopf legt „{name}“ in die Zwischenablage */
+/** Platzhalter-Liste: Klick fügt an der Schreibmarke ein, der Kopier-Button legt „{name}“ in die Zwischenablage */
 import * as React from "react";
 import { CopyButton } from "../ui";
 import type { Variable } from "./blocks";
