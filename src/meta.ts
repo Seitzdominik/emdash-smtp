@@ -5,7 +5,7 @@
  * unter Einstellungen → E-Mail die ID des gewählten Anbieters; mit derselben ID bleibt die Auswahl erhalten.
  */
 export const PLUGIN_ID = "smtp-mailer";
-export const VERSION = "0.5.9";
+export const VERSION = "0.5.10";
 
 /** Nur der E-Mail-Transport. Speicher (Protokoll) braucht keine Capability. */
 /** content:read ab 0.3.0: Der Versandlauf liest beim Senden die aktuellen Texte der Produktmail am Produkt. */

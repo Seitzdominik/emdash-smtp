@@ -146,6 +146,15 @@ describe("Renderer", () => {
 		expect(r.anrede).toBe("sie");
 	});
 
+	it("lange Adressen und Links umbrechen: alle drei Zellen des Rahmens, feste äußere Tabellen (layout-3)", async () => {
+		const { html } = await render();
+		const styles = (cls: string) => html.match(new RegExp(`class="${cls}"[^>]*style="([^"]*)"`))?.[1] ?? "";
+		const cells = [html.match(/<td align="left" class="em-text" style="([^"]*)"/)?.[1] ?? "", styles("em-card em-pad"), html.match(/<td class="em-muted" style="([^"]*)"/)?.[1] ?? ""];
+		for (const c of cells) expect(c).toContain("word-wrap:break-word;word-break:break-word");
+		expect(styles("em-outer")).toContain("table-layout:fixed");
+		expect(styles("em-container")).toContain("table-layout:fixed");
+	});
+
 	it("Layout: Outlook-Button, Vorschautext, Dunkelmodus, Logo, Fußzeile, kein Flex/Grid, unter 100 KB", async () => {
 		const r = await render();
 		expect(r.html).toMatch(/<!--\[if mso\]><v:roundrect[^>]*href="https:\/\/shop\.example\/login\?token=abc&amp;x=1"/);

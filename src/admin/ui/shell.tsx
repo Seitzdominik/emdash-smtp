@@ -93,6 +93,33 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 		return () => seen.disconnect();
 	}, []);
 
+	// Mehrzeilige Felder scrollt Chrome beim Fokus (Umschalt+Tab) nicht unter der festen Kopfzeile hervor, andere schon.
+	// Nicht beim Mausklick (die Seite würde unter dem Zeiger wegrutschen) und nicht bei der Rückkehr ins Fenster.
+	React.useEffect(() => {
+		const el = shell.current;
+		if (!el) return;
+		let pressed = false;
+		let left: Element | null = null;
+		const down = () => {
+			pressed = true;
+			setTimeout(() => (pressed = false));
+		};
+		const away = () => void (left = document.activeElement);
+		const focus = (e: FocusEvent) => {
+			const back = left === e.target;
+			left = null;
+			if (e.target instanceof HTMLTextAreaElement && !pressed && !back) e.target.scrollIntoView?.({ block: "nearest" });
+		};
+		el.addEventListener("mousedown", down, true);
+		el.addEventListener("focusin", focus);
+		window.addEventListener("blur", away);
+		return () => {
+			el.removeEventListener("mousedown", down, true);
+			el.removeEventListener("focusin", focus);
+			window.removeEventListener("blur", away);
+		};
+	}, []);
+
 	React.useEffect(() => {
 		const h = (e: BeforeUnloadEvent) => {
 			if (!dirty.current) return;

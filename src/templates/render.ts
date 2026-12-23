@@ -11,11 +11,18 @@ import type { Anrede, Block, MailContent, MailManifest, NoticeTone, Span, Templa
 import { conditionHolds, fill, getPath, type ValueSource } from "./vars";
 
 /** Steigt bei jeder Änderung am Layout (dann neue Sichtprüfung im Testdienst). */
-export const LAYOUT_VERSION = "layout-2";
+export const LAYOUT_VERSION = "layout-3";
 
 const WIDTH = 600;
 const PAD = 32;
 export const INNER = WIDTH - 2 * PAD;
+/**
+ * Lange E-Mail-Adressen und Links umbrechen, sonst wird die Mail am Handy breiter als der Bildschirm (layout-3).
+ * `overflow-wrap` allein reicht nicht: Tabellen richten sich weiter nach der längsten Zeichenkette, erst
+ * `word-break` hebt das auf. Programme ohne `word-break` brechen über `word-wrap` und die feste Tabelle um. Vererbt
+ * sich von den drei Zellen des Rahmens auf alle Bausteine.
+ */
+const WRAP = "word-wrap:break-word;word-break:break-word";
 
 export interface RenderInput {
 	manifest: MailManifest;
@@ -375,12 +382,12 @@ export function renderMail(input: RenderInput): RenderedMail {
 		`@media (max-width:620px){.em-container{width:100% !important}.em-pad{padding:24px 20px !important}}${darkCss(brand, outerDark)}</style></head>` +
 		`<body class="em-body" style="margin:0;padding:0;background:${outerLight}">` +
 		(preheader ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(preheader)}${filler}</div>` : "") +
-		`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="em-outer" style="background:${outerLight}"><tr><td align="center" style="padding:24px 12px">` +
+		`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="em-outer" style="table-layout:fixed;background:${outerLight}"><tr><td align="center" style="padding:24px 12px">` +
 		`<!--[if mso]><table role="presentation" width="${WIDTH}" align="center" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->` +
-		`<table role="presentation" class="em-container" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:${WIDTH}px;width:100%">` +
-		`<tr><td align="${align}" class="em-text" style="padding:8px ${PAD}px 20px ${PAD}px;font-family:${ctx.font};color:${c.text}">${logoHtml(brand, align)}</td></tr>` +
-		`<tr><td class="em-card em-pad" style="background:${c.surface};border-radius:${brand.radius.card}px;padding:${PAD}px;font-family:${ctx.font};color:${c.text}">${body}</td></tr>` +
-		`<tr><td class="em-muted" style="padding:20px ${PAD}px 8px ${PAD}px;font-family:${ctx.font};font-size:12px;line-height:1.5;color:${c.muted};text-align:${align}">${footer}</td></tr>` +
+		`<table role="presentation" class="em-container" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;max-width:${WIDTH}px;width:100%">` +
+		`<tr><td align="${align}" class="em-text" style="padding:8px ${PAD}px 20px ${PAD}px;${WRAP};font-family:${ctx.font};color:${c.text}">${logoHtml(brand, align)}</td></tr>` +
+		`<tr><td class="em-card em-pad" style="background:${c.surface};border-radius:${brand.radius.card}px;padding:${PAD}px;${WRAP};font-family:${ctx.font};color:${c.text}">${body}</td></tr>` +
+		`<tr><td class="em-muted" style="padding:20px ${PAD}px 8px ${PAD}px;${WRAP};font-family:${ctx.font};font-size:12px;line-height:1.5;color:${c.muted};text-align:${align}">${footer}</td></tr>` +
 		`</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
 
 	const textParts = groups.flatMap((g) => g.blocks.map((b) => blockText(g.ctx, b))).filter((t) => t.trim());
