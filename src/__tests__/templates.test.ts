@@ -186,10 +186,10 @@ describe("Renderer", () => {
 		// Fläche als bgcolor an derselben Zelle wie der Link, nirgends vor Outlook versteckt
 		const button = html.match(/<td[^>]*class="em-btn"[^>]*>[\s\S]*?<\/a>/)![0];
 		expect(button).toMatch(/^<td align="center" bgcolor="#[0-9a-f]{6}"/i);
-		expect(button).toContain("mso-padding-alt:13px 0");
+		expect(button).toContain("mso-padding-alt:0");
 		expect(button).not.toContain("mso-hide");
-		// Seitlicher Rand für Outlook liegt im Link, also klickbar, und fehlt in allen anderen Programmen
-		expect(button).toMatch(/<a [^>]*><!--\[if mso\]>&emsp;&ensp;<!\[endif\]-->Anmelden<!--\[if mso\]>&ensp;&emsp;&#8203;<!\[endif\]--><\/a>$/);
+		// Der ganze Rand für Outlook liegt im Link, also klickbar, und fehlt in allen anderen Programmen
+		expect(button).toContain('><!--[if mso]><span style="mso-text-raise:10pt">&emsp;&ensp;</span><![endif]-->Anmelden<!--[if mso]><span style="mso-text-raise:-10pt">&ensp;&emsp;&#8203;</span><![endif]--></a>');
 	});
 
 	it("Logo mittig und getönter Hintergrund", async () => {

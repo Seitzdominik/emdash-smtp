@@ -167,16 +167,17 @@ function gap(html: string, bottom: number, top = 0): string {
 /**
  * Ein Button für alle Programme (layout-4). Outlook (Windows) färbt im Dunkelmodus jede Schrift um, Flächen aber nur
  * in Tabellen, nicht in VML: Mit VML stand dort dunkle Schrift auf Blau und helle auf Gelb. Dafür sind die Ecken in
- * Outlook eckig, wie bei Karte und Hinweisboxen. Outlook ignoriert Padding am Link: oben und unten kommt es von der
- * Zelle (`mso-padding-alt`), links und rechts aus Leerzeichen im Link, damit dieser Rand klickbar bleibt.
+ * Outlook eckig, wie bei Karte und Hinweisboxen. Outlook ignoriert Padding am Link; dort kommt der Rand aus
+ * Leerzeichen im Link: Ihre Breite macht ihn links und rechts, das erste hebt die oberste Zeile an, das letzte senkt
+ * die unterste (`mso-text-raise`). So füllt der Link den ganzen Button und nicht nur die Schrift.
  */
 function button(ctx: Ctx, label: string, href: string): string {
 	const r = ctx.brand.radius.button;
 	const { brand, onBrand } = ctx.c;
 	return gap(
-		`<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="${brand}" class="em-btn" style="border-radius:${r}px;background:${brand};mso-padding-alt:13px 0">` +
-			`<a href="${escapeHtml(href)}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${onBrand};text-decoration:none;border-radius:${r}px;background:${brand}">` +
-			`<!--[if mso]>&emsp;&ensp;<![endif]-->${escapeHtml(label)}<!--[if mso]>&ensp;&emsp;&#8203;<![endif]--></a>` +
+		`<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="${brand}" class="em-btn" style="border-radius:${r}px;background:${brand};mso-padding-alt:0">` +
+			`<a href="${escapeHtml(href)}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;mso-line-height-rule:at-least;color:${onBrand};text-decoration:none;border-radius:${r}px;background:${brand}">` +
+			`<!--[if mso]><span style="mso-text-raise:10pt">&emsp;&ensp;</span><![endif]-->${escapeHtml(label)}<!--[if mso]><span style="mso-text-raise:-10pt">&ensp;&emsp;&#8203;</span><![endif]--></a>` +
 			`</td></tr></table>`,
 		24,
 		8,
