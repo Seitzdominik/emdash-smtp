@@ -1,7 +1,7 @@
 /**
  * Renderer: Vorlage + Variablen + Marke → Betreff, Vorschautext, HTML und Textversion.
  *
- * Festes Layout für Mailprogramme: Tabellen, Inline-Styles, Breite 600 px, Button in Outlook als VML,
+ * Festes Layout für Mailprogramme: Tabellen, Inline-Styles, Breite 600 px, ein Button für alle Programme,
  * versteckter Vorschautext, Dunkelmodus über `prefers-color-scheme` (Apple Mail, Outlook.com via data-ogsc).
  * Alle Werte werden escaped; Links nur https:, http:, mailto:. Die Textversion entsteht aus den Bausteinen,
  * nicht aus dem HTML.
@@ -11,7 +11,7 @@ import type { Anrede, Block, MailContent, MailManifest, NoticeTone, Span, Templa
 import { conditionHolds, fill, getPath, type ValueSource } from "./vars";
 
 /** Steigt bei jeder Änderung am Layout (dann neue Sichtprüfung im Testdienst). */
-export const LAYOUT_VERSION = "layout-3";
+export const LAYOUT_VERSION = "layout-4";
 
 const WIDTH = 600;
 const PAD = 32;
@@ -164,19 +164,19 @@ function gap(html: string, bottom: number, top = 0): string {
 	return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="padding:${top}px 0 ${bottom}px 0">${html}</td></tr></table>`;
 }
 
+/**
+ * Ein Button für alle Programme (layout-4). Outlook (Windows) färbt im Dunkelmodus jede Schrift um, Flächen aber nur
+ * in Tabellen, nicht in VML: Mit VML stand dort dunkle Schrift auf Blau und helle auf Gelb. Dafür sind die Ecken in
+ * Outlook eckig, wie bei Karte und Hinweisboxen. Outlook ignoriert Padding am Link: oben und unten kommt es von der
+ * Zelle (`mso-padding-alt`), links und rechts aus Leerzeichen im Link, damit dieser Rand klickbar bleibt.
+ */
 function button(ctx: Ctx, label: string, href: string): string {
-	const l = escapeHtml(label);
-	const h = escapeHtml(href);
-	const width = Math.max(160, Math.min(INNER, Math.round(label.length * 9.5 + 56)));
 	const r = ctx.brand.radius.button;
-	const arc = Math.round((Math.min(r, 22) / 44) * 100);
-	// Outlook (Windows) bekommt nur den VML-Button: Eine Zelle mit Hintergrund dahinter färbt Outlook im
-	// Dunkelmodus um (heller Kasten um den Button, layout-1). Die HTML-Fassung blendet dort `mso-hide:all` aus, nicht
-	// `[if !mso]`: T-Online entfernt alles zwischen diesen Kommentaren, der Button fehlte dort bis layout-2 ganz.
+	const { brand, onBrand } = ctx.c;
 	return gap(
-		`<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${h}" style="height:46px;v-text-anchor:middle;width:${width}px" arcsize="${arc}%" stroke="f" fillcolor="${ctx.c.brand}"><w:anchorlock/><center style="color:${ctx.c.onBrand};font-family:Arial,sans-serif;font-size:16px;font-weight:bold">${l}</center></v:roundrect><![endif]-->` +
-			`<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="${MSO_HIDE}"><tr><td align="center" bgcolor="${ctx.c.brand}" class="em-btn" style="${MSO_HIDE};border-radius:${r}px;background:${ctx.c.brand}">` +
-			`<a href="${h}" class="em-btn-a" style="${MSO_HIDE};display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${ctx.c.onBrand};text-decoration:none;border-radius:${r}px;background:${ctx.c.brand}">${l}</a>` +
+		`<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="${brand}" class="em-btn" style="border-radius:${r}px;background:${brand};mso-padding-alt:13px 0">` +
+			`<a href="${escapeHtml(href)}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${onBrand};text-decoration:none;border-radius:${r}px;background:${brand}">` +
+			`<!--[if mso]>&emsp;&ensp;<![endif]-->${escapeHtml(label)}<!--[if mso]>&ensp;&emsp;&#8203;<![endif]--></a>` +
 			`</td></tr></table>`,
 		24,
 		8,

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.11 (2026-12-23)
+
+- **Buttons in Outlook im Dunkelmodus**: Outlook 2021, Outlook 2024 und Microsoft 365 für Windows zeigten dunkle Schrift auf
+  blauen und helle Schrift auf gelben Buttons, beides kaum lesbar. Jetzt passen Schrift und Fläche zusammen.
+- In Outlook für Windows haben Buttons dafür eckige statt runder Ecken, wie dort auch Karten und Hinweisboxen. Sie sind so
+  breit wie ihr Text.
+- Bekannt: In der Gmail-App auf Android bleibt die Buttonschrift bei hellen Markenfarben wie Gelb im Dunkelmodus schlecht
+  lesbar, siehe [EINBAU.md](EINBAU.md#7-mails-aus-vorlagen-ab-02).
+- Layout-Version `layout-4`, mit Mustermails in 22 Ansichten geprüft (Outlook 2016 bis 2024, Microsoft 365, Outlook.com, Gmail,
+  Apple Mail, iPhone, GMX, Web.de, T-Online).
+
 ## 0.5.10 (2026-12-23)
 
 - **Buttons in T-Online**: Im Webmail von T-Online fehlte bisher jeder Button, auch in Mails mit Anmeldelink; an seiner

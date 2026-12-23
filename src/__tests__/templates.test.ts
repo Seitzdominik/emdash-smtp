@@ -155,9 +155,8 @@ describe("Renderer", () => {
 		expect(styles("em-container")).toContain("table-layout:fixed");
 	});
 
-	it("Layout: Outlook-Button, Vorschautext, Dunkelmodus, Logo, Fußzeile, kein Flex/Grid, unter 100 KB", async () => {
+	it("Layout: Vorschautext, Dunkelmodus, Logo, Fußzeile, kein Flex/Grid, unter 100 KB", async () => {
 		const r = await render();
-		expect(r.html).toMatch(/<!--\[if mso\]><v:roundrect[^>]*href="https:\/\/shop\.example\/login\?token=abc&amp;x=1"/);
 		expect(r.html).toContain("Danke, Kim!");
 		expect(r.html).toContain("prefers-color-scheme: dark");
 		expect(r.html).toContain("[data-ogsc]");
@@ -168,7 +167,7 @@ describe("Renderer", () => {
 		expect(new TextEncoder().encode(r.html).length).toBeLessThan(100_000);
 	});
 
-	it("nichts steht nur in [if !mso] (T-Online löscht es): Button und dunkles Logo stehen frei, Outlook blendet sie aus", async () => {
+	it("nichts steht nur in [if !mso] (T-Online löscht es): Button und dunkles Logo stehen frei", async () => {
 		const { html } = await render();
 		expect(html).not.toMatch(/\[if\s*!\s*mso/i);
 		// Was übrig bleibt, wenn ein Programm alle bedingten Kommentare samt Inhalt löscht
@@ -176,10 +175,21 @@ describe("Renderer", () => {
 		expect(rest).not.toContain("<!--");
 		expect(rest).toMatch(/<a href="https:\/\/shop\.example\/login\?token=abc&amp;x=1" class="em-btn-a"[^>]*>Anmelden<\/a>/);
 		expect(rest).toContain('src="https://shop.example/logo-dark.png"');
-		// Outlook (Windows) bekommt den Button als VML, deshalb sind Tabelle, Zelle und Link der HTML-Fassung dort versteckt
-		const button = rest.match(/<table[^>]*>(?:(?!<table)[\s\S])*?class="em-btn-a"[^>]*>/)![0];
-		expect(button.match(/<(table|td|a) [^>]*mso-hide:all/g)).toHaveLength(3);
+		// In Outlook (Windows) zusätzlich über mso-hide ausgeblendet
 		expect(rest).toMatch(/<div class="em-logo-dark" style="mso-hide:all;display:none[^>]*><img [^>]*mso-hide:all/);
+	});
+
+	it("Button: eine Tabelle für alle Programme, kein VML (Outlook färbt im Dunkelmodus sonst nur die Schrift um)", async () => {
+		const { html } = await render();
+		expect(html).not.toMatch(/<v:|<w:/);
+		expect(html.match(/class="em-btn-a"/g)).toHaveLength(1);
+		// Fläche als bgcolor an derselben Zelle wie der Link, nirgends vor Outlook versteckt
+		const button = html.match(/<td[^>]*class="em-btn"[^>]*>[\s\S]*?<\/a>/)![0];
+		expect(button).toMatch(/^<td align="center" bgcolor="#[0-9a-f]{6}"/i);
+		expect(button).toContain("mso-padding-alt:13px 0");
+		expect(button).not.toContain("mso-hide");
+		// Seitlicher Rand für Outlook liegt im Link, also klickbar, und fehlt in allen anderen Programmen
+		expect(button).toMatch(/<a [^>]*><!--\[if mso\]>&emsp;&ensp;<!\[endif\]-->Anmelden<!--\[if mso\]>&ensp;&emsp;&#8203;<!\[endif\]--><\/a>$/);
 	});
 
 	it("Logo mittig und getönter Hintergrund", async () => {
@@ -246,7 +256,7 @@ describe("Renderer", () => {
 
 	it("Mustermail rendert mit allen Bausteinen", async () => {
 		const r = await previewTemplate(SAMPLE_ID, { brand: BRAND, settings: SETTINGS });
-		for (const s of ["em-notice-info", "em-notice-success", "em-notice-warning", "v:roundrect", "Onlinekurs Grundlagen", "Konto öffnen", "Video: Willkommen", "border-top:1px solid"]) expect(r.html).toContain(s);
+		for (const s of ["em-notice-info", "em-notice-success", "em-notice-warning", "em-btn-a", "Onlinekurs Grundlagen", "Konto öffnen", "Video: Willkommen", "border-top:1px solid"]) expect(r.html).toContain(s);
 		expect(r.subject).toBe("Mustermail: Layout von Muster-Shop");
 		// Jeder Text-Container bekommt im Dunkelmodus die helle Schriftfarbe
 		expect(r.html).toMatch(/class="em-notice em-notice-info em-text"/);

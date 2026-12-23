@@ -238,6 +238,9 @@ Texte, andere Schlüssel werden aus dem Wort gebildet („projekt_team“ → �
 - **Logo im Dunkelmodus**: Outlook 2021 (Windows), Outlook.com und die Gmail-App zeigen auch im Dunkelmodus das helle Logo.
   Dunkle Schrift ist dort auf dunklem Grund kaum lesbar. Sicher ist ein Logo, das auf hellem und dunklem Grund
   funktioniert, z. B. mit eigener Hintergrundfläche.
+- **Buttons im Dunkelmodus**: Die Gmail-App auf Android hellt dunkle Schrift auf, lässt helle Flächen wie Gelb aber
+  stehen. Mit einer hellen Markenfarbe ist die Buttonschrift dort schlecht lesbar, verhindern lässt sich das nicht
+  zuverlässig. Dunklere Markenfarben mit weißer Schrift (z. B. Blau) sind nicht betroffen.
 - Andere Plugins lesen die gewählte Anrede mit `await mailAnrede()` aus `emdash-smtp/server` (ab 0.5.1), z. B. um
   eigene Texte gleich anzureden. Ergebnis `"du"` oder `"sie"`, ohne Einstellung `"du"`.
 
