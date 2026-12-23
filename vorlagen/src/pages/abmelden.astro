@@ -52,6 +52,8 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 			button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 0; background: #171717; color: #fff; cursor: pointer; }
 			button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 			p.klein { font-size: 0.9rem; color: #555; }
+			/* „E-Mail“ nicht am Bindestrich umbrechen */
+			.wort { white-space: nowrap; }
 		</style>
 	</head>
 	<body>
@@ -60,14 +62,14 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 				abgemeldet ? (
 					<>
 						<h1>Abgemeldet</h1>
-						<p>Über diese Website geht an diese Adresse keine Werbung mehr per E-Mail.</p>
+						<p>Über diese Website geht an diese Adresse keine Werbung mehr per <span class="wort">E-Mail</span>.</p>
 						<p class="klein">{NEWSLETTER}</p>
 						<p class="klein">Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.</p>
 					</>
 				) : action ? (
 					<>
 						<h1>Werbung abbestellen</h1>
-						<p>Nach dem Klick auf den Button geht über diese Website keine Werbung mehr an deine E-Mail-Adresse.</p>
+						<p>Nach dem Klick auf den Button geht über diese Website keine Werbung mehr an deine <span class="wort">E-Mail</span>-Adresse.</p>
 						<form method="post" action={action}>
 							<input type="hidden" name="bestaetigt" value="1" />
 							<button type="submit">Keine Werbung mehr erhalten</button>
@@ -78,7 +80,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 				) : (
 					<>
 						<h1>Link ungültig</h1>
-						<p>Dieser Abmeldelink ist ungültig oder unvollständig. Bitte nutze den Link aus der E-Mail oder antworte einfach auf die E-Mail.</p>
+						<p>Dieser Abmeldelink ist ungültig oder unvollständig. Bitte nutze den Link aus der <span class="wort">E-Mail</span> oder antworte einfach auf die <span class="wort">E-Mail</span>.</p>
 					</>
 				)
 			}

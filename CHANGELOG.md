@@ -1,5 +1,10 @@
 # Changelog
 
+## Unveröffentlicht
+
+- **Abmeldeseite**: „E-Mail“ bricht nicht mehr mitten im Wort um. Wer `abmelden.astro` schon kopiert hat, übernimmt die Klasse
+  `wort` von Hand oder kopiert die Vorlage neu.
+
 ## 0.5.12 (2026-12-23)
 
 - **Abmeldung von Werbung**: Abmeldeseite, Textantwort und Admin-Bereich versprechen nur noch, was die Abmeldung leistet:
