@@ -272,6 +272,13 @@ a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--e
 .eda-copy{position:relative;min-height:26px;width:26px}
 .eda-copy.is-done{color:var(--eda-ok)}
 .eda-copy__done{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;color:var(--eda-ok);white-space:nowrap;pointer-events:none}
+/* Fenster, wenn der Browser nicht kopiert: liegt über allem, Platz setzt CopyButton (left/top) */
+.eda-copy__pop{position:fixed;inset:auto;z-index:60;box-sizing:border-box;width:min(320px,calc(100vw - 16px));margin:0;padding:12px;border:1px solid var(--eda-line);border-radius:10px;background:var(--eda-bg);box-shadow:0 12px 32px rgb(0 0 0/.16);font-size:13px;line-height:1.5;font-weight:400;text-align:left;text-transform:none;letter-spacing:0;color:var(--eda-text);white-space:normal}
+.eda-copy__hint{margin:0 32px 8px 0}
+.eda-copy__pop .eda-copy__text{display:block;box-sizing:border-box;width:100%;min-height:0;margin:0;padding:6px 8px;border:1px solid var(--eda-line);border-radius:6px;background:var(--eda-fill);color:var(--eda-text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;resize:none}
+.eda-copy__close{position:absolute;top:8px;right:8px}
+/* Unter 16px zoomt das iPhone beim Antippen in das Feld */
+@media (pointer:coarse){.eda-copy__pop .eda-copy__text{font-size:16px}}
 .eda-toolbar{display:flex;gap:2px;align-items:center}
 .eda-toolbar__btn{display:grid;place-items:center;min-height:26px;width:28px;margin:0;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--eda-sub);cursor:pointer}
 .eda-toolbar__btn svg{display:block}

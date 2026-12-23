@@ -204,36 +204,163 @@ export function MenuButton(props: { label: string; icon?: IconName; text?: strin
 
 // ------------------------------------------------------------------ Kopier-Button
 
+/**
+ * Text in die Zwischenablage legen (ab 0.5.12). `true` nur, wenn der Browser das Kopieren bestätigt hat; bei `false`
+ * den Text zum Markieren zeigen (macht `CopyButton` selbst). Nur nach einem Klick oder Tastendruck aufrufen.
+ */
+export async function copyText(text: string): Promise<boolean> {
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch {
+		// Ohne Clipboard-API (z. B. ohne https) oder gesperrt: über ein verstecktes Feld
+		return copyViaField(text);
+	}
+}
+
+function copyViaField(text: string): boolean {
+	const active = document.activeElement as HTMLElement | null;
+	const sel = document.getSelection();
+	const ranges = sel ? Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i)) : [];
+	const ta = document.createElement("textarea");
+	ta.value = text;
+	ta.readOnly = true;
+	ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+	// Hinter einem modalen Dialog ist die Seite gesperrt, dort lässt sich nichts markieren
+	([...document.querySelectorAll("dialog[open]")].pop() ?? document.body).appendChild(ta);
+	try {
+		ta.focus({ preventScroll: true });
+		ta.select();
+		// Ohne Fokus würde execCommand eine fremde Markierung kopieren
+		return document.activeElement === ta && document.execCommand("copy");
+	} catch {
+		return false;
+	} finally {
+		ta.remove();
+		active?.focus({ preventScroll: true });
+		if (sel && ranges.length) {
+			sel.removeAllRanges();
+			for (const r of ranges) sel.addRange(r);
+		}
+	}
+}
+
+/** Platz für ein Fenster am Button: darunter, sonst darüber, immer im sichtbaren Bereich */
+export function popPlace(btn: { left: number; top: number; bottom: number }, box: { width: number; height: number }, view: { width: number; height: number }): { left: number; top: number } {
+	const gap = 6;
+	const edge = 8;
+	const below = btn.bottom + gap;
+	const top = below + box.height > view.height - edge ? btn.top - gap - box.height : below;
+	return { left: Math.round(Math.max(edge, Math.min(btn.left, view.width - edge - box.width))), top: Math.round(Math.max(edge, top)) };
+}
+
+/**
+ * Kopier-Button. „Kopiert“ erscheint nur, wenn wirklich kopiert wurde. Sonst öffnet sich ein kleines Fenster mit dem
+ * markierten Text; es liegt über der Seite und verschiebt nichts (ab 0.5.12).
+ */
 export function CopyButton({ text, label }: { text: string; label: string }) {
 	const [done, setDone] = React.useState(false);
+	const [failed, setFailed] = React.useState(false);
+	const btn = React.useRef<HTMLButtonElement>(null);
+	const busy = React.useRef(false);
+	const boxId = `${React.useId()}-copy`;
 	React.useEffect(() => {
 		if (!done) return;
 		const t = setTimeout(() => setDone(false), 1500);
 		return () => clearTimeout(t);
 	}, [done]);
 	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch {
-			// Ohne Clipboard-API (z. B. ohne https): über ein verstecktes Feld
-			const ta = document.createElement("textarea");
-			ta.value = text;
-			ta.style.position = "fixed";
-			ta.style.opacity = "0";
-			document.body.appendChild(ta);
-			ta.select();
-			document.execCommand("copy");
-			ta.remove();
-		}
-		setDone(true);
+		if (busy.current) return;
+		busy.current = true;
+		const ok = await copyText(text);
+		busy.current = false;
+		setDone(ok);
+		setFailed(!ok);
 	};
+	const close = React.useCallback((refocus: boolean) => {
+		setFailed(false);
+		if (refocus) btn.current?.focus({ preventScroll: true });
+	}, []);
 	return (
-		<button type="button" className={buttonClass("icon", "sm", `eda-copy${done ? " is-done" : ""}`)} aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={() => void copy()}>
-			<Icon name={done ? "check" : "copy"} size={16} />
-			<span className="eda-copy__done" aria-live="polite">
-				{done ? "Kopiert" : ""}
-			</span>
-		</button>
+		<>
+			<button
+				type="button"
+				ref={btn}
+				className={buttonClass("icon", "sm", `eda-copy${done ? " is-done" : ""}`)}
+				aria-label={label}
+				title={label}
+				aria-expanded={failed || undefined}
+				aria-controls={failed ? boxId : undefined}
+				onMouseDown={(e) => e.preventDefault()}
+				onClick={() => (failed ? close(true) : void copy())}
+			>
+				<Icon name={done ? "check" : "copy"} size={16} />
+				<span className="eda-copy__done" aria-live="polite">
+					{done ? "Kopiert" : ""}
+				</span>
+			</button>
+			{failed && <CopyFallback id={boxId} text={text} btn={btn} close={close} />}
+		</>
+	);
+}
+
+function CopyFallback({ id, text, btn, close }: { id: string; text: string; btn: React.RefObject<HTMLButtonElement | null>; close: (refocus: boolean) => void }) {
+	const box = React.useRef<HTMLDivElement>(null);
+	const field = React.useRef<HTMLTextAreaElement>(null);
+	React.useLayoutEffect(() => {
+		const el = box.current;
+		if (!el) return;
+		// Oberste Ebene des Browsers: nichts schneidet das Fenster ab (scrollende Listen, Dialoge). Ältere Browser: fixed
+		if (typeof el.showPopover === "function") {
+			el.setAttribute("popover", "manual");
+			el.showPopover();
+		}
+		const place = () => {
+			if (!btn.current) return;
+			const p = popPlace(btn.current.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight });
+			el.style.left = `${p.left}px`;
+			el.style.top = `${p.top}px`;
+		};
+		place();
+		field.current?.focus({ preventScroll: true });
+		field.current?.select();
+		const onDown = (e: MouseEvent) => {
+			if (!el.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) close(false);
+		};
+		document.addEventListener("mousedown", onDown);
+		window.addEventListener("resize", place);
+		window.addEventListener("scroll", place, true);
+		return () => {
+			document.removeEventListener("mousedown", onDown);
+			window.removeEventListener("resize", place);
+			window.removeEventListener("scroll", place, true);
+		};
+	}, [btn, close]);
+	return (
+		<div
+			ref={box}
+			id={id}
+			role="dialog"
+			aria-label="Bitte selbst kopieren"
+			aria-describedby={`${id}-text`}
+			className="eda-copy__pop"
+			onClick={(e) => e.stopPropagation()}
+			onKeyDown={(e) => {
+				if (e.key !== "Escape") return;
+				// Nur dieses Fenster schließen, nicht das Popover oder den Dialog darunter
+				e.preventDefault();
+				e.stopPropagation();
+				close(true);
+			}}
+		>
+			<p id={`${id}-text`} className="eda-copy__hint">
+				Der Browser lässt das Kopieren hier nicht zu. Der Text ist markiert, bitte selbst kopieren.
+			</p>
+			<textarea ref={field} className="eda-copy__text" aria-label="Text zum Kopieren" readOnly rows={Math.min(6, Math.max(2, text.split("\n").length))} value={text} onFocus={(e) => e.currentTarget.select()} />
+			<button type="button" className={buttonClass("icon", "sm", "eda-copy__close")} aria-label="Schließen" title="Schließen" onClick={() => close(true)}>
+				<Icon name="close" size={14} />
+			</button>
+		</div>
 	);
 }
 

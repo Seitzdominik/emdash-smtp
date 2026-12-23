@@ -5,6 +5,10 @@
 - **Abmeldung von Werbung**: Der Hinweis auf der Abmeldeseite und in der einfachen Textantwort passt jetzt auch auf Websites
   ohne Shop: „Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.“ Abgemeldet wird
   wie bisher nur Werbung. Wer `abmelden.astro` schon kopiert hat, ändert den Satz dort von Hand (zwei Stellen).
+- **Gemeinsame Admin-Vorlage** (`controls.tsx`, `styles.ts`, `index.ts` in `src/admin/ui`), auch für Commerce, Kurse, Forms
+  und Firmendaten: `CopyButton` meldet „Kopiert“ nur noch, wenn der Browser das Kopieren bestätigt. Sonst öffnet sich ein
+  kleines Fenster mit dem markierten Text zum Selbstkopieren, ohne dass sich etwas auf der Seite verschiebt. Kopieren ohne
+  Clipboard-API klappt jetzt auch in Dialogen. Neu als Helfer: `copyText(text)`, liefert `true` nur bei Erfolg.
 
 ## 0.5.11 (2026-12-23)
 
