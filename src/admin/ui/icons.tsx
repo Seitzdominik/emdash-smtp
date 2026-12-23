@@ -66,6 +66,9 @@ const P = {
 	arrowRight: "M5 12h14M13 6l6 6-6 6",
 	// Formulare (ab 0.5.2): Blatt mit zwei beschrifteten Eingabefeldern
 	form: "M5 3h14v18H5zM8 6.5h4M8 9h8v2.5H8zM8 14h4M8 16.5h8V19H8z",
+	// Firma und Geld (ab 0.5.9)
+	building: "M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3",
+	euro: "M18.5 6.5a7 7 0 1 0 0 11M4 10.5h9M4 13.5h9",
 } as const;
 
 export type IconName = keyof typeof P;

@@ -7,7 +7,9 @@ export const UI_CSS = `
 --eda-text:var(--text-color-kumo-default,#171717);--eda-sub:var(--text-color-kumo-subtle,#5f5f5f);--eda-brand:var(--color-kumo-brand,#2563eb);
 --eda-danger:var(--text-color-kumo-danger,#dc2626);--eda-warn:var(--color-kumo-warning,#b45309);--eda-ok:var(--color-kumo-success,#15803d);
 --eda-fill:var(--color-kumo-fill,#f4f4f5);--eda-tint:color-mix(in srgb,var(--eda-brand) 9%,transparent);--eda-r:8px;
-color:var(--eda-text);font-size:14px;line-height:1.45;container:eda/inline-size}
+color:var(--eda-text);font-size:14px;line-height:1.45;container:eda/inline-size;position:relative}
+/* position:relative ist nötig: Sonst hängen die absolut gesetzten Texte für Screenreader (.eda-sr) am Rahmen von EmDash
+   statt am Scrollbereich, der Rahmen wird höher als das Fenster und verrutscht beim Fokussieren samt Kopfzeile */
 .eda *{box-sizing:border-box}
 .eda :focus-visible{outline:2px solid var(--eda-brand);outline-offset:2px}
 .eda-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -40,7 +42,7 @@ margin:-24px -24px 20px;padding:30px 24px 14px;background:var(--eda-elev);border
 .eda-nav button[aria-current=page]{color:var(--eda-text);background:var(--eda-fill);font-weight:600}
 .eda-nav svg{flex:none}
 .eda-nav .eda-badge{margin-left:auto}
-.eda-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;font-size:11px;font-weight:700;line-height:18px;text-align:center;background:var(--eda-danger);color:#fff}
+.eda-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;font-size:11px;font-weight:700;line-height:18px;text-align:center;background:var(--eda-danger);color:var(--eda-bg)}
 .eda-main{display:flex;flex-direction:column;gap:16px;min-width:0;container:edamain/inline-size}
 .eda-pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .eda-pagehead h2{font-size:18px;font-weight:700;margin:0}
@@ -90,6 +92,8 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-card__title{display:flex;align-items:center;gap:6px;min-height:28px}
 .eda-card__actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .eda-card__intro{margin:3px 0 0;color:var(--eda-sub);font-size:13px;max-width:70ch}
+/* Der Zuschnitt an den runden Ecken darf ein offenes Info-Fenster oder Menü nicht abschneiden */
+.eda-card--flush:has(.eda-pop),.eda-group--card:has(.eda-pop){overflow:visible}
 
 /* Listen */
 .eda-group{display:flex;flex-direction:column;gap:8px}
@@ -116,6 +120,9 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-group__headbtn>svg{flex:none;color:var(--eda-sub)}
 .eda-group__name{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .eda-group__summary{flex:0 1 auto;min-width:0;margin-left:auto;padding-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:400;color:var(--eda-sub);text-align:right}
+.eda-group__name .eda-group__count{margin-left:8px;color:var(--eda-sub)}
+/* Schmal: Die Zusammenfassung bricht um, statt abgeschnitten zu werden; passt sie nicht daneben, steht sie unter dem Titel */
+@container edamain (max-width:560px){.eda-group__headbtn{flex-wrap:wrap;row-gap:4px}.eda-group__name{flex:1 1 0;min-width:45%;max-width:none;white-space:normal;overflow-wrap:anywhere}.eda-group__summary{flex:0 1 auto;margin:0;padding:0;white-space:normal;overflow-wrap:anywhere;text-align:left}button.eda-group__headbtn .eda-group__summary{padding-left:24px}}
 .eda-group__cardbody[hidden]{display:none}
 .eda-group__content{padding:0 16px 16px}
 .eda-groupstack{display:flex;flex-direction:column;gap:8px}
@@ -149,7 +156,7 @@ button.eda-group__headbtn[aria-expanded=true]{border-radius:11px 11px 0 0}
 .eda-row--lg{padding-block:8px}
 .eda-row__icon--lg{width:48px;height:48px}
 .eda-row__img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
-@container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row--noicon{grid-template-columns:minmax(0,1fr) auto}.eda-row__cell,.eda-row__badges{grid-column:2/-2;justify-content:flex-start}.eda-row--noicon .eda-row__cell,.eda-row--noicon .eda-row__badges{grid-column:1/-2}.eda-row__badges:empty{display:none}}
+@container edamain (max-width:560px){.eda-row{grid-template-columns:auto minmax(0,1fr) auto}.eda-row--noicon{grid-template-columns:minmax(0,1fr) auto}.eda-row__cell,.eda-row__badges{grid-column:2/-2;justify-content:flex-start}.eda-row--noicon .eda-row__cell,.eda-row--noicon .eda-row__badges{grid-column:1/-2}.eda-row__badges:empty{display:none}.eda-row__sub{white-space:normal;overflow-wrap:anywhere}}
 .eda-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px 16px;border:1px dashed var(--eda-line);border-radius:12px;color:var(--eda-sub)}
 .eda-empty p{margin:0}
 
@@ -224,6 +231,25 @@ a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--e
 .eda-seg button:disabled{opacity:.5;cursor:not-allowed}
 .eda-seg button.is-active{background:var(--eda-bg);color:var(--eda-text);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.1),0 0 0 1px rgb(0 0 0/.04)}
 .eda-seg--sm button{min-height:26px;padding:3px 10px;font-size:12px}
+
+/* Tab-Leiste: eine Zeile, schmal waagerecht scrollbar mit Verlauf am abgeschnittenen Rand */
+.eda-tabs{position:relative;display:flex;flex-wrap:nowrap;column-gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;box-shadow:inset 0 -1px 0 var(--eda-line)}
+.eda-tabs.is-cut-start{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px);mask-image:linear-gradient(to right,transparent,#000 40px)}
+.eda-tabs.is-cut-end{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
+.eda-tabs.is-cut-start.is-cut-end{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.eda-tabs [role=tab]{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;margin:0;padding:8px 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--eda-sub);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+.eda-tabs [role=tab]:hover{color:var(--eda-text)}
+.eda-tabs [role=tab].is-active{color:var(--eda-text);border-bottom-color:var(--eda-brand)}
+.eda .eda-tabs [role=tab]:focus-visible{outline-offset:-2px;border-radius:4px}
+
+/* Schalter */
+.eda-switch{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:38px;height:22px;margin:0;border:0;border-radius:11px;background:#767676;cursor:pointer;transition:background .15s}
+.eda-switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.eda-switch:checked{background:var(--eda-brand)}
+.eda-switch:checked::after{transform:translateX(16px)}
+.eda-switch:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.eda-switch,.eda-switch::after{transition:none}}
+@media (forced-colors:active){.eda-switch{border:1px solid ButtonText}.eda-switch::after{top:2px;left:2px;background:ButtonText}.eda-switch:checked{background:Highlight}}
 
 /* Popover und Menü */
 .eda-pop-wrap{position:relative;display:inline-flex}

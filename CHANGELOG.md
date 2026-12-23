@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.9 (2026-12-23)
+
+Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse, Forms und Firmendaten:
+
+- **Oberfläche verrutscht nicht mehr**: Auf langen Seiten konnten Kopfzeile und Seitenleiste von EmDash aus dem Bild
+  rutschen, sobald ein Feld weit unten den Fokus bekam. Die Plugin-Seite (`.eda`) ist jetzt selbst Bezugsrahmen für
+  die unsichtbaren Texte für Screenreader.
+- **Info-Fenster und Menüs** bleiben auch schmal und in der rechten Spalte ganz im Bild und werden in Cards nicht mehr
+  abgeschnitten.
+- **Schmale Ansicht**: Die Zusammenfassung im Card-Kopf und der Untertitel einer Listenzeile brechen um, statt
+  abgeschnitten zu werden.
+- **Gruppe als Card**: Die Anzahl steht mit Abstand neben dem Titel.
+- **Klickzeilen** (`ActionList`, `ActionRow`, `StatusList`): Mit `toneLabel` lässt sich einstellen, was Screenreader
+  vor dem Titel vorlesen. Ohne Angabe bleibt es wie bisher, bei Fehlern also „Blockiert den Betrieb“.
+- **Neu**: Schalter (`Switch`), Tab-Leiste (`TabBar`, neue Datei `tabs.tsx`) und die Symbole `building` und `euro`.
+- **Zähler** (`eda-badge`) ist auch im dunklen Modus gut lesbar.
+
+Mail-Admin:
+
+- **Dashboard**: Die Tabelle „Häufigste Mails“ macht die Seite auf sehr schmalen Handys nicht mehr breiter.
+
 ## 0.5.8 (2026-12-23)
 
 Gemeinsame Admin-Vorlage (`src/admin/ui`), auch für Commerce, Kurse und Forms:

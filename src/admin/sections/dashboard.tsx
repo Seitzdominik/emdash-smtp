@@ -99,25 +99,27 @@ export function DashboardSection({ go, isAdmin, dash, reloadDash, intro }: Secti
 								<p className="sm-sub">In den letzten 14 Tagen ging keine Mail raus. Gezählt wird ab Version 0.4.0.</p>
 							)}
 							{s.topMails.length > 0 && (
-								<table className="sm-table">
-									<caption className="eda-sr">Häufigste Mails</caption>
-									<thead>
-										<tr>
-											<th>Häufigste Mails</th>
-											<th style={{ textAlign: "right" }}>versendet</th>
-											<th style={{ textAlign: "right" }}>fehlgeschlagen</th>
-										</tr>
-									</thead>
-									<tbody>
-										{s.topMails.map((m) => (
-											<tr key={m.mailId}>
-												<td>{m.titel}</td>
-												<td style={{ textAlign: "right" }}>{m.sent}</td>
-												<td style={{ textAlign: "right" }}>{m.failed || "–"}</td>
+								<div className="sm-table-wrap">
+									<table className="sm-table">
+										<caption className="eda-sr">Häufigste Mails</caption>
+										<thead>
+											<tr>
+												<th>Häufigste Mails</th>
+												<th style={{ textAlign: "right" }}>versendet</th>
+												<th style={{ textAlign: "right" }}>fehlgeschlagen</th>
 											</tr>
-										))}
-									</tbody>
-								</table>
+										</thead>
+										<tbody>
+											{s.topMails.map((m) => (
+												<tr key={m.mailId}>
+													<td>{m.titel}</td>
+													<td style={{ textAlign: "right" }}>{m.sent}</td>
+													<td style={{ textAlign: "right" }}>{m.failed || "–"}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
 							)}
 							{s.lastError && (
 								<p className="sm-sub">

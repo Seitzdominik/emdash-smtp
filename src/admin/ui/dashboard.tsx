@@ -10,6 +10,8 @@ export type Tone = "ok" | "warn" | "error";
 
 export interface StatusItem {
 	tone: Tone;
+	/** Text für Screenreader statt des Standards je Ton, siehe ActionRow */
+	toneLabel?: string;
 	title: string;
 	text?: React.ReactNode;
 	/** Wohin die Zeile führt; die ganze Zeile ist dann klickbar (ab 0.5.0 ohne eigenen Button) */
@@ -22,7 +24,7 @@ export function StatusList({ items, progress, empty }: { items: StatusItem[]; pr
 		<ActionList
 			progress={progress}
 			empty={empty}
-			items={sortByTone(items).map((s) => ({ tone: s.tone, title: s.title, meta: s.text, onClick: s.action?.onClick, href: s.action?.href, actionLabel: s.action?.label }))}
+			items={sortByTone(items).map((s) => ({ tone: s.tone, toneLabel: s.toneLabel, title: s.title, meta: s.text, onClick: s.action?.onClick, href: s.action?.href, actionLabel: s.action?.label }))}
 		/>
 	);
 }
@@ -108,27 +110,30 @@ export function BarChart({ data, series, title, height = 140 }: { data: BarDatum
 					</span>
 				))}
 			</figcaption>
-			<table className="eda-sr">
-				<caption>{title}</caption>
-				<thead>
-					<tr>
-						<th>Tag</th>
-						{series.map((s) => (
-							<th key={s}>{s}</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{data.map((d) => (
-						<tr key={d.label}>
-							<td>{d.label}</td>
-							{d.values.map((v, j) => (
-								<td key={j}>{v}</td>
+			{/* Hülle nötig: Eine Tabelle selbst lässt sich nicht auf 1 px stauchen und macht die Seite sonst breiter */}
+			<div className="eda-sr">
+				<table>
+					<caption>{title}</caption>
+					<thead>
+						<tr>
+							<th>Tag</th>
+							{series.map((s) => (
+								<th key={s}>{s}</th>
 							))}
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{data.map((d) => (
+							<tr key={d.label}>
+								<td>{d.label}</td>
+								{d.values.map((v, j) => (
+									<td key={j}>{v}</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
 		</figure>
 	);
 }
