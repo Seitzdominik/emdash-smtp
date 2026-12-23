@@ -367,6 +367,9 @@ describe("Abmeldung", () => {
 		expect(ok.body.value).toContain("Abgemeldet");
 		// neutral, passt auch auf Websites ohne Shop
 		expect(ok.body.value).toContain("Mails ohne Werbung kommen weiterhin");
+		// verspricht nichts für einen Newsletter über einen anderen Dienst
+		expect(ok.body.value).toMatch(/Über .+ geht an diese Adresse keine Werbung mehr/);
+		expect(ok.body.value).toContain("Ein Newsletter lässt sich getrennt");
 		expect(ok.body.value).not.toContain("kundin");
 		expect(optout.rows.has(await addressHash(TO))).toBe(true);
 		// S-4 (0.5.6): ungültige Links schreiben nichts, auch keinen Zähler

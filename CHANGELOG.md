@@ -2,9 +2,12 @@
 
 ## Unveröffentlicht
 
-- **Abmeldung von Werbung**: Der Hinweis auf der Abmeldeseite und in der einfachen Textantwort passt jetzt auch auf Websites
-  ohne Shop: „Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.“ Abgemeldet wird
-  wie bisher nur Werbung. Wer `abmelden.astro` schon kopiert hat, ändert den Satz dort von Hand (zwei Stellen).
+- **Abmeldung von Werbung**: Abmeldeseite, Textantwort und Admin-Bereich versprechen nur noch, was die Abmeldung leistet:
+  Über diese Website geht keine Werbung mehr an die Adresse. Einen Newsletter über einen anderen Dienst wie Brevo meldet
+  man getrennt ab. Technisch ist die Abmeldung unverändert.
+- Der Hinweis, welche Mails weiter kommen, passt jetzt auch auf Websites ohne Shop: „Mails ohne Werbung kommen weiterhin,
+  zum Beispiel Bestätigungen und Antworten auf Anfragen.“
+- Wer `abmelden.astro` schon kopiert hat, übernimmt die Texte von Hand oder kopiert die Vorlage neu.
 - **Gemeinsame Admin-Vorlage** (`controls.tsx`, `styles.ts`, `index.ts` in `src/admin/ui`), auch für Commerce, Kurse, Forms
   und Firmendaten: `CopyButton` meldet „Kopiert“ nur noch, wenn der Browser das Kopieren bestätigt. Sonst öffnet sich ein
   kleines Fenster mit dem markierten Text zum Selbstkopieren, ohne dass sich etwas auf der Seite verschiebt. Kopieren ohne

@@ -390,6 +390,10 @@ Status, Zeitpunkte und Textversion bleiben.
 Admins. Dort auch die **Widerspruchsliste** (prüfen, eintragen, entfernen). Gespeichert wird nur ein Prüfwert der
 Adresse (SHA-256), nicht die Adresse.
 
+**Newsletter über einen anderen Dienst.** Die Widerspruchsliste sperrt nur Werbe-Mails von emdash-smtp. Ein Newsletter,
+zum Beispiel über Brevo, erfährt davon nichts. Abmeldeseite, Textantwort und Admin-Bereich weisen darauf hin. Kommt ein
+Widerspruch per Mail, die Adresse deshalb auch beim Newsletter-Dienst abmelden (rechtlich prüfen: Art. 21 Abs. 3 DSGVO).
+
 **Abmeldelink.** Einzige öffentliche Route: `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=…` (GET und POST).
 Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel aus `EMDASH_ENCRYPTION_KEY`).
 Alte Links bleiben gültig, solange der alte Schlüssel in der Liste steht (Schlüsselwechsel siehe Abschnitt 4);

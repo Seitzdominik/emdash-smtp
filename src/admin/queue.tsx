@@ -199,7 +199,7 @@ function OptoutCard() {
 			if (!r.ok) return setNote({ tone: "error", text: r.message ?? r.error });
 			setChecked({ address, listed: r.listed });
 			if (action === "check") setNote({ tone: r.listed ? "warn" : "ok", text: r.listed ? "Diese Adresse hat der Werbung widersprochen." : "Kein Widerspruch für diese Adresse." });
-			else if (action === "add") setNote({ tone: "ok", text: r.changed ? "Eingetragen: Diese Adresse bekommt keine Werbung mehr." : "War schon eingetragen." });
+			else if (action === "add") setNote({ tone: "ok", text: r.changed ? "Eingetragen: Über diese Website geht keine Werbung mehr an diese Adresse. Einen Newsletter, zum Beispiel über Brevo, bitte dort extra abmelden." : "War schon eingetragen." });
 			else setNote({ tone: "ok", text: r.changed ? "Entfernt. Nur tun, wenn die Person ausdrücklich wieder Werbung möchte." : "War nicht eingetragen." });
 			load();
 		} catch (e) {
@@ -213,7 +213,7 @@ function OptoutCard() {
 		<Card
 			title="Widerspruch gegen Werbung"
 			intro={`${state ? `${state.count} ${state.count === 1 ? "Adresse" : "Adressen"}` : "…"} auf der Liste.`}
-			info={<p>Gespeichert wird nur ein Prüfwert der Adresse, nicht die Adresse selbst. Einträge kommen über den Abmeldelink in Werbe-Mails oder von hier (z. B. nach einem Widerspruch per Mail).</p>}
+			info={<p>Gespeichert wird nur ein Prüfwert der Adresse, nicht die Adresse selbst. Einträge kommen über den Abmeldelink in Werbe-Mails oder von hier (z. B. nach einem Widerspruch per Mail). Die Liste gilt für Werbe-Mails dieses Plugins, nicht für einen Newsletter über einen anderen Dienst wie Brevo.</p>}
 		>
 			{confirmDialog}
 			<form

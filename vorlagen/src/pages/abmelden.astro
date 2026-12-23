@@ -26,6 +26,12 @@ const token = TOKEN.test(raw) ? raw : null;
 const abgemeldet = Astro.url.searchParams.get("status") === "abgemeldet";
 const action = token ? `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=${encodeURIComponent(token)}` : null;
 
+/**
+ * Die Abmeldung sperrt nur Werbe-Mails von emdash-smtp. Einen Newsletter über einen anderen Dienst (z. B. Brevo)
+ * erreicht sie nicht. Diesen Hinweis nur weglassen, wenn die Website sicher keinen Newsletter verschickt.
+ */
+const NEWSLETTER = "Bekommst du außerdem einen Newsletter, melde ihn bitte über den Link in der Newsletter-Mail ab.";
+
 Astro.response.headers.set("Cache-Control", "private, no-store");
 Astro.response.headers.set("Referrer-Policy", "same-origin");
 Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -54,17 +60,19 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 				abgemeldet ? (
 					<>
 						<h1>Abgemeldet</h1>
-						<p>An diese Adresse geht keine Werbung mehr per E-Mail.</p>
+						<p>Über diese Website geht an diese Adresse keine Werbung mehr per E-Mail.</p>
+						<p class="klein">{NEWSLETTER}</p>
 						<p class="klein">Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.</p>
 					</>
 				) : action ? (
 					<>
 						<h1>Werbung abbestellen</h1>
-						<p>Mit dem Button bekommst du an diese E-Mail-Adresse keine Werbung mehr von uns.</p>
+						<p>Nach dem Klick auf den Button geht über diese Website keine Werbung mehr an deine E-Mail-Adresse.</p>
 						<form method="post" action={action}>
 							<input type="hidden" name="bestaetigt" value="1" />
 							<button type="submit">Keine Werbung mehr erhalten</button>
 						</form>
+						<p class="klein">{NEWSLETTER}</p>
 						<p class="klein">Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.</p>
 					</>
 				) : (

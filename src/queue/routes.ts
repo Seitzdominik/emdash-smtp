@@ -325,8 +325,9 @@ export async function unsubscribe(ctx: RouteContext, page: string | null = null)
 		ctx.log.info("Widerspruch gegen Werbung eingetragen", { source });
 	}
 	if (page && !oneClick) return redirect(`${page}?status=abgemeldet`);
-	const site = ctx.site?.name ? ` von ${ctx.site.name}` : "";
-	return text(200, `Abgemeldet. An diese Adresse geht${site} keine Werbung mehr per E-Mail. Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.`);
+	const site = ctx.site?.name ? `die Website „${ctx.site.name}“` : "diese Website";
+	// Gesperrt sind nur Werbe-Mails von emdash-smtp, kein Newsletter über einen anderen Dienst (z. B. Brevo)
+	return text(200, `Abgemeldet. Über ${site} geht an diese Adresse keine Werbung mehr per E-Mail. Ein Newsletter lässt sich getrennt über den Link in der Newsletter-Mail abmelden. Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.`);
 }
 
 export function editorOnly<T>(fn: (ctx: RouteContext, input: Input) => Promise<T>) {
