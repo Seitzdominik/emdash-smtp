@@ -20,9 +20,11 @@ export const INNER = WIDTH - 2 * PAD;
  * Lange E-Mail-Adressen und Links umbrechen, sonst wird die Mail am Handy breiter als der Bildschirm (layout-3).
  * `overflow-wrap` allein reicht nicht: Tabellen richten sich weiter nach der längsten Zeichenkette, erst
  * `word-break` hebt das auf. Programme ohne `word-break` brechen über `word-wrap` und die feste Tabelle um. Vererbt
- * sich von den drei Zellen des Rahmens auf alle Bausteine.
+ * sich von den drei Zellen des Rahmens auf alle Bausteine außer `items`, siehe breakLong().
  */
 const WRAP = "word-wrap:break-word;word-break:break-word";
+/** Ab dieser Länge darf ein Wort in einer Spalte von `items` mitten drin umbrechen; kürzere passen bei 320 px hinein */
+export const LONG_WORD = 18;
 
 export interface RenderInput {
 	manifest: MailManifest;
@@ -73,6 +75,28 @@ export function safeUrl(url: string): string | null {
 	}
 }
 
+/** Zahl und Währung bzw. Prozent bleiben in einer Zeile („1.200,00 €“) */
+function keepAmounts(s: string): string {
+	return s.replace(/(\d)[ \u00a0](?=€|%|EUR\b|CHF\b)/g, "$1\u00a0");
+}
+
+/** Text für HTML: escaped, Beträge zusammengehalten, Zeilenumbrüche als <br> */
+function textHtml(s: string): string {
+	return escapeHtml(keepAmounts(s)).replace(/\n/g, "<br>");
+}
+
+/**
+ * Text einer Spalte von `items`: Nur Adressen, Links und überlange Wörter dürfen mitten drin umbrechen. Gälte das
+ * für die ganze Zelle, würde die linke Spalte neben langen Beträgen bis auf einen Buchstaben schmal.
+ */
+function columnHtml(s: string): string {
+	return keepAmounts(s)
+		.split(/(\s+)/)
+		.map((w) => (w.split("-").some((part) => part.length > LONG_WORD) ? `<span style="${WRAP}">${escapeHtml(w)}</span>` : escapeHtml(w)))
+		.join("")
+		.replace(/\n/g, "<br>");
+}
+
 function oneLine(s: string): string {
 	return s.replace(/[\r\n]+/g, " ").trim();
 }
@@ -99,7 +123,7 @@ function toneColor(ctx: Ctx, tone: NoticeTone): string {
 // ------------------------------------------------------------------ Text
 
 function spanHtml(ctx: Ctx, s: Span): string {
-	const text = escapeHtml(fill(s.text, ctx.src)).replace(/\n/g, "<br>");
+	const text = textHtml(fill(s.text, ctx.src));
 	let out = s.bold ? `<strong>${text}</strong>` : text;
 	if (s.italic) out = `<em>${out}</em>`;
 	if (s.link) {
@@ -162,7 +186,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 			return `<p class="em-text" style="${P(ctx)}">${spansHtml(ctx, b.content)}</p>`;
 		case "list": {
 			const items = b.from
-				? (getPath(ctx.src.vars, b.from) as unknown[] | undefined ?? []).filter((x): x is string => typeof x === "string").map((x) => escapeHtml(x))
+				? (getPath(ctx.src.vars, b.from) as unknown[] | undefined ?? []).filter((x): x is string => typeof x === "string").map((x) => textHtml(x))
 				: (b.items ?? []).map((i) => spansHtml(ctx, i));
 			if (!items.length) return "";
 			// Als Tabelle statt <ul>: Outlook (Windows) setzt die Punkte sonst links neben den Textbereich (layout-1)
@@ -194,7 +218,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 				.map(
 					(s, i) =>
 						`<tr><td valign="top" width="40" style="padding:0 12px 14px 0"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" valign="middle" width="28" height="28" class="em-btn" style="width:28px;height:28px;border-radius:14px;background:${ctx.c.brand};color:${ctx.c.onBrand};font-family:${ctx.font};font-size:14px;font-weight:700;line-height:28px">${i + 1}</td></tr></table></td>` +
-						`<td valign="top" class="em-text" style="padding:3px 0 14px 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}"><strong>${escapeHtml(oneLine(fill(s.title, ctx.src)))}</strong><br>${spansHtml(ctx, s.content)}</td></tr>`,
+						`<td valign="top" class="em-text" style="padding:3px 0 14px 0;font-family:${ctx.font};font-size:16px;line-height:1.5;color:${ctx.c.text}"><strong>${textHtml(oneLine(fill(s.title, ctx.src)))}</strong><br>${spansHtml(ctx, s.content)}</td></tr>`,
 				)
 				.join("");
 			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${rows}</table>`, 8);
@@ -213,12 +237,13 @@ function blockHtml(ctx: Ctx, b: Block): string {
 			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="em-border" style="border-top:1px solid ${ctx.c.border};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>`, 24, 8);
 		case "items": {
 			const list = (getPath(ctx.src.vars, b.from) as unknown[] | undefined) ?? [];
-			const cell = `font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:10px 0;border-bottom:1px solid ${ctx.c.border}`;
+			const wrap = "word-wrap:normal;word-break:normal";
+			const cell = `${wrap};font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:10px 0;border-bottom:1px solid ${ctx.c.border}`;
 			const rows = list
 				.map((item) => {
 					const src = { ...ctx.src, item };
 					const detail = b.detail ? fill(b.detail, src) : "";
-					return `<tr><td class="em-text em-border" style="${cell}">${escapeHtml(fill(b.label, src)).replace(/\n/g, "<br>")}${detail ? `<br><span class="em-muted" style="color:${ctx.c.muted};font-size:14px">${escapeHtml(detail).replace(/\n/g, "<br>")}</span>` : ""}</td><td align="right" valign="top" class="em-text em-border" style="${cell};padding-left:16px;white-space:nowrap">${escapeHtml(b.amount ? fill(b.amount, src) : "")}</td></tr>`;
+					return `<tr><td valign="top" class="em-text em-border" style="${cell}">${columnHtml(fill(b.label, src))}${detail ? `<br><span class="em-muted" style="color:${ctx.c.muted};font-size:14px">${columnHtml(detail)}</span>` : ""}</td><td align="right" valign="top" class="em-text em-border" style="${cell};padding-left:16px">${columnHtml(b.amount ? fill(b.amount, src) : "")}</td></tr>`;
 				})
 				.join("");
 			const totals = (b.totals ?? [])
@@ -226,7 +251,11 @@ function blockHtml(ctx: Ctx, b: Block): string {
 					const value = fill(t.value, ctx.src);
 					if (!value.trim()) return "";
 					const w = t.strong ? "font-weight:700;" : `color:${ctx.c.textSecondary};font-size:14px;`;
-					return `<tr><td class="em-text" style="font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 0;${w}">${escapeHtml(fill(t.label, ctx.src))}</td><td align="right" class="em-text" style="font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 16px;white-space:nowrap;${w}">${escapeHtml(value).replace(/\n/g, "<br>")}</td></tr>`;
+					const base = `${wrap};font-family:${ctx.font};font-size:15px;line-height:1.45;color:${ctx.c.text};padding:8px 0 0 `;
+					const label = fill(t.label, ctx.src);
+					// Ohne Beschriftung (z. B. Steuerzeile) über beide Spalten, sonst bricht der Text unnötig um
+					const left = label.trim() ? `<td valign="top" class="em-text" style="${base}0;${w}">${columnHtml(label)}</td>` : "";
+					return `<tr>${left}<td${left ? "" : ' colspan="2"'} align="right" valign="top" class="em-text" style="${base}${left ? 16 : 0}px;${w}">${columnHtml(value)}</td></tr>`;
 				})
 				.join("");
 			return gap(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${rows}${totals}</table>`, 20);
