@@ -365,6 +365,8 @@ describe("Abmeldung", () => {
 		const ok = await call(`https://www.example.com/_emdash/api/plugins/smtp-mailer/unsubscribe?t=${t}`, "POST");
 		expect(ok.status).toBe(200);
 		expect(ok.body.value).toContain("Abgemeldet");
+		// neutral, passt auch auf Websites ohne Shop
+		expect(ok.body.value).toContain("Mails ohne Werbung kommen weiterhin");
 		expect(ok.body.value).not.toContain("kundin");
 		expect(optout.rows.has(await addressHash(TO))).toBe(true);
 		// S-4 (0.5.6): ungültige Links schreiben nichts, auch keinen Zähler

@@ -326,7 +326,7 @@ export async function unsubscribe(ctx: RouteContext, page: string | null = null)
 	}
 	if (page && !oneClick) return redirect(`${page}?status=abgemeldet`);
 	const site = ctx.site?.name ? ` von ${ctx.site.name}` : "";
-	return text(200, `Abgemeldet. An diese Adresse geht${site} keine Werbung mehr per E-Mail. Mails zu Bestellungen und gekauften Produkten kommen weiterhin.`);
+	return text(200, `Abgemeldet. An diese Adresse geht${site} keine Werbung mehr per E-Mail. Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.`);
 }
 
 export function editorOnly<T>(fn: (ctx: RouteContext, input: Input) => Promise<T>) {

@@ -55,7 +55,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 					<>
 						<h1>Abgemeldet</h1>
 						<p>An diese Adresse geht keine Werbung mehr per E-Mail.</p>
-						<p class="klein">Mails zu Bestellungen und gekauften Produkten kommen weiterhin.</p>
+						<p class="klein">Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.</p>
 					</>
 				) : action ? (
 					<>
@@ -65,7 +65,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 							<input type="hidden" name="bestaetigt" value="1" />
 							<button type="submit">Keine Werbung mehr erhalten</button>
 						</form>
-						<p class="klein">Mails zu Bestellungen und gekauften Produkten kommen weiterhin.</p>
+						<p class="klein">Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.</p>
 					</>
 				) : (
 					<>

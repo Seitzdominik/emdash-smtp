@@ -1,5 +1,11 @@
 # Changelog
 
+## Unveröffentlicht
+
+- **Abmeldung von Werbung**: Der Hinweis auf der Abmeldeseite und in der einfachen Textantwort passt jetzt auch auf Websites
+  ohne Shop: „Mails ohne Werbung kommen weiterhin, zum Beispiel Bestätigungen und Antworten auf Anfragen.“ Abgemeldet wird
+  wie bisher nur Werbung. Wer `abmelden.astro` schon kopiert hat, ändert den Satz dort von Hand (zwei Stellen).
+
 ## 0.5.11 (2026-12-23)
 
 - **Buttons in Outlook im Dunkelmodus**: Outlook 2021, Outlook 2024 und Microsoft 365 für Windows zeigten dunkle Schrift auf
