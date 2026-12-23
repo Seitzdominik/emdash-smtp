@@ -24,7 +24,7 @@ import { activeConfig, ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMI
 import { deliverStatsId, systemMessage } from "./systemmail";
 import { purgeStats, recordSend, summary } from "./stats";
 import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
-import { UNSUBSCRIBE_ROUTE, validUnsubscribePage } from "./queue/optout";
+import { registerUnsubscribePage, UNSUBSCRIBE_ROUTE } from "./queue/optout";
 import { APPROVAL_PREFIX, asApproval } from "./queue/approval";
 import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, purgeUnsubscribeRate, queueCancel, queueList, queueRetry, unsubscribeHandler } from "./queue/routes";
 import { runQueue, type RunDeps } from "./queue/run";
@@ -244,7 +244,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 	if (rejected.length) console.warn(`[smtp] ${rejected.length} Mail-Vorlage(n) nicht geladen: ${rejected.map((r) => r.id).join(", ")}`);
 	const badTriggers = registerTriggers(options.triggers);
 	if (badTriggers.length) console.warn(`[smtp] ${badTriggers.length} Auslöser nicht geladen: ${badTriggers.map((r) => r.id).join(", ")}`);
-	const unsubscribePage = validUnsubscribePage(options.unsubscribePage);
+	const unsubscribePage = registerUnsubscribePage(options.unsubscribePage);
 	if (options.unsubscribePage !== undefined && !unsubscribePage) console.warn("[smtp] unsubscribePage ungültig (nur Pfad wie \"/abmelden\"); der Abmeldelink meldet direkt ab.");
 	return definePlugin({
 		id: PLUGIN_ID,

@@ -55,7 +55,7 @@ export {
 } from "./queue/api";
 // Widerspruchsliste für andere Plugins (ab 0.5.12)
 export { listOptouts, optoutAt, optoutHash, type OptoutItem, type OptoutPage } from "./queue/optout-list";
-export type { OptOutSource } from "./queue/optout";
+export { unsubscribePage, type OptOutSource } from "./queue/optout";
 export { MAX_DELAY_DAYS, MAX_PRODUCT_MAILS, productMailManifest, type ProductMail } from "./templates/product";
 export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";
 export { exampleVars, checkVars } from "./templates/vars";

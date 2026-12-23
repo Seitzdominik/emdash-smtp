@@ -397,7 +397,7 @@ Widerspruch per Mail, die Adresse deshalb auch beim Newsletter-Dienst abmelden (
 **Widersprüche in anderen Plugins abrufen (ab 0.5.12).** Damit ein Plugin sie an seinen Newsletter-Dienst weitergeben kann:
 
 ```ts
-import { listOptouts, optoutAt, optoutHash } from "emdash-smtp/server";
+import { listOptouts, optoutAt, optoutHash, unsubscribePage } from "emdash-smtp/server";
 
 // Regelmäßig im Cron: neue Widersprüche, älteste zuerst, höchstens 100 je Aufruf
 const { items, cursor, hasMore } = await listOptouts({ after: gespeicherterCursor, limit: 50 });
@@ -408,6 +408,9 @@ const widerspruch = await optoutAt(email);
 
 // Prüfwert zum Vergleichen mit items[].hash
 const hash = await optoutHash(email);
+
+// Eingestellte Abmeldeseite, z. B. "/abmelden"; null = keine oder ungültige Angabe
+const seite = unsubscribePage();
 ```
 
 - **Zeitpunkt:** `at` ist der letzte Widerspruch. Widerspricht jemand noch einmal, erscheint die Adresse erneut in
@@ -417,7 +420,9 @@ const hash = await optoutHash(email);
 - **Herkunft:** `seite` (Abmeldeseite), `one-click` (Mailprogramm) und `admin` sind bestätigt. `link` ist es nicht: Ohne
   `unsubscribePage` meldet schon der Aufruf des Links ab, auch durch ein Prüfprogramm im Postfach. Solche Einträge nicht
   automatisch weitergeben, sondern im Admin zeigen. Ein bestätigter Eintrag wird durch einen späteren Aufruf des Links
-  nicht geändert. Wer Widersprüche weitergibt, sollte deshalb `unsubscribePage` setzen.
+  nicht geändert. Wer Widersprüche weitergibt, sollte deshalb die Option `unsubscribePage` setzen.
+- **Abmeldeseite prüfen:** Das Plugin kann warnen, wenn `unsubscribePage()` null liefert. Erst zur Laufzeit aufrufen
+  (Route, Hook, Cron). Ob es die Seite auf der Website wirklich gibt, prüft die Funktion nicht.
 - **Entfernen:** Ein im Admin entfernter Widerspruch verschwindet aus der Liste, ohne eigene Meldung.
 - **Datenschutz:** Der Prüfwert ist ein SHA-256 ohne Schlüssel. Wer eine Adresse kennt oder durchprobiert, kann ihn
   zuordnen. Er ist personenbezogen: nie ins Log, nie an Dritte, bei einer Löschung im eigenen Speicher mitlöschen.

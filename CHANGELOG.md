@@ -1,15 +1,16 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.5.12 (2026-12-23)
 
 - **Abmeldung von Werbung**: Abmeldeseite, Textantwort und Admin-Bereich versprechen nur noch, was die Abmeldung leistet:
   Über diese Website geht keine Werbung mehr an die Adresse. Einen Newsletter über einen anderen Dienst wie Brevo meldet
-  man getrennt ab. Technisch ist die Abmeldung unverändert.
+  man getrennt ab.
 - Der Hinweis, welche Mails weiter kommen, passt jetzt auch auf Websites ohne Shop: „Mails ohne Werbung kommen weiterhin,
   zum Beispiel Bestätigungen und Antworten auf Anfragen.“
 - **Widersprüche für andere Plugins** (`emdash-smtp/server`): `listOptouts()` liefert neue Widersprüche der Reihe nach,
-  `optoutAt()` den letzten Widerspruch einer Adresse, `optoutHash()` den Prüfwert zum Vergleichen. Damit kann zum Beispiel der
-  Shop sie an Brevo weitergeben. Einbau und Datenschutz: [EINBAU.md](EINBAU.md).
+  `optoutAt()` den letzten Widerspruch einer Adresse, `optoutHash()` den Prüfwert zum Vergleichen und `unsubscribePage()` die
+  eingestellte Abmeldeseite. Damit kann zum Beispiel der Shop sie an Brevo weitergeben. Einbau und Datenschutz:
+  [EINBAU.md](EINBAU.md).
 - **Zweiter Widerspruch zählt:** Steht eine Adresse schon auf der Liste, bekommt der Eintrag jetzt den neuen Zeitpunkt, der
   erste bleibt gespeichert. Der bloße Aufruf eines Abmeldelinks ersetzt keinen bestätigten Widerspruch. Im Admin lässt sich
   eine schon gelistete Adresse erneut eintragen.

@@ -109,6 +109,22 @@ export function validUnsubscribePage(value: unknown): string | null {
 	return value;
 }
 
+let activePage: string | null = null;
+
+/** Option beim Start übernehmen (createPlugin); ungültig oder ohne Angabe → null */
+export function registerUnsubscribePage(value: unknown): string | null {
+	activePage = validUnsubscribePage(value);
+	return activePage;
+}
+
+/**
+ * Eingestellte Abmeldeseite, z. B. „/abmelden“ (ab 0.5.12, für andere Plugins). null = keine oder ungültige Angabe:
+ * Dann meldet schon der Aufruf des Links ab, und Widersprüche tragen die unbestätigte Herkunft „link“. Erst zur
+ * Laufzeit aufrufen (Route, Hook, Cron), beim Laden der Module steht der Wert noch nicht fest. Ob es die Seite auf der
+ * Website wirklich gibt, ist damit nicht geprüft.
+ */
+export const unsubscribePage = (): string | null => activePage;
+
 export function unsubscribeNotice(anrede: "du" | "sie") {
 	return anrede === "sie"
 		? { text: "Sie können der Verwendung Ihrer E-Mail-Adresse für Werbung jederzeit widersprechen, ohne dass dafür andere als die Übermittlungskosten nach den Basistarifen entstehen.", linkText: "Keine Werbung mehr erhalten" }

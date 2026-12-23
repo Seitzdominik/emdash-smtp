@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPlugin } from "../plugin";
 import { unsubscribeToken, type OptOutEntry, type OptOutSource } from "../queue/optout";
 import { recordOptout } from "../queue/optout-list";
-import { listOptouts, optoutAt, optoutHash } from "../server";
+import { listOptouts, optoutAt, optoutHash, unsubscribePage } from "../server";
 import type { Collection } from "../queue/store";
 import { fakeCtx, KEY, memoryCollection, withProcessEnv } from "./helpers";
 
@@ -137,6 +137,16 @@ it("optoutAt und optoutHash: Schreibweise egal, sofort gültig, null ohne Widers
 	expect(await optoutAt("kundin@example.org", s.opts)).toBeNull();
 	await recordOptout(s.optout, hash, "seite", NOW);
 	expect(await optoutAt("KUNDIN@example.org", s.opts)).toEqual({ at: NOW.toISOString(), source: "seite" });
+});
+
+it("unsubscribePage: Pfad aus der Option; null ohne Angabe und bei ungültiger", () => {
+	createPlugin({ unsubscribePage: "/abmelden" });
+	expect(unsubscribePage()).toBe("/abmelden");
+	for (const options of [{}, { unsubscribePage: "https://evil.example/x" }, { unsubscribePage: "" }]) {
+		createPlugin({ unsubscribePage: "/abmelden" });
+		createPlugin(options);
+		expect(unsubscribePage()).toBeNull();
+	}
 });
 
 describe("Routen", () => {
