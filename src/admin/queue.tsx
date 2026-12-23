@@ -195,11 +195,11 @@ function OptoutCard() {
 	const act = async (action: "check" | "add" | "remove") => {
 		setBusy(true);
 		try {
-			const r = await post<{ ok: true; listed: boolean; changed?: boolean }>("admin/optout-change", { address, action });
+			const r = await post<{ ok: true; listed: boolean; changed?: boolean; existed?: boolean }>("admin/optout-change", { address, action });
 			if (!r.ok) return setNote({ tone: "error", text: r.message ?? r.error });
 			setChecked({ address, listed: r.listed });
 			if (action === "check") setNote({ tone: r.listed ? "warn" : "ok", text: r.listed ? "Diese Adresse hat der Werbung widersprochen." : "Kein Widerspruch für diese Adresse." });
-			else if (action === "add") setNote({ tone: "ok", text: r.changed ? "Eingetragen: Über diese Website geht keine Werbung mehr an diese Adresse. Einen Newsletter, zum Beispiel über Brevo, bitte dort extra abmelden." : "War schon eingetragen." });
+			else if (action === "add") setNote({ tone: "ok", text: `${r.existed ? "Stand schon auf der Liste, der Widerspruch gilt jetzt mit heutigem Datum." : "Eingetragen: Über diese Website geht keine Werbung mehr an diese Adresse."} Einen Newsletter, zum Beispiel über Brevo, bitte dort extra abmelden.` });
 			else setNote({ tone: "ok", text: r.changed ? "Entfernt. Nur tun, wenn die Person ausdrücklich wieder Werbung möchte." : "War nicht eingetragen." });
 			load();
 		} catch (e) {
@@ -225,17 +225,17 @@ function OptoutCard() {
 			>
 				<LabeledField
 					label="E-Mail-Adresse"
-					hint="Erst prüfen; „Entfernen“ erscheint nur, wenn die Adresse auf der Liste steht."
+					hint="Erst prüfen; „Entfernen“ erscheint nur, wenn die Adresse auf der Liste steht. Widerspricht jemand noch einmal, bitte erneut eintragen."
 					actions={
 						<>
 							<Button type="submit" disabled={!valid || busy}>
 								Prüfen
 							</Button>
-							<Button disabled={!valid || busy || listed} onClick={() => void act("add")}>
-								Adresse eintragen
+							<Button disabled={!valid || busy} onClick={() => void act("add")}>
+								{listed ? "Erneut eintragen" : "Adresse eintragen"}
 							</Button>
 							{listed && (
-								<Button variant="danger" icon="trash" disabled={busy} onClick={() => void ask({ title: "Widerspruch entfernen?", text: "Die Adresse bekommt danach wieder Werbung.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => { if (ok) void act("remove"); })}>
+								<Button variant="danger" icon="trash" disabled={busy} onClick={() => void ask({ title: "Widerspruch entfernen?", text: "Danach dürfen wieder Werbe-Mails dieser Website an die Adresse gehen. Bei einem Newsletter-Dienst wie Brevo ändert sich dadurch nichts.", confirmLabel: "Entfernen", tone: "danger" }).then((ok) => { if (ok) void act("remove"); })}>
 									Entfernen
 								</Button>
 							)}

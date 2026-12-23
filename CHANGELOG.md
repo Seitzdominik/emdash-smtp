@@ -7,6 +7,12 @@
   man getrennt ab. Technisch ist die Abmeldung unverändert.
 - Der Hinweis, welche Mails weiter kommen, passt jetzt auch auf Websites ohne Shop: „Mails ohne Werbung kommen weiterhin,
   zum Beispiel Bestätigungen und Antworten auf Anfragen.“
+- **Widersprüche für andere Plugins** (`emdash-smtp/server`): `listOptouts()` liefert neue Widersprüche der Reihe nach,
+  `optoutAt()` den letzten Widerspruch einer Adresse, `optoutHash()` den Prüfwert zum Vergleichen. Damit kann zum Beispiel der
+  Shop sie an Brevo weitergeben. Einbau und Datenschutz: [EINBAU.md](EINBAU.md).
+- **Zweiter Widerspruch zählt:** Steht eine Adresse schon auf der Liste, bekommt der Eintrag jetzt den neuen Zeitpunkt, der
+  erste bleibt gespeichert. Der bloße Aufruf eines Abmeldelinks ersetzt keinen bestätigten Widerspruch. Im Admin lässt sich
+  eine schon gelistete Adresse erneut eintragen.
 - Wer `abmelden.astro` schon kopiert hat, übernimmt die Texte von Hand oder kopiert die Vorlage neu.
 - **Gemeinsame Admin-Vorlage** (`controls.tsx`, `styles.ts`, `index.ts` in `src/admin/ui`), auch für Commerce, Kurse, Forms
   und Firmendaten: `CopyButton` meldet „Kopiert“ nur noch, wenn der Browser das Kopieren bestätigt. Sonst öffnet sich ein

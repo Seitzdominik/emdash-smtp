@@ -41,6 +41,10 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 		async get(id: string) {
 			return rows.get(id) ?? null;
 		},
+		async getVersioned(id: string) {
+			const value = rows.get(id);
+			return value ? { value, revision: revs.get(id)! } : null;
+		},
 		async delete(id: string) {
 			revs.delete(id);
 			return rows.delete(id);
@@ -68,7 +72,9 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 		},
 		async query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number; cursor?: string }) {
 			let items = [...rows].map(([id, data]) => ({ id, data })).filter((i) => matches(i.data, o.where));
-			for (const [k, dir] of Object.entries(o.orderBy ?? {})) items.sort((a, b) => ((a.data[k] as number) > (b.data[k] as number) ? 1 : -1) * (dir === "desc" ? -1 : 1));
+			// Bei Gleichstand nach ID, wie EmDash (stabile Sortierung: erst ID, dann Felder)
+			if (o.orderBy) items.sort((a, b) => (a.id < b.id ? -1 : 1) * (Object.values(o.orderBy!)[0] === "desc" ? -1 : 1));
+			for (const [k, dir] of Object.entries(o.orderBy ?? {})) items.sort((a, b) => (a.data[k] === b.data[k] ? 0 : (a.data[k] as number) > (b.data[k] as number) ? 1 : -1) * (dir === "desc" ? -1 : 1));
 			const start = o.cursor ? Number(o.cursor) : 0;
 			const limit = Math.min(o.limit ?? 50, 100);
 			const page = items.slice(start, start + limit);

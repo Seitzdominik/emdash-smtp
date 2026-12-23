@@ -394,6 +394,34 @@ Adresse (SHA-256), nicht die Adresse.
 zum Beispiel über Brevo, erfährt davon nichts. Abmeldeseite, Textantwort und Admin-Bereich weisen darauf hin. Kommt ein
 Widerspruch per Mail, die Adresse deshalb auch beim Newsletter-Dienst abmelden (rechtlich prüfen: Art. 21 Abs. 3 DSGVO).
 
+**Widersprüche in anderen Plugins abrufen (ab 0.5.12).** Damit ein Plugin sie an seinen Newsletter-Dienst weitergeben kann:
+
+```ts
+import { listOptouts, optoutAt, optoutHash } from "emdash-smtp/server";
+
+// Regelmäßig im Cron: neue Widersprüche, älteste zuerst, höchstens 100 je Aufruf
+const { items, cursor, hasMore } = await listOptouts({ after: gespeicherterCursor, limit: 50 });
+// items: [{ hash, at, source }]; erst verarbeiten, dann cursor speichern
+
+// Direkt vor einer Übergabe: { at, source } des letzten Widerspruchs oder null
+const widerspruch = await optoutAt(email);
+
+// Prüfwert zum Vergleichen mit items[].hash
+const hash = await optoutHash(email);
+```
+
+- **Zeitpunkt:** `at` ist der letzte Widerspruch. Widerspricht jemand noch einmal, erscheint die Adresse erneut in
+  `listOptouts`. So lässt sich ein Widerspruch mit einer neueren Einwilligung vergleichen.
+- **Verzögerung:** `listOptouts` liefert einen Eintrag erst nach einer Minute, damit am Cursor keiner verloren geht.
+  `optoutAt` gilt sofort. Ein ungültiger Cursor löst einen Fehler aus.
+- **Herkunft:** `seite` (Abmeldeseite), `one-click` (Mailprogramm) und `admin` sind bestätigt. `link` ist es nicht: Ohne
+  `unsubscribePage` meldet schon der Aufruf des Links ab, auch durch ein Prüfprogramm im Postfach. Solche Einträge nicht
+  automatisch weitergeben, sondern im Admin zeigen. Ein bestätigter Eintrag wird durch einen späteren Aufruf des Links
+  nicht geändert. Wer Widersprüche weitergibt, sollte deshalb `unsubscribePage` setzen.
+- **Entfernen:** Ein im Admin entfernter Widerspruch verschwindet aus der Liste, ohne eigene Meldung.
+- **Datenschutz:** Der Prüfwert ist ein SHA-256 ohne Schlüssel. Wer eine Adresse kennt oder durchprobiert, kann ihn
+  zuordnen. Er ist personenbezogen: nie ins Log, nie an Dritte, bei einer Löschung im eigenen Speicher mitlöschen.
+
 **Abmeldelink.** Einzige öffentliche Route: `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=…` (GET und POST).
 Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel aus `EMDASH_ENCRYPTION_KEY`).
 Alte Links bleiben gültig, solange der alte Schlüssel in der Liste steht (Schlüsselwechsel siehe Abschnitt 4);

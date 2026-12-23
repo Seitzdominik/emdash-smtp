@@ -19,6 +19,7 @@ import { exampleVars } from "../templates/vars";
 import { approvalState, asApproval, kvApprovalKey, type MailArt } from "./approval";
 import { cancelEntry } from "./api";
 import { addressHash, unsubscribeToken, verifyUnsubscribeToken } from "./optout";
+import { recordOptout } from "./optout-list";
 import { renderProductMail } from "./render";
 import { brandFor, catalogEntry } from "../mails";
 import { EDITOR_BLOCK_TYPES } from "../templates/types";
@@ -242,12 +243,9 @@ export async function optoutChange(ctx: RouteContext, input: Input) {
 		if (removed) await audit(logStore(ctx), { action: "optout_removed", by: by(ctx), message: "Eine Adresse von der Widerspruchsliste genommen" });
 		return { ok: true as const, listed: false, changed: removed };
 	}
-	const existed = Boolean(await s.optout.get(hash));
-	if (!existed) {
-		await s.optout.put(hash, { at: new Date().toISOString(), source: "admin" });
-		await audit(logStore(ctx), { action: "optout_added", by: by(ctx), message: "Eine Adresse auf die Widerspruchsliste gesetzt" });
-	}
-	return { ok: true as const, listed: true, changed: !existed };
+	const { existed } = await recordOptout(s.optout, hash, "admin");
+	await audit(logStore(ctx), { action: "optout_added", by: by(ctx), message: existed ? "Widerspruch einer schon gelisteten Adresse erneut eingetragen" : "Eine Adresse auf die Widerspruchsliste gesetzt" });
+	return { ok: true as const, listed: true, changed: true, existed };
 }
 
 // ------------------------------------------------------------------ Öffentlich: Abmeldung
@@ -320,10 +318,8 @@ export async function unsubscribe(ctx: RouteContext, page: string | null = null)
 	if (page && !post) return redirect(`${page}?t=${encodeURIComponent(token!)}`);
 	const source = oneClick ? "one-click" : post && page ? "seite" : post ? "one-click" : "link";
 	const s = stores(ctx);
-	if (!(await s.optout.get(hash))) {
-		await s.optout.put(hash, { at: new Date().toISOString(), source });
-		ctx.log.info("Widerspruch gegen Werbung eingetragen", { source });
-	}
+	const { existed, changed } = await recordOptout(s.optout, hash, source);
+	if (changed) ctx.log.info(existed ? "Widerspruch gegen Werbung erneut eingetragen" : "Widerspruch gegen Werbung eingetragen", { source });
 	if (page && !oneClick) return redirect(`${page}?status=abgemeldet`);
 	const site = ctx.site?.name ? `die Website „${ctx.site.name}“` : "diese Website";
 	// Gesperrt sind nur Werbe-Mails von emdash-smtp, kein Newsletter über einen anderen Dienst (z. B. Brevo)

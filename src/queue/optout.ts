@@ -15,10 +15,15 @@ const HKDF_SALT = "emdash-smtp";
 const HKDF_PURPOSE = "unsubscribe:hmac";
 const SIG_BYTES = 16;
 
+/** "link" (Aufruf des Abmeldelinks, unbestätigt), "one-click" (Mailprogramm), "seite" (Abmeldeseite), "admin" */
+export type OptOutSource = "link" | "one-click" | "seite" | "admin";
+
 export interface OptOutEntry {
+	/** Letzter Widerspruch */
 	at: string;
-	/** "link" (Abmeldelink), "one-click" (Mailprogramm), "admin" */
-	source: "link" | "one-click" | "seite" | "admin";
+	source: OptOutSource;
+	/** Erster Widerspruch (ab 0.5.12); fehlt bei älteren Einträgen, dann gilt `at` */
+	firstAt?: string;
 }
 
 export async function addressHash(address: string): Promise<string> {

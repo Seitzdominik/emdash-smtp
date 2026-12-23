@@ -8,6 +8,7 @@
 import type { Anrede } from "../templates/types";
 import type { ProductMail } from "../templates/product";
 import { PLUGIN_ID, STORAGE } from "../meta";
+import type { OptOutEntry } from "./optout";
 
 export type QueueStatus =
 	| "geplant"
@@ -87,6 +88,7 @@ export const OPTOUT_INDEXES = STORAGE.optout.indexes;
 /** Ausschnitt aus EmDashs StorageCollection, den die Warteschlange nutzt */
 export interface Collection<T> {
 	get(id: string): Promise<T | null>;
+	getVersioned(id: string): Promise<{ value: T; revision: string } | null>;
 	put(id: string, data: T): Promise<void>;
 	delete(id: string): Promise<boolean>;
 	compareAndSet(id: string, expected: string | null, data: T): Promise<{ applied: boolean; revision?: string }>;
@@ -98,12 +100,12 @@ export interface Collection<T> {
 export interface QueueStores {
 	queue: Collection<QueueEntry>;
 	groups: Collection<GroupLink>;
-	optout: Collection<{ at: string; source: string }>;
+	optout: Collection<OptOutEntry>;
 }
 
 /** Speicher aus dem Plugin-Kontext von emdash-smtp */
 export function storesOf(storage: Record<string, unknown>): QueueStores {
-	return { queue: storage.queue as Collection<QueueEntry>, groups: storage.queueGroups as Collection<GroupLink>, optout: storage.optout as Collection<{ at: string; source: string }> };
+	return { queue: storage.queue as Collection<QueueEntry>, groups: storage.queueGroups as Collection<GroupLink>, optout: storage.optout as Collection<OptOutEntry> };
 }
 
 let foreign: Promise<QueueStores> | null = null;
@@ -115,7 +117,7 @@ export function foreignStores(): Promise<QueueStores> {
 		const db = await getDb();
 		const repo = <T>(name: string, indexes: readonly (string | readonly string[])[]) =>
 			new PluginStorageRepository<T>(db as never, PLUGIN_ID, name, indexes as Array<string | string[]>) as unknown as Collection<T>;
-		return { queue: repo<QueueEntry>("queue", QUEUE_INDEXES), groups: repo<GroupLink>("queueGroups", GROUP_INDEXES), optout: repo<{ at: string; source: string }>("optout", OPTOUT_INDEXES) };
+		return { queue: repo<QueueEntry>("queue", QUEUE_INDEXES), groups: repo<GroupLink>("queueGroups", GROUP_INDEXES), optout: repo<OptOutEntry>("optout", OPTOUT_INDEXES) };
 	})().catch((e) => {
 		foreign = null;
 		throw e;
