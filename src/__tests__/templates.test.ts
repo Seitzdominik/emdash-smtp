@@ -168,6 +168,20 @@ describe("Renderer", () => {
 		expect(new TextEncoder().encode(r.html).length).toBeLessThan(100_000);
 	});
 
+	it("nichts steht nur in [if !mso] (T-Online löscht es): Button und dunkles Logo stehen frei, Outlook blendet sie aus", async () => {
+		const { html } = await render();
+		expect(html).not.toMatch(/\[if\s*!\s*mso/i);
+		// Was übrig bleibt, wenn ein Programm alle bedingten Kommentare samt Inhalt löscht
+		const rest = html.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/g, "");
+		expect(rest).not.toContain("<!--");
+		expect(rest).toMatch(/<a href="https:\/\/shop\.example\/login\?token=abc&amp;x=1" class="em-btn-a"[^>]*>Anmelden<\/a>/);
+		expect(rest).toContain('src="https://shop.example/logo-dark.png"');
+		// Outlook (Windows) bekommt den Button als VML, deshalb sind Tabelle, Zelle und Link der HTML-Fassung dort versteckt
+		const button = rest.match(/<table[^>]*>(?:(?!<table)[\s\S])*?class="em-btn-a"[^>]*>/)![0];
+		expect(button.match(/<(table|td|a) [^>]*mso-hide:all/g)).toHaveLength(3);
+		expect(rest).toMatch(/<div class="em-logo-dark" style="mso-hide:all;display:none[^>]*><img [^>]*mso-hide:all/);
+	});
+
 	it("Logo mittig und getönter Hintergrund", async () => {
 		const light = await render();
 		const tinted = await render(VARS, { settings: { ...SETTINGS, logo: "center", background: "tinted" } });

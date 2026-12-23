@@ -235,6 +235,9 @@ Texte, andere Schlüssel werden aus dem Wort gebildet („projekt_team“ → �
   Liste unter **E-Mails › Vorlagen** und unter **E-Mails › Einstellungen**.
 - Anrede, Logo-Position und Hintergrund stellen Admins unter **E-Mails › Einstellungen** ein. Vorschau und Testmail nutzen
   die Beispielwerte aus dem Manifest.
+- **Logo im Dunkelmodus**: Outlook 2021 (Windows), Outlook.com und die Gmail-App zeigen auch im Dunkelmodus das helle Logo.
+  Dunkle Schrift ist dort auf dunklem Grund kaum lesbar. Sicher ist ein Logo, das auf hellem und dunklem Grund
+  funktioniert, z. B. mit eigener Hintergrundfläche.
 - Andere Plugins lesen die gewählte Anrede mit `await mailAnrede()` aus `emdash-smtp/server` (ab 0.5.1), z. B. um
   eigene Texte gleich anzureden. Ergebnis `"du"` oder `"sie"`, ohne Einstellung `"du"`.
 

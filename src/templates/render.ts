@@ -23,6 +23,8 @@ export const INNER = WIDTH - 2 * PAD;
  * sich von den drei Zellen des Rahmens auf alle Bausteine außer `items`, siehe breakLong().
  */
 const WRAP = "word-wrap:break-word;word-break:break-word";
+/** Nur in Outlook (Windows) ausgeblendet. Kein `[if !mso]` verwenden, T-Online löscht den Inhalt. */
+const MSO_HIDE = "mso-hide:all";
 /** Ab dieser Länge darf ein Wort in einer Spalte von `items` mitten drin umbrechen; kürzere passen bei 320 px hinein */
 export const LONG_WORD = 18;
 
@@ -169,12 +171,13 @@ function button(ctx: Ctx, label: string, href: string): string {
 	const r = ctx.brand.radius.button;
 	const arc = Math.round((Math.min(r, 22) / 44) * 100);
 	// Outlook (Windows) bekommt nur den VML-Button: Eine Zelle mit Hintergrund dahinter färbt Outlook im
-	// Dunkelmodus um (heller Kasten um den Button, layout-1). Alle anderen bekommen die HTML-Fassung.
+	// Dunkelmodus um (heller Kasten um den Button, layout-1). Die HTML-Fassung blendet dort `mso-hide:all` aus, nicht
+	// `[if !mso]`: T-Online entfernt alles zwischen diesen Kommentaren, der Button fehlte dort bis layout-2 ganz.
 	return gap(
 		`<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${h}" style="height:46px;v-text-anchor:middle;width:${width}px" arcsize="${arc}%" stroke="f" fillcolor="${ctx.c.brand}"><w:anchorlock/><center style="color:${ctx.c.onBrand};font-family:Arial,sans-serif;font-size:16px;font-weight:bold">${l}</center></v:roundrect><![endif]-->` +
-			`<!--[if !mso]><!--><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="${ctx.c.brand}" class="em-btn" style="border-radius:${r}px;background:${ctx.c.brand}">` +
-			`<a href="${h}" class="em-btn-a" style="display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${ctx.c.onBrand};text-decoration:none;border-radius:${r}px;background:${ctx.c.brand}">${l}</a>` +
-			`</td></tr></table><!--<![endif]-->`,
+			`<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="${MSO_HIDE}"><tr><td align="center" bgcolor="${ctx.c.brand}" class="em-btn" style="${MSO_HIDE};border-radius:${r}px;background:${ctx.c.brand}">` +
+			`<a href="${h}" class="em-btn-a" style="${MSO_HIDE};display:inline-block;padding:13px 26px;font-family:${ctx.font};font-size:16px;font-weight:600;line-height:20px;color:${ctx.c.onBrand};text-decoration:none;border-radius:${r}px;background:${ctx.c.brand}">${l}</a>` +
+			`</td></tr></table>`,
 		24,
 		8,
 	);
@@ -336,7 +339,7 @@ function logoHtml(brand: MailBrand, align: "left" | "center"): string {
 		`<img src="${escapeHtml(l.url)}" width="${l.width}"${l.height ? ` height="${l.height}"` : ""} alt="${escapeHtml(l.alt)}" class="${cls}" style="display:${align === "center" ? "inline-block" : "block"};border:0;outline:none;width:${l.width}px;max-width:100%;height:auto${extra}">`;
 	if (brand.logo) {
 		const light = img(brand.logo, "em-logo-light");
-		const dark = brand.logoDark ? `<!--[if !mso]><!--><div class="em-logo-dark" style="display:none;max-height:0;overflow:hidden">${img(brand.logoDark, "", "")}</div><!--<![endif]-->` : "";
+		const dark = brand.logoDark ? `<div class="em-logo-dark" style="${MSO_HIDE};display:none;max-height:0;overflow:hidden">${img(brand.logoDark, "", `;${MSO_HIDE}`)}</div>` : "";
 		return light + dark;
 	}
 	return brand.siteName ? `<span class="em-text" style="font-size:20px;font-weight:700;color:inherit">${escapeHtml(brand.siteName)}</span>` : "";

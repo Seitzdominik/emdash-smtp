@@ -2,13 +2,16 @@
 
 ## 0.5.10 (2026-12-23)
 
+- **Buttons in T-Online**: Im Webmail von T-Online fehlte bisher jeder Button, auch in Mails mit Anmeldelink; an seiner
+  Stelle war nur eine Lücke. Betroffen sind alle Versionen seit 0.2.0. Jetzt erscheint der Button auch dort.
 - **Mails am Handy**: Lange E-Mail-Adressen und Links brechen um. Bisher konnten sie die Mail breiter machen als den
   Bildschirm. Normale Wörter werden dabei nicht zerteilt, auch nicht neben Beträgen in Bestell- und Vertragsübersichten.
 - **Beträge in Mails**: Zahl und € (auch %, EUR, CHF) stehen immer in derselben Zeile. Zusätze wie „zzgl. USt. monatlich“
   dürfen am Handy in die nächste Zeile, bisher machten sie die Mail zu breit.
 - Bekannt: Yahoo, GMX und Web.de unterstützen `word-break` laut caniemail.com nicht oder nur teilweise. Sehr lange Links
   in Schritten, Videotiteln und Übersichten mit Beträgen können die Mail dort weiter breiter machen.
-- Layout-Version `layout-3`; die Sichtprüfung in den Mailprogrammen steht noch aus.
+- Layout-Version `layout-3`, mit Mustermails in 18 Mailprogrammen geprüft (Outlook, Outlook.com, Gmail, Apple Mail, iPhone,
+  GMX, Web.de, T-Online).
 - **Gemeinsame Admin-Vorlage** (`src/admin/ui/shell.tsx`), auch für Commerce, Kurse, Forms und Firmendaten: Mehrzeilige
   Felder bleiben beim Zurückspringen mit Umschalt+Tab nicht mehr unter der festen Kopfzeile stehen.
 
