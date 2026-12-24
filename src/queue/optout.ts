@@ -24,6 +24,8 @@ export interface OptOutEntry {
 	source: OptOutSource;
 	/** Erster Widerspruch (ab 0.5.12); fehlt bei älteren Einträgen, dann gilt `at` */
 	firstAt?: string;
+	/** Späterer Aufruf des Abmeldelinks, der einen bestätigten Eintrag nicht ersetzt (ab 0.5.13, für `liftOptout`) */
+	linkAt?: string;
 }
 
 export async function addressHash(address: string): Promise<string> {

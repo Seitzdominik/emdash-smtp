@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MailMessage } from "../engine/transport";
 import { createPlugin } from "../plugin";
-import { cancelMails, scheduleMail, scheduleProductMails, type ScheduleMailInput } from "../queue/api";
+import { cancelMails, scheduleMail, scheduleProductMails, stopAdMails, type ScheduleMailInput } from "../queue/api";
+import { liftOptout, recordOptout } from "../queue/optout-list";
 import { kvApprovalKey } from "../queue/approval";
 import { addressHash, unsubscribeToken, validUnsubscribePage, verifyUnsubscribeToken } from "../queue/optout";
 import { purgeUnsubscribeRate } from "../queue/routes";
@@ -584,5 +585,127 @@ describe("Routen der Produktmails", () => {
 		expect(JSON.stringify([...f.optout.rows])).not.toContain("kundin");
 		expect(await call("admin/optout", f.ctx, {})).toMatchObject({ ok: true, count: 1 });
 		expect(await call("admin/optout-change", f.ctx, { address: TO, action: "remove" })).toMatchObject({ listed: false, changed: true });
+	});
+});
+
+describe("stopAdMails (0.5.13)", () => {
+	const row = (s: ReturnType<typeof setup>, key = "p1:pm_abc12345:c1") => s.queue.rows.get(key) as unknown as QueueEntry;
+
+	it("Werbung geht nicht mehr raus, Info-Mails schon; andere Adressen bleiben unberührt", async () => {
+		const s = setup();
+		const info: ProductMail = { ...MAIL, id: "pm_info1234", titel: "Zugang" };
+		await s.approve("werbung");
+		await s.approve("info", info);
+		await scheduleMail(s.input({ werbungErlaubt: true, to: "Kundin@Example.org" }), s.opts);
+		await scheduleMail(s.input({ werbungErlaubt: true, mail: info }), s.opts);
+		await scheduleMail(s.input({ werbungErlaubt: true, customerId: "c2", to: "andere@example.org" }), s.opts);
+		expect(await stopAdMails({ to: ` ${TO.toUpperCase()} ` }, s.opts)).toBe(2);
+		expect(row(s)).toMatchObject({ status: "geplant", werbungErlaubt: false, werbungGestopptAt: NOW.toISOString() });
+		expect(await stopAdMails({ to: TO }, s.opts)).toBe(0);
+		await runQueue(s.deps());
+		expect(s.sent.map((m) => m.to).sort()).toEqual(["andere@example.org", TO]);
+		expect(row(s)).toMatchObject({ status: "ohne_werbeerlaubnis", note: expect.stringContaining("gestoppt") });
+		expect(row(s, "p1:pm_info1234:c1").status).toBe("versendet");
+	});
+
+	it("nach dem Stoppen als Werbung freigegeben: geht nicht raus", async () => {
+		const s = setup();
+		await s.approve("info");
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		await stopAdMails({ to: TO }, s.opts);
+		await s.approve("werbung");
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(0);
+	});
+
+	it("nur eine Gruppe, und dort nur diese Adresse", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		await scheduleMail(s.input({ werbungErlaubt: true, productId: "p2", cancelGroups: ["order:o2"] }), s.opts);
+		await scheduleMail(s.input({ werbungErlaubt: true, customerId: "c2", to: "andere@example.org" }), s.opts);
+		expect(await stopAdMails({ to: TO, group: "order:o1" }, s.opts)).toBe(1);
+		expect(row(s).werbungErlaubt).toBe(false);
+		expect(row(s, "p2:pm_abc12345:c1").werbungErlaubt).toBe(true);
+		expect(row(s, "p1:pm_abc12345:c2").werbungErlaubt).toBe(true);
+	});
+
+	it.each(["Stopp", "Widerspruch"])("%s, während der Lauf die Mail schon übernommen hat: wird nicht gesendet", async (was) => {
+		const s = setup();
+		await s.approve("werbung");
+		await scheduleMail(s.input({ werbungErlaubt: true, collection: "produkte" }), s.opts);
+		const content = {
+			get: async () => {
+				expect(row(s).status).toBe("sendet");
+				// Nach der ersten Prüfung des Widerspruchs, also erst kurz vor dem Senden
+				const get = s.stores.optout.get.bind(s.stores.optout);
+				s.stores.optout.get = async (id) => {
+					const before = await get(id);
+					s.stores.optout.get = get;
+					if (was === "Stopp") expect(await stopAdMails({ to: TO }, s.opts)).toBe(1);
+					else await recordOptout(s.stores.optout, id, "seite", NOW);
+					return before;
+				};
+				return { data: { emails: { v: 1, mails: [MAIL] } } };
+			},
+		};
+		await runQueue(s.deps({ content }));
+		expect(s.sent).toHaveLength(0);
+		expect(row(s).status).toBe(was === "Stopp" ? "ohne_werbeerlaubnis" : "widersprochen");
+	});
+
+	it("Stopp während eines gescheiterten Versands: die Wiederholung geht nicht raus", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		const sender = async () => async () => {
+			await stopAdMails({ to: TO }, s.opts);
+			throw Object.assign(new Error("connection reset"), { code: "ECONNRESET" });
+		};
+		expect((await runQueue(s.deps({ sender }))).wiederholung).toBe(1);
+		expect(row(s)).toMatchObject({ status: "geplant", werbungErlaubt: false });
+		s.at(new Date(NOW.getTime() + 3_600_000));
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(0);
+		expect(row(s).status).toBe("ohne_werbeerlaubnis");
+	});
+
+	it("fehlgeschlagene Einträge auch (Admins können sie erneut einplanen), abgeschlossene nicht", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		for (const [customerId, status] of [["c1", "fehlgeschlagen"], ["c2", "versendet"], ["c3", "abgebrochen"]] as const) {
+			await scheduleMail(s.input({ werbungErlaubt: true, customerId }), s.opts);
+			await s.stores.queue.updateIf(`p1:pm_abc12345:${customerId}`, { where: {}, set: { status } });
+		}
+		expect(await stopAdMails({ to: TO }, s.opts)).toBe(1);
+		expect(row(s, "p1:pm_abc12345:c2").werbungErlaubt).toBe(true);
+	});
+
+	it("mehr als eine Seite", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		for (let i = 0; i < 230; i++) await scheduleMail(s.input({ werbungErlaubt: true, customerId: `c${i}`, ...(i % 2 ? { to: "andere@example.org" } : {}) }), s.opts);
+		expect(await stopAdMails({ to: TO }, s.opts)).toBe(115);
+	});
+
+	it("fehlende Adresse oder leere Gruppe: Fehler; keine Adresse im Log", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		await expect(stopAdMails({ to: " " }, s.opts)).rejects.toThrow("Adresse");
+		await expect(stopAdMails({ to: TO, group: "" }, s.opts)).rejects.toThrow("Gruppe");
+		expect(row(s).werbungErlaubt).toBe(true);
+		await stopAdMails({ to: TO, group: "order:o1" }, s.opts);
+		expect(JSON.stringify(s.lines)).not.toContain("kundin");
+	});
+
+	it("aufgehobener Widerspruch: Werbung geht wieder raus", async () => {
+		const s = setup();
+		await s.approve("werbung");
+		await recordOptout(s.stores.optout, await addressHash(TO), "seite", new Date("2026-12-10T10:00:00Z"));
+		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
+		expect((await liftOptout({ address: TO, consentAt: "2026-12-16T10:00:00Z" }, s.opts)).lifted).toBe(true);
+		await runQueue(s.deps());
+		expect(s.sent).toHaveLength(1);
 	});
 });

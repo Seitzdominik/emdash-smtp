@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPlugin } from "../plugin";
 import { unsubscribeToken, type OptOutEntry, type OptOutSource } from "../queue/optout";
 import { recordOptout } from "../queue/optout-list";
-import { listOptouts, optoutAt, optoutHash, unsubscribePage } from "../server";
+import { liftOptout, listOptouts, optoutAt, optoutHash, unsubscribePage } from "../server";
 import type { Collection } from "../queue/store";
 import { fakeCtx, KEY, memoryCollection, withProcessEnv } from "./helpers";
 
@@ -70,6 +70,80 @@ describe("Eintragen", () => {
 		};
 		expect(await recordOptout(s.optout, H(1), "link", T2)).toEqual({ existed: true, changed: false });
 		expect(s.rows.get(H(1))).toMatchObject({ at: T1.toISOString(), source: "seite" });
+	});
+});
+
+describe("liftOptout", () => {
+	const A = "kundin@example.org";
+	const with_ = async (at: Date, source: OptOutSource = "seite") => {
+		const s = setup();
+		const hash = await optoutHash(A);
+		await recordOptout(s.optout, hash, source, at);
+		return { ...s, hash };
+	};
+
+	it("älterer Widerspruch: Eintrag weg, in optoutAt und listOptouts auch; zweiter Aufruf ändert nichts", async () => {
+		const s = await with_(T1);
+		expect(await liftOptout({ address: " Kundin@Example.org ", consentAt: T2.toISOString() }, s.opts)).toEqual({ lifted: true, optout: { at: T1.toISOString(), source: "seite" } });
+		expect(s.rows.size).toBe(0);
+		expect(await optoutAt(A, s.opts)).toBeNull();
+		expect((await listOptouts({}, s.opts)).items).toEqual([]);
+		expect(await liftOptout({ address: A, consentAt: T2 }, s.opts)).toEqual({ lifted: false, optout: null });
+	});
+
+	it.each([["gleichzeitig", T2], ["danach", T3]])("Widerspruch %s: bleibt", async (_n, at) => {
+		const s = await with_(at);
+		expect(await liftOptout({ address: A, consentAt: T2 }, s.opts)).toEqual({ lifted: false, optout: { at: at.toISOString(), source: "seite" } });
+		expect(s.rows.size).toBe(1);
+	});
+
+	it("späterer Aufruf des Abmeldelinks hinter einem bestätigten Eintrag zählt auch", async () => {
+		const s = await with_(T1);
+		await recordOptout(s.optout, s.hash, "link", T3);
+		expect(await optoutAt(A, s.opts)).toEqual({ at: T1.toISOString(), source: "seite" });
+		expect(await liftOptout({ address: A, consentAt: T2 }, s.opts)).toEqual({ lifted: false, optout: { at: T3.toISOString(), source: "link" } });
+		expect(s.rows.size).toBe(1);
+		expect((await liftOptout({ address: A, consentAt: NOW }, s.opts)).lifted).toBe(true);
+	});
+
+	it.each<OptOutSource>(["seite", "link"])("neuer Widerspruch (%s) genau zwischen Lesen und Löschen gewinnt", async (source) => {
+		const s = await with_(T1);
+		const del = s.mem.compareAndDelete.bind(s.mem);
+		s.mem.compareAndDelete = async (id, rev) => {
+			await recordOptout(s.optout, s.hash, source, T3);
+			return del(id, rev);
+		};
+		expect(await liftOptout({ address: A, consentAt: T2 }, s.opts)).toEqual({ lifted: false, optout: { at: T3.toISOString(), source } });
+		expect(s.rows.size).toBe(1);
+	});
+
+	it("ändert sich der Eintrag ständig: Fehler statt „aufgehoben“", async () => {
+		const s = await with_(T1);
+		s.mem.compareAndDelete = async () => ({ applied: false });
+		await expect(liftOptout({ address: A, consentAt: T2 }, s.opts)).rejects.toThrow("erneut versuchen");
+		expect(s.rows.size).toBe(1);
+	});
+
+	it("ungültige Angaben und Einwilligung in der Zukunft: Fehler, Eintrag bleibt", async () => {
+		const s = await with_(T1);
+		for (const consentAt of ["", "gestern", null as never, undefined as never, new Date(NOW.getTime() + 3_600_000)]) await expect(liftOptout({ address: A, consentAt }, s.opts)).rejects.toThrow("consentAt");
+		await expect(liftOptout({ address: " ", consentAt: T2 }, s.opts)).rejects.toThrow("Adresse");
+		expect(s.rows.size).toBe(1);
+	});
+
+	it("unlesbarer Zeitpunkt im Eintrag: bleibt ein Widerspruch", async () => {
+		const s = await with_(T1);
+		await s.optout.put(s.hash, { at: "kaputt", source: "seite" });
+		expect((await liftOptout({ address: A, consentAt: T2 }, s.opts)).lifted).toBe(false);
+	});
+
+	it("weder Adresse noch Prüfwert im Log", async () => {
+		const s = await with_(T1);
+		const f = fakeCtx();
+		await liftOptout({ address: A, consentAt: T2 }, { ...s.opts, log: f.ctx.log });
+		expect(f.lines).toHaveLength(1);
+		expect(JSON.stringify(f.lines)).not.toContain(s.hash);
+		expect(JSON.stringify(f.lines)).not.toContain("kundin");
 	});
 });
 
@@ -163,7 +237,7 @@ describe("Routen", () => {
 		const t = await unsubscribeToken("kundin@example.org");
 		const call = (method: string, input: string) => plugin.routes.unsubscribe!.handler(Object.assign(f.ctx, { request: { url: `https://www.example.com/x?t=${t}`, method }, requestMeta: { ip: "203.0.113.9" }, input }) as never);
 		expect(await call("GET", "")).toMatchObject({ status: 200 });
-		expect(f.optout.rows.get(hash)).toEqual(admin);
+		expect(f.optout.rows.get(hash)).toEqual({ ...admin, linkAt: expect.any(String) });
 		await call("POST", "List-Unsubscribe=One-Click");
 		expect(f.optout.rows.get(hash)).toMatchObject({ source: "one-click", firstAt: admin!.at });
 		// weder Prüfwert noch Adresse in Log oder Protokoll

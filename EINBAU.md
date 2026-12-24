@@ -377,6 +377,26 @@ Shop den Hinweis auf das Widerspruchsrecht bei genau dieser Bestellung nachweisl
 der Zeit davor bekommen keine Werbung. Ohne Erlaubnis lautet das Ergebnis `ohne_werbeerlaubnis`; der Versand
 prüft es noch einmal, falls die Mail nach dem Einplanen als Werbung freigegeben wurde.
 
+**Geplante Werbung stoppen (ab 0.5.13).** Zum Beispiel, wenn jemand die Einwilligung im Shop widerruft:
+
+```ts
+import { stopAdMails } from "emdash-smtp/server";
+
+// Erst den Widerruf speichern, dann stoppen
+const anzahl = await stopAdMails({ to: email }, { log: ctx.log });              // alles an diese Adresse
+await stopAdMails({ to: email, group: `order:${order.id}` }, { log: ctx.log }); // nur eine Gruppe
+```
+
+- Ob eine Mail Werbung ist, steht erst beim Versand fest. Die Einträge bleiben deshalb geplant und verlieren nur ihre
+  Werbeerlaubnis: „Info zum Produkt“ geht weiter raus, Werbung endet mit `ohne_werbeerlaubnis`. `anzahl` zählt darum auch
+  Info-Mails mit.
+- Ohne `group` gilt es für alle Einträge an die Adresse, auch aus anderen Plugins.
+- Der Versandlauf prüft Erlaubnis und Widerspruch direkt vor dem Senden noch einmal. Nur eine Mail, die gerade übertragen
+  wird, lässt sich nicht mehr aufhalten.
+- Wird gleichzeitig eingeplant, kann ein Eintrag fehlen. Deshalb nach dem Einplanen von Werbung die Einwilligung noch einmal
+  lesen und bei einem Widerruf erneut stoppen.
+- Gestoppt bleibt gestoppt: Erneutes Einplanen derselben Mail liefert `vorhanden` und gibt die Erlaubnis nicht zurück.
+
 Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<productId>:<mailId>:<customerId>`).
 Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe`, `ohne_werbeerlaubnis` oder `ungueltig`. Die Funktionen schreiben
 direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
@@ -423,9 +443,30 @@ const seite = unsubscribePage();
   nicht geändert. Wer Widersprüche weitergibt, sollte deshalb die Option `unsubscribePage` setzen.
 - **Abmeldeseite prüfen:** Das Plugin kann warnen, wenn `unsubscribePage()` null liefert. Erst zur Laufzeit aufrufen
   (Route, Hook, Cron). Ob es die Seite auf der Website wirklich gibt, prüft die Funktion nicht.
-- **Entfernen:** Ein im Admin entfernter Widerspruch verschwindet aus der Liste, ohne eigene Meldung.
+- **Entfernen:** Ein im Admin entfernter oder mit `liftOptout` aufgehobener Widerspruch verschwindet aus der Liste, ohne
+  eigene Meldung.
 - **Datenschutz:** Der Prüfwert ist ein SHA-256 ohne Schlüssel. Wer eine Adresse kennt oder durchprobiert, kann ihn
   zuordnen. Er ist personenbezogen: nie ins Log, nie an Dritte, bei einer Löschung im eigenen Speicher mitlöschen.
+
+**Widerspruch nach neuer Einwilligung aufheben (ab 0.5.13).** Nur nach einer nachweisbaren, bestätigten Einwilligung:
+
+```ts
+import { liftOptout } from "emdash-smtp/server";
+
+const { lifted, optout } = await liftOptout({ address: email, consentAt: bestaetigtAm }, { log: ctx.log });
+```
+
+- `consentAt` ist der Zeitpunkt der Bestätigung, nicht der des Aufrufs. Ist er ungültig oder liegt er in der Zukunft, gibt es
+  einen Fehler.
+- Aufgehoben wird nur ein älterer Widerspruch. Ist er gleich alt oder neuer, gilt er weiter: `lifted` ist dann false, und
+  `optout` nennt ihn (`{ at, source }`). Gab es keinen, ist `optout` null.
+- Der Eintrag wird gelöscht, denn er hat keinen Zweck mehr. Zum Nachweis `optout` bei der Einwilligung im eigenen Plugin
+  vermerken.
+- Früher geplante Werbemails gehen danach wieder raus, wenn ihr Termin noch kommt. Deckt die neue Einwilligung sie nicht ab,
+  vorher `stopAdMails` aufrufen.
+- Eine Sperre beim Newsletter-Dienst hebt das nicht auf.
+- Vor 0.5.13 merkte sich ein bestätigter Eintrag spätere Aufrufe des Abmeldelinks nicht. `liftOptout` kann sie deshalb nicht
+  berücksichtigen (nur Websites ohne `unsubscribePage`).
 
 **Abmeldelink.** Einzige öffentliche Route: `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=…` (GET und POST).
 Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel aus `EMDASH_ENCRYPTION_KEY`).

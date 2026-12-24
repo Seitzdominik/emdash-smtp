@@ -49,12 +49,13 @@ export {
 	cancelMails,
 	scheduleMail,
 	scheduleProductMails,
+	stopAdMails,
 	type ScheduleMailInput,
 	type ScheduleProductMailsInput,
 	type ScheduleResult,
 } from "./queue/api";
-// Widerspruchsliste für andere Plugins (ab 0.5.12)
-export { listOptouts, optoutAt, optoutHash, type OptoutItem, type OptoutPage } from "./queue/optout-list";
+// Widerspruchsliste für andere Plugins (ab 0.5.12, liftOptout ab 0.5.13)
+export { liftOptout, listOptouts, optoutAt, optoutHash, type LiftOptoutResult, type OptoutItem, type OptoutPage } from "./queue/optout-list";
 export { unsubscribePage, type OptOutSource } from "./queue/optout";
 export { MAX_DELAY_DAYS, MAX_PRODUCT_MAILS, productMailManifest, type ProductMail } from "./templates/product";
 export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";

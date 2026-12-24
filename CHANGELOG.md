@@ -1,7 +1,16 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.5.13 (2026-12-24)
 
+- **Widerspruch nach neuer Einwilligung aufheben** (`liftOptout()` in `emdash-smtp/server`): Willigt jemand nach einem
+  Widerspruch nachweislich neu in Werbung ein, kann zum Beispiel der Shop den alten Widerspruch aufheben. Ein gleichzeitiger
+  oder späterer Widerspruch gilt immer weiter.
+- **Geplante Werbung stoppen** (`stopAdMails()`): für eine Adresse, auf Wunsch nur in einer Gruppe wie `order:<id>`. Mails, die
+  als „Info zum Produkt“ freigegeben sind, gehen weiter raus.
+- Der Versandlauf prüft Werbeerlaubnis und Widerspruch jetzt direkt vor dem Senden noch einmal. Bisher ging eine Werbemail noch
+  raus, wenn der Widerspruch kam, während der Lauf sie schon bearbeitete.
+- Ruft jemand nach einem bestätigten Widerspruch noch einmal den Abmeldelink auf, merkt sich der Eintrag diesen Zeitpunkt.
+  Für Besucher:innen ändert sich beim Abmelden nichts. Einbau: [EINBAU.md](EINBAU.md).
 - **Abmeldeseite**: „E-Mail“ bricht nicht mehr mitten im Wort um. Wer `abmelden.astro` schon kopiert hat, übernimmt die Klasse
   `wort` von Hand oder kopiert die Vorlage neu.
 

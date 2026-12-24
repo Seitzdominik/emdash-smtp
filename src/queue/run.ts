@@ -88,7 +88,7 @@ export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?:
 				const entry = (claim.data ?? (await queue.get(id)))!;
 				brand ??= await deps.brand();
 				settings ??= await deps.settings();
-				const out = await processEntry(entry, deps, brand, settings, send);
+				const out = await processEntry(id, entry, deps, brand, settings, send);
 				const t = now().toISOString();
 				const attempts = (entry.attempts ?? 0) + (out.status === "versendet" || out.retry !== undefined ? 1 : 0);
 				let set: Partial<QueueEntry>;
@@ -148,14 +148,18 @@ async function currentMail(entry: QueueEntry, deps: RunDeps): Promise<{ mail: Pr
 	return { mail };
 }
 
+const OPTED_OUT: Outcome = { status: "widersprochen", note: "Empfänger:in hat Werbung widersprochen" };
+const noAds = (e: QueueEntry): Outcome => ({ status: "ohne_werbeerlaubnis", note: e.werbungGestopptAt ? "Werbung gestoppt, zum Beispiel nach einem Widerruf" : "Keine Werbeerlaubnis für diesen Vorgang" });
+
 /** Art beim Versand (die Freigabe kann sich nach dem Einplanen geändert haben) in jedes Ergebnis übernehmen */
-async function processEntry(entry: QueueEntry, deps: RunDeps, brand: MailBrand, settings: TemplateSettings, send: (m: MailMessage) => Promise<unknown>): Promise<Outcome> {
+async function processEntry(id: string, entry: QueueEntry, deps: RunDeps, brand: MailBrand, settings: TemplateSettings, send: (m: MailMessage) => Promise<unknown>): Promise<Outcome> {
 	const art: { value?: "info" | "werbung" } = {};
-	const out = await processEntryInner(entry, deps, brand, settings, send, art);
+	const out = await processEntryInner(id, entry, deps, brand, settings, send, art);
 	return art.value ? { art: art.value, ...out } : out;
 }
 
 async function processEntryInner(
+	id: string,
 	entry: QueueEntry,
 	deps: RunDeps,
 	brand: MailBrand,
@@ -175,8 +179,9 @@ async function processEntryInner(
 	const werbung = state.art === "werbung";
 	art.value = state.art;
 	// Freigabe kann nach dem Einplanen von Info auf Werbung geändert worden sein; ältere Einträge ohne Feld = false
-	if (werbung && entry.werbungErlaubt !== true) return { status: "ohne_werbeerlaubnis", note: "Keine Werbeerlaubnis für diesen Vorgang" };
-	if (werbung && (await deps.stores.optout.get(await addressHash(entry.to)))) return { status: "widersprochen", note: "Empfänger:in hat Werbung widersprochen" };
+	if (werbung && entry.werbungErlaubt !== true) return noAds(entry);
+	const hash = await addressHash(entry.to);
+	if (werbung && (await deps.stores.optout.get(hash))) return OPTED_OUT;
 
 	let rendered;
 	try {
@@ -186,6 +191,12 @@ async function processEntryInner(
 		const e = classifySmtpError(error);
 		deps.log.warn("Produktmail nicht gerendert", { mailId: entry.mailId, kind: e.kind, detail: e.message });
 		return { status: "fehlgeschlagen", error: `vorlage:${e.kind}`, note: e.message.slice(0, 200) };
+	}
+	if (werbung) {
+		// Seit der Übernahme kann `stopAdMails` gelaufen oder ein Widerspruch eingegangen sein
+		const [fresh, optedOut] = await Promise.all([deps.stores.queue.get(id), deps.stores.optout.get(hash)]);
+		if (fresh?.werbungErlaubt !== true) return noAds(fresh ?? entry);
+		if (optedOut) return OPTED_OUT;
 	}
 	try {
 		await send({ to: entry.to, subject: rendered.subject, text: rendered.text, html: rendered.html, headers: rendered.headers });

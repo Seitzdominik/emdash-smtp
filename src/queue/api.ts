@@ -193,6 +193,50 @@ export async function cancelMails(input: { group: string; reason?: string }, opt
 	return n;
 }
 
+/** Status, in denen eine Mail noch rausgehen kann; „fehlgeschlagen“, weil Admins sie erneut einplanen können */
+const OPEN_STATUSES: QueueStatus[] = ["geplant", "sendet", "fehlgeschlagen"];
+
+/**
+ * Geplante Werbung an eine Adresse stoppen, z. B. nach einem Widerruf der Einwilligung (ab 0.5.13). Mit `group` nur in
+ * dieser Gruppe, sonst alles an die Adresse, auch aus anderen Plugins.
+ *
+ * Ob eine Mail Werbung ist, steht erst beim Versand fest. Deshalb verlieren die Einträge nur ihre Werbeerlaubnis: Mails, die
+ * dann als „Info zum Produkt“ freigegeben sind, gehen weiter raus. Der Versandlauf prüft das direkt vor dem Senden noch einmal.
+ *
+ * Gibt die Anzahl umgestellter Einträge zurück, auch solcher für Info-Mails. Eine Mail, die gleichzeitig eingeplant wird,
+ * kann fehlen: Erst den Widerruf speichern, dann stoppen, und nach dem Einplanen die Einwilligung noch einmal prüfen.
+ */
+export async function stopAdMails(input: { to: string; group?: string }, options: QueueOptions = {}): Promise<number> {
+	const normal = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+	const to = normal(input?.to);
+	if (!to) throw new Error("stopAdMails: Adresse fehlt");
+	// Eine leere Gruppe ist ein Fehler im Aufruf und heißt nicht „alles“
+	if (input.group !== undefined && (typeof input.group !== "string" || !input.group)) throw new Error("stopAdMails: Gruppe ungültig");
+	const stores = options.stores ?? (await foreignStores());
+	const now = (options.now ?? new Date()).toISOString();
+	let n = 0;
+	const stop = async (key: string, e: QueueEntry | null) => {
+		if (!e || e.werbungErlaubt !== true || normal(e.to) !== to) return;
+		const r = await stores.queue.updateIf(key, { where: { status: { in: OPEN_STATUSES } }, set: { werbungErlaubt: false, werbungGestopptAt: now, updatedAt: now } });
+		if (r.applied) n++;
+	};
+	let cursor: string | undefined;
+	do {
+		if (input.group) {
+			const page = await stores.groups.query({ where: { group: input.group }, limit: 100, cursor });
+			for (const { data } of page.items) await stop(data.key, await stores.queue.get(data.key));
+			cursor = page.hasMore ? page.cursor : undefined;
+		} else {
+			// Nach createdAt, weil es sich nie ändert: Ein Eintrag, der dabei den Status wechselt, geht nicht verloren
+			const page = await stores.queue.query({ where: { status: { in: OPEN_STATUSES } }, orderBy: { createdAt: "asc" }, limit: 100, cursor });
+			for (const { id, data } of page.items) await stop(id, data);
+			cursor = page.hasMore ? page.cursor : undefined;
+		}
+	} while (cursor);
+	if (n) options.log?.info("Werbung in geplanten Produktmails gestoppt", { count: n });
+	return n;
+}
+
 export const RETENTION_DAYS = 90;
 
 export function purgeAtFrom(nowIso: string): string {

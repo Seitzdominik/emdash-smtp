@@ -68,6 +68,8 @@ export interface QueueEntry {
 	 * nachweislich angezeigt)? Fehlt bei älteren Einträgen und gilt dann als false.
 	 */
 	werbungErlaubt?: boolean;
+	/** Wann `stopAdMails` die Werbeerlaubnis entzogen hat (ab 0.5.13) */
+	werbungGestopptAt?: string;
 	templateVersion: string | null;
 	layoutVersion: string | null;
 	createdAt: string;
@@ -92,6 +94,8 @@ export interface Collection<T> {
 	put(id: string, data: T): Promise<void>;
 	delete(id: string): Promise<boolean>;
 	compareAndSet(id: string, expected: string | null, data: T): Promise<{ applied: boolean; revision?: string }>;
+	compareAndDelete(id: string, expected: string): Promise<{ applied: boolean }>;
+	/** Achtung: ändert die Revision nicht, also nicht mit compareAndSet/compareAndDelete im selben Speicher mischen */
 	updateIf(id: string, args: { where: Record<string, unknown>; set?: Partial<T> }): Promise<{ applied: boolean; data?: T }>;
 	query(o: { where?: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; limit?: number; cursor?: string }): Promise<{ items: Array<{ id: string; data: T }>; hasMore?: boolean; cursor?: string }>;
 	count(where?: Record<string, unknown>): Promise<number>;

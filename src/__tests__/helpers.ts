@@ -61,6 +61,12 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 			revs.set(id, revision);
 			return { applied: true, revision };
 		},
+		async compareAndDelete(id: string, expected: string) {
+			if (!rows.has(id) || revs.get(id) !== expected) return { applied: false };
+			rows.delete(id);
+			revs.delete(id);
+			return { applied: true };
+		},
 		async updateIf(id: string, args: { where: Record<string, unknown>; set?: Partial<T>; delta?: Record<string, { inc?: number; dec?: number }> }) {
 			const cur = rows.get(id);
 			if (!cur || !matches(cur, args.where)) return { applied: false };
