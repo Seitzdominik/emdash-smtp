@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2 (2026-12-27)
+
+- **Kundendaten aus der Warteschlange löschen** (`forgetRecipient()` in `emdash-smtp/server`): leert Adresse und Werte einer
+  Person in jedem Status und bricht geplante Mails ab. „Erneut senden“ geht danach nicht mehr. Bisher blieben Adresse und
+  Vorname nach einer Löschung im Shop bis zu 90 Tage stehen.
+- **Auskunft** (`exportRecipient()`): alle geplanten und versendeten Produktmails einer Person, ohne Einmal-Links.
+- Der Versandlauf prüft direkt vor dem Senden, ob die Daten inzwischen gelöscht wurden.
+- `ibansIn()` ist jetzt für andere Plugins verfügbar. Einbau: [EINBAU.md](EINBAU.md).
+
 ## 0.6.1 (2026-12-27)
 
 - **Eine KI kann keine neue Bankverbindung in eine Mail schreiben.** Enthält ihre Änderung eine IBAN mit gültiger Prüfsumme,

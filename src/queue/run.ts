@@ -18,6 +18,7 @@ import type { Anrede, TemplateSettings } from "../templates/types";
 import { approvalState, loadApproval } from "./approval";
 import { purgeAtFrom } from "./api";
 import { addressHash, unsubscribeToken } from "./optout";
+import { ERASED_NOTE } from "./privacy";
 import { renderProductMail } from "./render";
 import type { QueueEntry, QueueStatus, QueueStores } from "./store";
 
@@ -149,6 +150,7 @@ async function currentMail(entry: QueueEntry, deps: RunDeps): Promise<{ mail: Pr
 }
 
 const OPTED_OUT: Outcome = { status: "widersprochen", note: "Empfänger:in hat Werbung widersprochen" };
+const ERASED: Outcome = { status: "abgebrochen", note: ERASED_NOTE };
 const noAds = (e: QueueEntry): Outcome => ({ status: "ohne_werbeerlaubnis", note: e.werbungGestopptAt ? "Werbung gestoppt, zum Beispiel nach einem Widerruf" : "Keine Werbeerlaubnis für diesen Vorgang" });
 
 /** Art beim Versand (die Freigabe kann sich nach dem Einplanen geändert haben) in jedes Ergebnis übernehmen */
@@ -167,6 +169,7 @@ async function processEntryInner(
 	send: (m: MailMessage) => Promise<unknown>,
 	art: { value?: "info" | "werbung" },
 ): Promise<Outcome> {
+	if (entry.erasedAt) return ERASED;
 	if (!entry.to) return { status: "fehlgeschlagen", error: "adresse-fehlt", note: "Empfängeradresse fehlt (schon gelöscht)" };
 	const cur = await currentMail(entry, deps);
 	if (!("mail" in cur)) return cur;
@@ -192,9 +195,10 @@ async function processEntryInner(
 		deps.log.warn("Produktmail nicht gerendert", { mailId: entry.mailId, kind: e.kind, detail: e.message });
 		return { status: "fehlgeschlagen", error: `vorlage:${e.kind}`, note: e.message.slice(0, 200) };
 	}
+	// Seit der Übernahme können `forgetRecipient` oder `stopAdMails` gelaufen oder ein Widerspruch eingegangen sein
+	const [fresh, optedOut] = await Promise.all([deps.stores.queue.get(id), werbung ? deps.stores.optout.get(hash) : null]);
+	if (fresh?.erasedAt) return ERASED;
 	if (werbung) {
-		// Seit der Übernahme kann `stopAdMails` gelaufen oder ein Widerspruch eingegangen sein
-		const [fresh, optedOut] = await Promise.all([deps.stores.queue.get(id), deps.stores.optout.get(hash)]);
 		if (fresh?.werbungErlaubt !== true) return noAds(fresh ?? entry);
 		if (optedOut) return OPTED_OUT;
 	}

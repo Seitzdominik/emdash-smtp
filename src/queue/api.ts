@@ -11,7 +11,7 @@ import { getTrigger } from "../templates/registry";
 import type { Anrede } from "../templates/types";
 import { checkVars } from "../templates/vars";
 import { approvalState, loadApproval } from "./approval";
-import { foreignStores, type QueueEntry, type QueueStatus, type QueueStores } from "./store";
+import { foreignStores, normalAddress, type QueueEntry, type QueueStatus, type QueueStores } from "./store";
 
 const DAY = 86_400_000;
 const MAX_GROUPS = 10;
@@ -207,8 +207,7 @@ const OPEN_STATUSES: QueueStatus[] = ["geplant", "sendet", "fehlgeschlagen"];
  * kann fehlen: Erst den Widerruf speichern, dann stoppen, und nach dem Einplanen die Einwilligung noch einmal prüfen.
  */
 export async function stopAdMails(input: { to: string; group?: string }, options: QueueOptions = {}): Promise<number> {
-	const normal = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
-	const to = normal(input?.to);
+	const to = normalAddress(input?.to);
 	if (!to) throw new Error("stopAdMails: Adresse fehlt");
 	// Eine leere Gruppe ist ein Fehler im Aufruf und heißt nicht „alles“
 	if (input.group !== undefined && (typeof input.group !== "string" || !input.group)) throw new Error("stopAdMails: Gruppe ungültig");
@@ -216,7 +215,7 @@ export async function stopAdMails(input: { to: string; group?: string }, options
 	const now = (options.now ?? new Date()).toISOString();
 	let n = 0;
 	const stop = async (key: string, e: QueueEntry | null) => {
-		if (!e || e.werbungErlaubt !== true || normal(e.to) !== to) return;
+		if (!e || e.werbungErlaubt !== true || normalAddress(e.to) !== to) return;
 		const r = await stores.queue.updateIf(key, { where: { status: { in: OPEN_STATUSES } }, set: { werbungErlaubt: false, werbungGestopptAt: now, updatedAt: now } });
 		if (r.applied) n++;
 	};

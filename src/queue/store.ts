@@ -5,6 +5,7 @@
  * `scheduleMail()` aus `emdash-smtp/server` ein; dort gibt es keinen Kontext von emdash-smtp, darum öffnet
  * `foreignStores()` denselben Speicher über EmDashs PluginStorageRepository (gleiche Tabelle, gleiche Indizes).
  */
+import { scrubAddresses } from "../engine/errors";
 import type { Anrede } from "../templates/types";
 import type { ProductMail } from "../templates/product";
 import { PLUGIN_ID, STORAGE } from "../meta";
@@ -70,12 +71,25 @@ export interface QueueEntry {
 	werbungErlaubt?: boolean;
 	/** Wann `stopAdMails` die Werbeerlaubnis entzogen hat (ab 0.5.13) */
 	werbungGestopptAt?: string;
+	/** Wann `forgetRecipient` Adresse und Werte gelöscht hat (ab 0.6.2) */
+	erasedAt?: string;
 	templateVersion: string | null;
 	layoutVersion: string | null;
 	createdAt: string;
 	updatedAt: string;
 	/** Ab wann die Adresse gelöscht wird (gesetzt mit dem Endstatus) */
 	purgeAt: string | null;
+}
+
+/** Adresse zum Vergleichen; leer, wenn keine da ist */
+export function normalAddress(value: unknown): string {
+	return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+/** Vermerk ohne Namen: Beim Abbrechen im Admin steht die Person aus dem Team dahinter */
+export function noteWithoutStaff(note: string | null): string | null {
+	if (!note) return note;
+	return note.startsWith("abgebrochen von ") ? "von Hand abgebrochen" : scrubAddresses(note);
 }
 
 export interface GroupLink {

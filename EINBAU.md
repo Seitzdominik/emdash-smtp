@@ -442,6 +442,45 @@ await stopAdMails({ to: email, group: `order:${order.id}` }, { log: ctx.log }); 
   lesen und bei einem Widerruf erneut stoppen.
 - Gestoppt bleibt gestoppt: Erneutes Einplanen derselben Mail liefert `vorhanden` und gibt die Erlaubnis nicht zurück.
 
+**Kundendaten löschen (ab 0.6.2).** Bei einer Löschung nach Art. 17 DSGVO, bevor sie als fertig gilt:
+
+```ts
+import { forgetRecipient } from "emdash-smtp/server";
+
+const anzahl = await forgetRecipient({ to: [email, ...fruehereAdressen], customerId: userId }, { log: ctx.log });
+```
+
+- Leert Adresse, Platzhalterwerte und Vermerk aller passenden Einträge, in jedem Status und auch aus anderen Plugins. `to`
+  (Text oder Liste) und `customerId` gelten als „oder“, eines genügt. Mit beiden sind auch Mails an eine frühere Adresse dabei.
+- Geplante Mails werden abgebrochen, „Erneut senden“ geht danach nicht mehr. Nur eine Mail, die gerade übertragen wird,
+  lässt sich nicht mehr aufhalten. Ihr Eintrag wird trotzdem geleert, und es gibt keinen zweiten Versuch.
+- **Fehler werden geworfen**, auch bei einer leeren Adresse. Die Löschung dann offen lassen und den Aufruf wiederholen, das
+  geht beliebig oft. Vorher dafür sorgen, dass für die Person nichts Neues eingeplant wird.
+- **Stehen bleiben** Mail, Produkt, Auslöser, Status, Zeitpunkte, Kundennummer (auch im Schlüssel) und Vorgänge wie
+  `order:<id>`. So stimmen die Zahlen, und dieselbe Mail lässt sich nicht noch einmal einplanen. Die Kundennummer ist die ID
+  des EmDash-Kontos: Ist das Konto gelöscht, führt sie zu niemandem mehr. Bleibt das Konto bestehen, gilt das nicht. Über die
+  Bestellnummer führt der Eintrag zur Bestellung, solange der Shop sie mit Namen aufbewahren muss. Bitte rechtlich prüfen.
+- Als `customerId` und in `cancelGroups` deshalb nie eine Adresse oder einen Namen übergeben.
+- Ein **Widerspruch gegen Werbung** bleibt als Prüfwert gespeichert, damit er weiter gilt.
+- **Protokoll und Tageszähler** enthalten keine Empfänger:innen, keine Betreffzeilen und keine Platzhalterwerte.
+
+**Auskunft geben (ab 0.6.2).** Für Art. 15 DSGVO:
+
+```ts
+import { exportRecipient, optoutAt } from "emdash-smtp/server";
+
+const mails = await exportRecipient({ to: email, customerId: userId }); // älteste zuerst
+const widerspruch = await optoutAt(email);                              // { at, source } oder null
+```
+
+Je Mail: Titel, Produkt, Status, Art, Zeitpunkte, Adresse, Platzhalterwerte (`vars`), Vorgänge und Vermerk. Einmal-Links
+(`secret`) fehlen, `omitted` nennt ihre Namen. Ist der Auslöser nicht mehr angemeldet, fehlen alle Werte. Wer im Team eine
+Mail abgebrochen hat, steht nicht dabei. Mit `customerId` sind auch Einträge dabei, deren Adresse schon gelöscht ist. Mails
+aus `sendTemplate` und `sendMail` speichert emdash-smtp nicht, sie fehlen hier.
+
+**IBAN in einem Text finden (ab 0.6.2):** `ibansIn(text)` aus `emdash-smtp/server` liefert alle IBANs mit gültiger Prüfsumme,
+ohne Trennzeichen, zum Beispiel für einen Hinweis vor dem Veröffentlichen.
+
 Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<productId>:<mailId>:<customerId>`).
 Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe`, `ohne_werbeerlaubnis` oder `ungueltig`. Die Funktionen schreiben
 direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
