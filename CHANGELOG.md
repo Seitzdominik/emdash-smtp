@@ -13,6 +13,12 @@
   einem Admin-Token. Eigene Skripte mit Token auf Admin-Routen funktionieren damit nicht mehr.
 - Werkzeuge zeigen nicht mehr, wer einen Mail-Text geändert oder eine Mail abgebrochen hat. Bisher stand dort die
   E-Mail-Adresse der Person aus dem Team.
+- **Mails durch die KI gestalten:** `emails_get` und `product_emails_info` beschreiben unter `aufbau` jeden Baustein mit
+  Feldern, Pflichtangaben und Beispiel, aus derselben Tabelle wie die Prüfung (`src/templates/aufbau.ts`). Die Beschreibung
+  von `emails_update` nannte für Pflichtbausteine das falsche Feld (`name` statt `id`).
+- **Bilder aus der Medienbibliothek:** Der Pfad `/_emdash/api/media/file/…` gilt jetzt als Bildadresse, auch beim Vorschaubild
+  eines Videos. Beim Speichern kommt die Adresse der Website davor, im Produktfeld erst beim Versand. Andere Adressen ohne
+  `https://` bleiben gesperrt.
 - **Info-Buttons und „…“-Menüs am Handy** machen die Seite nicht mehr breiter, wenn sie mittig oder rechts stehen. Gemeinsame
   Admin-Vorlage, `Popover` in `src/admin/ui/controls.tsx`, auch für Commerce, Kurse, Forms und Firmendaten.
 

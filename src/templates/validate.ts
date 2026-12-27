@@ -2,7 +2,8 @@
  * Prüfung von Vorlagen und Manifesten. Dieselben Funktionen nutzen Admin, MCP und `validateBlocks` für andere
  * Plugins (Produktfeld), damit überall dieselben Regeln gelten. Meldungen auf Deutsch, mit Ort (`bloecke[2]`).
  */
-import { EDITOR_BLOCK_TYPES, type Block, type MailContent, type MailManifest, type Span } from "./types";
+import { absoluteMediaUrl, BAUSTEINE, isEditorBlockType, MAX_BLOCKS, MAX_IMAGE_WIDTH, MAX_TEXT, MEDIA_PATH_RE, mediaFields, MIN_IMAGE_WIDTH, NOTICE_TONES, SCHRITT, TEXTSTUECK, type Feld, type FeldArt } from "./aufbau";
+import { EDITOR_BLOCK_TYPES, type Block, type MailContent, type MailManifest } from "./types";
 import { catalogOf, isKnownUndt, placeholdersIn, type VarCatalog, type VarInfo } from "./vars";
 
 export interface Issue {
@@ -11,11 +12,8 @@ export interface Issue {
 	message: string;
 }
 
-export const MAX_BLOCKS = 80;
-export const MAX_TEXT = 5000;
-export const MAX_IMAGE_WIDTH = 536;
+export { MAX_BLOCKS, MAX_IMAGE_WIDTH, MAX_TEXT };
 
-const NOTICE_TONES = new Set(["info", "success", "warning"]);
 const URL_RE = /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i;
 const ONLY_PLACEHOLDER_RE = /^\{[A-Za-z][A-Za-z0-9_.]*\}$/;
 const MANIFEST_ID_RE = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
@@ -72,7 +70,8 @@ const OWN_ORIGIN_RE = /^\{seite\.url\}(?:[/?#]|$)/;
 
 /**
  * Adressen (ab 0.5.6 streng, damit niemand Einmal-Links an fremde Server leitet):
- * - Bild- und Medienadressen (`image`): keine Platzhalter, nur https://.
+ * - Bild- und Medienadressen (`image`): keine Platzhalter, nur https:// oder der Pfad aus der Medienbibliothek
+ *   (ab 0.6.0, wird mit der Adresse der Website ergänzt).
  * - Links: entweder genau ein Platzhalter als ganze Adresse (`{link.url}`), oder ohne Platzhalter, oder beginnend mit
  *   `{seite.url}/…` (eigene Website). Geheime Variablen (secret) nur als ganze Adresse.
  */
@@ -83,7 +82,7 @@ function checkUrl(scope: Scope, at: string, url: unknown, opts: { image?: boolea
 	const names = placeholdersIn(url);
 	if (opts.image) {
 		if (names.length || /[{}]/.test(url)) return push(scope, at, "Bild- und Medienadressen dürfen keine Platzhalter enthalten, nur eine feste https://-Adresse.");
-		if (!/^https:\/\/[^\s]+$/i.test(url)) push(scope, at, "Bildadresse muss mit https:// beginnen.");
+		if (!/^https:\/\/[^\s]+$/i.test(url) && !MEDIA_PATH_RE.test(url)) push(scope, at, "Bildadresse muss mit https:// beginnen oder aus der Medienbibliothek kommen (/_emdash/api/media/file/…).");
 		return;
 	}
 	if (ONLY_PLACEHOLDER_RE.test(url)) {
@@ -102,15 +101,54 @@ function checkUrl(scope: Scope, at: string, url: unknown, opts: { image?: boolea
 	if (!URL_RE.test(literal)) push(scope, at, "Link muss mit https://, http:// oder mailto: beginnen.");
 }
 
+/** Prüfung je Feldart. `parent` ist der Ort des Bausteins, für Meldungen, die ihn als Ganzes betreffen. */
+const CHECKS: Record<FeldArt, (scope: Scope, at: string, value: unknown, feld: Feld, parent: string) => void> = {
+	text: (scope, at, value) => checkText(scope, at, value),
+	zeile: (scope, at, value) => checkText(scope, at, value, { required: true, singleLine: true }),
+	janein: (scope, at, value, feld) => {
+		if (typeof value !== "boolean") push(scope, at, `${feld.beschreibung.toLowerCase()} muss ja/nein sein.`);
+	},
+	textstuecke: checkSpans,
+	punkte: (scope, at, value, _feld, parent) => {
+		const items = value as unknown[];
+		if (!items.length) push(scope, parent, "Liste ist leer.");
+		items.forEach((item, i) => checkSpans(scope, `${at}[${i}]`, item));
+	},
+	schritte: (scope, at, value, _feld, parent) => {
+		if (!Array.isArray(value) || !value.length) return push(scope, parent, "Mindestens ein Schritt.");
+		value.forEach((s, i) => checkFields(scope, `${at}[${i}]`, s, SCHRITT));
+	},
+	datenliste: (scope, at, value) => {
+		const v = scope.catalog.vars.get(value as string);
+		if (!v || v.kind !== "textlist") push(scope, at, `${value} ist keine Textliste.`);
+	},
+	link: (scope, at, value) => checkUrl(scope, at, value),
+	bild: (scope, at, value) => checkUrl(scope, at, value, { image: true }),
+	ton: (scope, at, value) => {
+		if (!(NOTICE_TONES as readonly unknown[]).includes(value)) push(scope, at, "Art: info, success oder warning.");
+	},
+	breite: (scope, at, value) => {
+		if (!(Number.isInteger(value) && (value as number) >= MIN_IMAGE_WIDTH && (value as number) <= MAX_IMAGE_WIDTH)) push(scope, at, `Breite ${MIN_IMAGE_WIDTH} bis ${MAX_IMAGE_WIDTH} px.`);
+	},
+};
+
+/** Felder nach der Tabelle in aufbau.ts prüfen; optionale nur, wenn sie da sind */
+function checkFields(scope: Scope, at: string, value: unknown, felder: Record<string, Feld>) {
+	for (const [name, feld] of Object.entries(felder)) {
+		const v = (value as Record<string, unknown> | null | undefined)?.[name];
+		if (v === undefined && !feld.pflicht) continue;
+		CHECKS[feld.art](scope, `${at}.${name}`, v, feld, at);
+	}
+}
+
 function checkSpans(scope: Scope, at: string, spans: unknown) {
 	if (!Array.isArray(spans) || spans.length === 0) return push(scope, at, "Text fehlt.");
-	spans.forEach((s: Span, i) => {
+	spans.forEach((s: unknown, i) => {
 		const here = `${at}[${i}]`;
 		if (!s || typeof s !== "object") return push(scope, here, "Ungültiges Textstück.");
-		checkText(scope, here, s.text);
-		if (s.bold !== undefined && typeof s.bold !== "boolean") push(scope, here, "fett muss ja/nein sein.");
-		if (s.italic !== undefined && typeof s.italic !== "boolean") push(scope, here, "kursiv muss ja/nein sein.");
-		if (s.link !== undefined) checkUrl(scope, `${here}.link`, s.link);
+		const { text, ...rest } = TEXTSTUECK;
+		CHECKS[text.art](scope, here, (s as { text?: unknown }).text, text, here);
+		checkFields(scope, here, s, rest);
 	});
 }
 
@@ -131,49 +169,16 @@ function checkBlock(scope: Scope, at: string, block: Block, rules: BlockRules) {
 	if (!block || typeof block !== "object" || typeof block.type !== "string") return push(scope, at, "Ungültiger Baustein.");
 	if (!rules.allowed.has(block.type)) return push(scope, at, `Baustein „${block.type}“ ist hier nicht erlaubt.`);
 	checkCondition(scope, `${at}.when`, block.when);
-	switch (block.type) {
-		case "text":
-			return checkSpans(scope, `${at}.content`, block.content);
-		case "list": {
+	if (isEditorBlockType(block.type)) {
+		if (block.type === "list") {
 			const hasItems = Array.isArray(block.items);
-			const hasFrom = typeof block.from === "string";
-			if (hasItems === hasFrom) return push(scope, at, "Liste braucht entweder Einträge oder eine Quelle (from).");
-			if (hasFrom) {
-				const v = scope.catalog.vars.get(block.from!);
-				if (!v || v.kind !== "textlist") push(scope, `${at}.from`, `${block.from} ist keine Textliste.`);
-				return;
-			}
-			if (!block.items!.length) push(scope, at, "Liste ist leer.");
-			block.items!.forEach((item, i) => checkSpans(scope, `${at}.items[${i}]`, item));
-			return;
+			if (hasItems === (typeof block.from === "string")) return push(scope, at, "Liste braucht entweder Einträge oder eine Quelle (from).");
+			const { items, from } = BAUSTEINE.list.felder;
+			return checkFields(scope, at, block, hasItems ? { items } : { from });
 		}
-		case "image":
-			checkUrl(scope, `${at}.src`, block.src, { image: true });
-			checkText(scope, `${at}.alt`, block.alt, { required: true, singleLine: true });
-			if (block.link !== undefined) checkUrl(scope, `${at}.link`, block.link);
-			if (block.width !== undefined && !(Number.isInteger(block.width) && block.width >= 16 && block.width <= MAX_IMAGE_WIDTH)) {
-				push(scope, `${at}.width`, `Breite 16 bis ${MAX_IMAGE_WIDTH} px.`);
-			}
-			return;
-		case "button":
-			checkText(scope, `${at}.label`, block.label, { required: true, singleLine: true });
-			return checkUrl(scope, `${at}.url`, block.url);
-		case "notice":
-			if (!NOTICE_TONES.has(block.tone)) push(scope, `${at}.tone`, "Art: info, success oder warning.");
-			return checkSpans(scope, `${at}.content`, block.content);
-		case "steps":
-			if (!Array.isArray(block.items) || !block.items.length) return push(scope, at, "Mindestens ein Schritt.");
-			block.items.forEach((s, i) => {
-				checkText(scope, `${at}.items[${i}].title`, s?.title, { required: true, singleLine: true });
-				checkSpans(scope, `${at}.items[${i}].content`, s?.content);
-			});
-			return;
-		case "video":
-			checkUrl(scope, `${at}.url`, block.url);
-			checkUrl(scope, `${at}.thumbnail`, block.thumbnail, { image: true });
-			return checkText(scope, `${at}.title`, block.title, { required: true, singleLine: true });
-		case "divider":
-			return;
+		return checkFields(scope, at, block, BAUSTEINE[block.type].felder);
+	}
+	switch (block.type) {
 		case "items": {
 			const v = scope.catalog.vars.get(block.from);
 			if (!v || v.kind !== "items") return push(scope, `${at}.from`, `${block.from} ist keine Liste von Einträgen.`);
@@ -235,6 +240,22 @@ export function validateBlocks(blocks: unknown, manifest: Pick<MailManifest, "va
 	if (blocks.length > MAX_BLOCKS) push(scope, "bloecke", `Höchstens ${MAX_BLOCKS} Bausteine.`);
 	blocks.forEach((b, i) => checkBlock(scope, `bloecke[${i}]`, b, { allowed: new Set(EDITOR_BLOCK_TYPES) }));
 	return scope.issues;
+}
+
+/**
+ * Bilder aus der Medienbibliothek mit der Adresse der Website ergänzen (ab 0.6.0), für geprüfte Inhalte. Gibt eine Kopie
+ * zurück. Ohne https-Adresse der Website (z. B. auf localhost) könnte kein Mailprogramm das Bild laden: dann Fehler.
+ */
+export function completeMedia(content: MailContent, origin: string | null): { content: MailContent; issues: Issue[] } {
+	const copy = JSON.parse(JSON.stringify(content)) as MailContent;
+	const issues: Issue[] = [];
+	for (const { at, block, feld } of mediaFields(copy.bloecke)) {
+		const url = block[feld] as string;
+		if (!MEDIA_PATH_RE.test(url)) continue;
+		if (origin?.startsWith("https://")) block[feld] = absoluteMediaUrl(url, origin);
+		else issues.push({ at, message: "Bilder aus der Medienbibliothek gehen nur, wenn die Website eine Adresse mit https:// hat (nicht auf localhost)." });
+	}
+	return { content: copy, issues };
 }
 
 /** Ein Manifest prüfen (Aufbau, Standardtexte in beiden Formen, Pflichtbausteine). */

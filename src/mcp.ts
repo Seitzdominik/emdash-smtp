@@ -26,7 +26,7 @@ const content = z
 		bloecke: z.array(z.record(z.string(), z.unknown())),
 	})
 	.passthrough()
-	.describe("Mail-Inhalt wie in emails_get unter content: betreff, vorschau, bloecke (Bausteine)");
+	.describe("Mail-Inhalt wie in emails_get unter content: betreff, vorschau, bloecke. Felder und Beispiel je Baustein stehen in emails_get unter aufbau.");
 const revision = z.string().nullable().describe("revision aus emails_get (null, solange es keine eigene Fassung gibt)");
 const emails = z.unknown().describe("Wert des Produktfelds „E-Mails“: { v: 1, template, zusatz?: { du?, sie? }, eigene?: { aktiv, du?, sie? } }");
 
@@ -41,13 +41,13 @@ export const MCP_TOOLS = {
 	},
 	emails_get: {
 		description:
-			"Eine Mail zum Bearbeiten: aktueller Inhalt (content), Standardtext, Platzhalter mit Beispielen ({kunde.vorname}, {undt.*}, {seite.*}), Pflichtbausteine, erlaubte Bausteintypen, Versionen und revision für emails_update.",
+			"Eine Mail zum Bearbeiten: aktueller Inhalt (content), Standardtext, Platzhalter mit Beispielen ({kunde.vorname}, {undt.*}, {seite.*}), Pflichtbausteine (bausteine), Versionen und revision für emails_update. aufbau beschreibt jeden Baustein (Text, Liste, Bild, Button, Hinweis, Schritte, Video, Trennlinie) mit Feldern, Pflichtangaben und Beispiel.",
 		route: "mails/get",
 		input: z.object({ id, anrede }),
 	},
 	emails_update: {
 		description:
-			"Eigene Fassung speichern (neue Version). Vorher mit emails_preview prüfen. Pflichtbausteine ({type:'required', name}) müssen enthalten bleiben; nur Platzhalter aus emails_get. Adressen: Bilder ohne Platzhalter; Einmal-Links (secret in emails_get) nur als ganze Button-/Link-Adresse, nie im Text; andere Platzhalter in Links nur hinter {seite.url}/. EmDash-Mails (emdash.*) darf nur ein Admin ändern (sonst 403). Bei Konflikt (CONFLICT) emails_get erneut lesen.",
+			"Eigene Fassung speichern (neue Version). Vorher mit emails_preview prüfen. Pflichtbausteine ({type:'required', id}, id = name aus bausteine) müssen genau einmal enthalten bleiben, sonst sind Bausteine und Reihenfolge frei; nur Platzhalter aus emails_get. Bilder: https-Adresse oder der Pfad aus der Medienbibliothek (/_emdash/api/media/file/…), ohne Platzhalter. Aussehen, Schrift, Farben und Fußzeile kommen aus der Vorlage und lassen sich nicht ändern. Links: Einmal-Links (secret in emails_get) nur als ganze Button-/Link-Adresse, nie im Text; andere Platzhalter in Links nur hinter {seite.url}/. EmDash-Mails (emdash.*) darf nur ein Admin ändern (sonst 403). Bei Konflikt (CONFLICT) emails_get erneut lesen.",
 		route: "mails/save",
 		input: z.object({ id, anrede, content, revision }),
 		destructive: false,
@@ -83,7 +83,7 @@ export const MCP_TOOLS = {
 	},
 	product_emails_info: {
 		description:
-			"Was im Produktfeld „E-Mails“ möglich ist: Platzhalter (inkl. {produkt.titel}, {produkt.url}), Pflichtbausteine und Standardtext der Bestellbestätigung. Den Feldwert selbst liest und schreibt das Content-Werkzeug des Shops (Feld emails am Produkt).",
+			"Was im Produktfeld „E-Mails“ möglich ist: Platzhalter (inkl. {produkt.titel}, {produkt.url}), Pflichtbausteine, Standardtext der Bestellbestätigung und aufbau (Felder und Beispiel je Baustein). Den Feldwert selbst liest und schreibt das Content-Werkzeug des Shops (Feld emails am Produkt).",
 		route: "mails/product-info",
 		input: z.object({ template: z.string().min(1).max(120).describe("ID der Bestellbestätigung, z. B. commerce.order-confirmation") }),
 	},

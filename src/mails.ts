@@ -37,7 +37,8 @@ import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import { SYSTEM_PLUGIN } from "./templates/system";
 import { EDITOR_BLOCK_TYPES, type Anrede, type MailContent, type MailManifest, type MailVariable } from "./templates/types";
-import { validateContent, type Issue } from "./templates/validate";
+import { bausteinAufbau } from "./templates/aufbau";
+import { completeMedia, validateContent, type Issue } from "./templates/validate";
 
 export function versionStore(ctx: PluginContext): VersionStore {
 	return (ctx.storage as unknown as { versions: VersionStore }).versions;
@@ -145,6 +146,8 @@ export async function mailGet(ctx: RouteContext, idValue: unknown, anredeValue: 
 		undt: (brand.undtKeys ?? []).map((k) => ({ name: `undt.${k}`, beispiel: brand.undt(k) })).filter((u) => u.beispiel !== ""),
 		bausteine: manifest.bausteine.map((b) => ({ name: b.name, titel: b.titel, beschreibung: b.beschreibung })),
 		editorTypes: [...EDITOR_BLOCK_TYPES],
+		/** Felder und Beispiel je Baustein, für KI-Programme (ab 0.6.0) */
+		aufbau: bausteinAufbau(),
 		content: custom?.content ?? standard,
 		standard,
 		custom: custom ? { version: custom.version, updatedAt: custom.updatedAt, updatedBy: custom.updatedBy, manifestVersion: custom.manifestVersion } : null,
@@ -187,15 +190,21 @@ async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: A
 	return mailGet(ctx, manifest.id, anrede);
 }
 
+/** Eingegebenen Inhalt prüfen, danach Bilder aus der Medienbibliothek ergänzen */
+function checkInput(value: unknown, manifest: MailManifest, brand: MailBrand): { content: MailContent; issues: Issue[] } {
+	const issues = validateContent(value, manifest, { undtKeys: brand.undtKeys });
+	return issues.length ? { content: value as MailContent, issues } : completeMedia(value as MailContent, brand.origin);
+}
+
 export async function mailSave(ctx: RouteContext, input: WriteInput) {
 	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
 	if (!manifest || manifest.id === SAMPLE_ID) return UNKNOWN;
 	assertCanEdit(ctx, manifest);
 	const anrede = anredeOf(input.anrede, manifest);
 	const brand = await brandFor(ctx);
-	const issues = validateContent(input.content, manifest, { undtKeys: brand.undtKeys });
+	const { content, issues } = checkInput(input.content, manifest, brand);
 	if (issues.length) return { ok: false, error: "INVALID", message: "Die Mail enthält Fehler. Bitte die markierten Stellen prüfen.", issues } as const;
-	return writeVersion(ctx, manifest, anrede, input.revision, cloneContent(input.content as MailContent), "saved");
+	return writeVersion(ctx, manifest, anrede, input.revision, content, "saved");
 }
 
 export async function mailReset(ctx: RouteContext, input: WriteInput) {
@@ -240,15 +249,16 @@ export async function mailPreview(ctx: RouteContext, input: WriteInput) {
 	if (!manifest) return UNKNOWN;
 	const anrede = anredeOf(input.anrede, manifest);
 	const brand = await brandFor(ctx);
-	let issues: Issue[] = [];
+	let draft: MailContent | undefined;
 	if (input.content !== undefined) {
-		issues = validateContent(input.content, manifest, { undtKeys: brand.undtKeys });
+		const { content, issues } = checkInput(input.content, manifest, brand);
+		draft = content;
 		if (issues.length) return { ok: false, error: "INVALID", message: "Die Vorschau zeigt die Mail, sobald die markierten Stellen stimmen.", issues } as const;
 	}
 	try {
 		const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));
 		const { overrides } = await loadOverrides(ctx, manifest.id);
-		const r = await previewTemplate(manifest.id, { manifest, brand, settings, anrede, overrides, draft: input.content as MailContent | undefined, log: ctx.log });
+		const r = await previewTemplate(manifest.id, { manifest, brand, settings, anrede, overrides, draft, log: ctx.log });
 		return { ok: true as const, subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, bytes: new TextEncoder().encode(r.html).length, templateVersion: r.templateVersion, layoutVersion: r.layoutVersion, anrede: r.anrede };
 	} catch (error) {
 		const e = classifySmtpError(error);
@@ -316,6 +326,8 @@ export async function productInfo(ctx: RouteContext, input: ProductInput) {
 		undt: (brand.undtKeys ?? []).map((k) => ({ name: `undt.${k}`, beispiel: brand.undt(k) })).filter((u) => u.beispiel !== ""),
 		bausteine: manifest.bausteine.map((b) => ({ name: b.name, titel: b.titel, beschreibung: b.beschreibung })),
 		editorTypes: [...EDITOR_BLOCK_TYPES],
+		/** Felder und Beispiel je Baustein, für KI-Programme (ab 0.6.0) */
+		aufbau: bausteinAufbau(),
 		standard: { du: manifest.standard.du, sie: manifest.standard.sie ?? null },
 	};
 }

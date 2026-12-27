@@ -6,6 +6,7 @@
  * Alle Werte werden escaped; Links nur https:, http:, mailto:. Die Textversion entsteht aus den Bausteinen,
  * nicht aus dem HTML.
  */
+import { absoluteMediaUrl } from "./aufbau";
 import { mix, readableOn, type MailBrand, type Palette } from "./brand";
 import type { Anrede, Block, MailContent, MailManifest, NoticeTone, Span, TemplateSettings } from "./types";
 import { conditionHolds, fill, getPath, type ValueSource } from "./vars";
@@ -60,8 +61,11 @@ export function escapeHtml(s: string): string {
  * Bild- und Medienadresse: Platzhalter werden nie eingesetzt (ab 0.5.6), damit kein Einmal-Link als Bildaufruf an
  * einen fremden Server geht. Adresse mit Platzhalter → kein Bild.
  */
-function mediaUrl(url: string): string | null {
-	return /[{}]/.test(url) ? null : safeUrl(url);
+function mediaUrl(url: string, origin: string | null): string | null {
+	if (/[{}]/.test(url)) return null;
+	// Im Produktfeld bleibt der Pfad aus der Medienbibliothek stehen, das Speichern übernimmt dort der Shop
+	const absolute = absoluteMediaUrl(url, origin);
+	return absolute && safeUrl(absolute);
 }
 
 /** Link nach dem Einsetzen der Platzhalter: nur https:, http:, mailto:; sonst null (Link entfällt) */
@@ -201,7 +205,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 			);
 		}
 		case "image": {
-			const src = mediaUrl(b.src);
+			const src = mediaUrl(b.src, ctx.brand.origin);
 			if (!src) return "";
 			const width = Math.min(b.width ?? INNER, INNER);
 			const img = `<img src="${escapeHtml(src)}" width="${width}" alt="${escapeHtml(oneLine(fill(b.alt, ctx.src)))}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;border-radius:${ctx.brand.radius.card / 2}px">`;
@@ -229,7 +233,7 @@ function blockHtml(ctx: Ctx, b: Block): string {
 		}
 		case "video": {
 			const href = safeUrl(fill(b.url, ctx.src));
-			const thumb = mediaUrl(b.thumbnail);
+			const thumb = mediaUrl(b.thumbnail, ctx.brand.origin);
 			if (!href) return "";
 			const title = oneLine(fill(b.title, ctx.src));
 			const img = thumb

@@ -308,10 +308,22 @@ aufklappen → Agent access**). Sie brauchen ein Konto ab Rolle Redakteur:in (40
 gehen nur an die Adresse des Kontos, dessen Token genutzt wird. Ablauf für Agenten: `emails_get` → Inhalt ändern →
 `emails_preview` mit `content` → `emails_update` mit `revision`.
 
+**Mails durch die KI gestalten (ab 0.6.0):** `emails_get` liefert unter `aufbau` je Baustein (Text, Liste, Bild, Button,
+Hinweis, Schritte, Video, Trennlinie) die Felder, Pflichtangaben und ein gültiges Beispiel. Aussehen, Schrift, Farben und
+Fußzeile kommen aus der Vorlage und lassen sich über die KI nicht ändern. `emails_update` gilt sofort für die nächste Mail;
+frühere Fassungen holt `emails_restore` zurück.
+
+**Bilder aus der Medienbibliothek (ab 0.6.0):** Der Pfad, den EmDash liefert (`/_emdash/api/media/file/…`), darf direkt als
+Bildadresse stehen, auch beim Vorschaubild eines Videos. Beim Speichern kommt die Adresse der Website davor, im Produktfeld
+erst beim Versand. Dafür braucht die Website eine Adresse mit `https://`; auf `localhost` kommt ein Fehler. Gespeicherte
+Bildadressen ziehen bei einem Wechsel der Domain nicht mit: Mails mit Bildern erst nach dem Umzug auf die endgültige Adresse
+gestalten oder danach neu speichern. Am besten JPG, PNG oder GIF verwenden.
+
 **Nach einem Update mit geänderten Werkzeugen ist der Zugriff aus**, bis ein Admin ihn dort neu bestätigt. Das gilt auch
 für das Update auf 0.6.0.
 
-**Token für die KI:** nur mit dem Bereich `mcp:tools:smtp-mailer`, **nie mit `admin`**. Ein Token mit `admin` darf bei
+**Token für die KI:** nur mit dem Bereich `mcp:tools:smtp-mailer`, **nie mit `admin`**. Soll die KI auch Bilder auswählen,
+zusätzlich `media:read`, zum Hochladen `media:write`. Ein Token mit `admin` darf bei
 EmDash fast alles, auch in anderen Plugins.
 
 | Was | Über MCP |
