@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.4 (2026-12-27)
+
+- **Fehler 500 bei gleichzeitigen Aufrufen behoben.** Warteschlange und Tageszähler merkten sich beim Aufruf aus anderen
+  Plugins die Datenbank-Sitzung der ersten Anfrage. Nutzte eine andere Anfrage sie mit, konnte der Worker mit
+  „different request context“ abbrechen. Jetzt holt jeder Aufruf seine eigene Sitzung.
+- Die Tests laufen gegen EmDash 1.7.0, die Version der Websites. Erlaubt bleibt EmDash ab 1.7.0.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
+
 ## 0.6.3 (2026-12-27)
 
 - Die Gruppe „Verträge (Firmen)“ in der Mail-Liste heißt jetzt „Verträge“, weil diese Mails auch an Privatpersonen gehen.

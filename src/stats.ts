@@ -55,24 +55,22 @@ export async function countSend(store: StatsStore, mailId: string, ok: boolean, 
 	await bump();
 }
 
-let foreign: Promise<StatsStore> | null = null;
+let testStats: StatsStore | null = null;
 
-/** Zähler aus einem anderen Plugin heraus (sendTemplate läuft im Kontext von Commerce oder Kurse) */
-function foreignStats(): Promise<StatsStore> {
-	foreign ??= (async () => {
-		const [{ PluginStorageRepository }, { getDb }] = await Promise.all([import("emdash"), import("emdash/runtime")]);
-		const db = await getDb();
-		return new PluginStorageRepository(db as never, PLUGIN_ID, "stats", STORAGE.stats.indexes as unknown as Array<string | string[]>) as unknown as StatsStore;
-	})().catch((e) => {
-		foreign = null;
-		throw e;
-	});
-	return foreign;
+/**
+ * Zähler aus einem anderen Plugin heraus (sendTemplate läuft im Kontext von Commerce oder Kurse). Bei jedem Aufruf
+ * neu, nie merken: Die Datenbank-Sitzung gehört zur laufenden Anfrage (siehe `foreignStores()` in queue/store.ts).
+ */
+async function foreignStats(): Promise<StatsStore> {
+	if (testStats) return testStats;
+	const [{ PluginStorageRepository }, { getDb }] = await Promise.all([import("emdash"), import("emdash/runtime")]);
+	const db = await getDb();
+	return new PluginStorageRepository(db as never, PLUGIN_ID, "stats", STORAGE.stats.indexes as unknown as Array<string | string[]>) as unknown as StatsStore;
 }
 
 /** Nur für Tests */
 export function setForeignStats(s: StatsStore | null) {
-	foreign = s ? Promise.resolve(s) : null;
+	testStats = s;
 }
 
 /** Zählen ohne Risiko für den Versand: Fehler nur ins Log, ohne Empfänger */

@@ -126,24 +126,25 @@ export function storesOf(storage: Record<string, unknown>): QueueStores {
 	return { queue: storage.queue as Collection<QueueEntry>, groups: storage.queueGroups as Collection<GroupLink>, optout: storage.optout as Collection<OptOutEntry> };
 }
 
-let foreign: Promise<QueueStores> | null = null;
+let testStores: QueueStores | null = null;
 
-/** Speicher von emdash-smtp aus einem anderen Plugin heraus (gleicher Worker, gleiche Datenbank) */
-export function foreignStores(): Promise<QueueStores> {
-	foreign ??= (async () => {
-		const [{ PluginStorageRepository }, { getDb }] = await Promise.all([import("emdash"), import("emdash/runtime")]);
-		const db = await getDb();
-		const repo = <T>(name: string, indexes: readonly (string | readonly string[])[]) =>
-			new PluginStorageRepository<T>(db as never, PLUGIN_ID, name, indexes as Array<string | string[]>) as unknown as Collection<T>;
-		return { queue: repo<QueueEntry>("queue", QUEUE_INDEXES), groups: repo<GroupLink>("queueGroups", GROUP_INDEXES), optout: repo<OptOutEntry>("optout", OPTOUT_INDEXES) };
-	})().catch((e) => {
-		foreign = null;
-		throw e;
-	});
-	return foreign;
+/**
+ * Speicher von emdash-smtp aus einem anderen Plugin heraus (gleicher Worker, gleiche Datenbank).
+ *
+ * Bei jedem Aufruf neu, nie merken: `getDb()` liefert in einer Anfrage die Datenbank-Sitzung genau dieser Anfrage.
+ * Nutzt eine andere Anfrage sie mit, bricht der Worker mit „different request context“ ab. Die Importe merkt sich
+ * die Laufzeit, `getDb()` kostet keinen Netzaufruf.
+ */
+export async function foreignStores(): Promise<QueueStores> {
+	if (testStores) return testStores;
+	const [{ PluginStorageRepository }, { getDb }] = await Promise.all([import("emdash"), import("emdash/runtime")]);
+	const db = await getDb();
+	const repo = <T>(name: string, indexes: readonly (string | readonly string[])[]) =>
+		new PluginStorageRepository<T>(db as never, PLUGIN_ID, name, indexes as Array<string | string[]>) as unknown as Collection<T>;
+	return { queue: repo<QueueEntry>("queue", QUEUE_INDEXES), groups: repo<GroupLink>("queueGroups", GROUP_INDEXES), optout: repo<OptOutEntry>("optout", OPTOUT_INDEXES) };
 }
 
 /** Nur für Tests */
 export function setForeignStores(s: QueueStores | null) {
-	foreign = s ? Promise.resolve(s) : null;
+	testStores = s;
 }
