@@ -1,8 +1,11 @@
 # Changelog
 
-## 0.6.3
+## 0.6.3 (2026-12-27)
 
 - Die Gruppe „Verträge (Firmen)“ in der Mail-Liste heißt jetzt „Verträge“, weil diese Mails auch an Privatpersonen gehen.
+- Acht neuere Mails des Shops standen in der Liste unter „Weitere“ und haben jetzt eine Gruppe: drei unter „Verträge“, fünf
+  unter „Allgemein“. Vertragsbestätigung (Privatperson), Vertragsende nach Widerruf und Teilerstattung haben ein passendes
+  Symbol. Vorlagen, eigene Fassungen und der Versand ändern sich nicht.
 - Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.6.2 (2026-12-27)

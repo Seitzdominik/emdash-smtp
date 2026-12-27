@@ -91,8 +91,9 @@ describe("Tageszähler", () => {
 });
 
 describe("Art der Mails", () => {
-	// Kopie von COMMERCE_MAIL_IDS (emdash-commerce/src/emails/ids.ts, Stand 0.13.1) plus EmDash und Mustermail.
-	// Kommt eine Mail ohne Feld `art` dazu, hier und in arten.ts eintragen.
+	// Kopie von COMMERCE_MAIL_IDS (emdash-commerce/src/emails/ids.ts, Stand 0.23.1) plus EmDash und Mustermail.
+	// Neue Shop-Mails hier, in arten.ts (Symbol) und in mail-groups.ts (Gruppe) ergänzen. Bewusst kein Import aus
+	// emdash-commerce: Fehlt eine neue Mail, steht sie im Admin unter „Weitere“, dieser Test merkt das nicht von selbst.
 	const ALLE_IDS = [
 		"commerce.order-confirmation", "commerce.login-link", "commerce.invoice", "commerce.refund", "commerce.receipt",
 		"commerce.live-key-changed", "commerce.withdrawal-confirmation", "commerce.withdrawal-notice", "commerce.renewal",
@@ -100,28 +101,34 @@ describe("Art der Mails", () => {
 		"commerce.shop-notice", "commerce.payment-received", "commerce.payment-reminder", "commerce.dunning-1",
 		"commerce.dunning-2", "commerce.chargeback", "commerce.contract-invite", "commerce.contract-active",
 		"commerce.contract-invoice", "commerce.contract-prenotice", "commerce.contract-change", "commerce.shipped",
-		"commerce.order-canceled", "commerce.shipping-delay", "commerce.return-refund",
+		"commerce.order-canceled", "commerce.shipping-delay", "commerce.return-refund", "commerce.invoice-canceled",
+		"commerce.access-granted", "commerce.lead-confirm", "commerce.lead-reminder", "commerce.part-refund",
+		"commerce.contract-private-invite", "commerce.contract-private-active", "commerce.contract-withdrawn",
 		"emdash.login-link", "emdash.invite", "emdash.signup", "smtp.muster",
 	];
 
-	it("alle 32 bekannten Mails haben eine Art aus der Tabelle; die Tabelle enthält nur Mails, keine Auslöser", () => {
-		expect(new Set(ALLE_IDS).size).toBe(32);
+	it("alle 40 bekannten Mails haben eine Art aus der Tabelle; die Tabelle enthält nur Mails, keine Auslöser", () => {
+		expect(new Set(ALLE_IDS).size).toBe(40);
 		expect(Object.keys(ART_BY_ID).sort()).toEqual([...ALLE_IDS].sort());
 		for (const [id, art] of Object.entries(ART_BY_ID)) {
 			expect(Object.keys(MAIL_ARTEN), id).toContain(art);
 			expect(mailArtOf(id)).toBe(art);
 		}
+		// Gleiches Symbol wie die verwandte Mail
+		for (const [neu, wie] of [["contract-private-invite", "contract-invite"], ["contract-private-active", "contract-active"], ["contract-withdrawn", "withdrawal-confirmation"], ["part-refund", "refund"]]) {
+			expect(mailArtOf(`commerce.${neu}`), neu).toBe(mailArtOf(`commerce.${wie}`));
+		}
 		expect(mailArtOf("toString")).toBeNull();
 	});
 
-	it("Unterkategorien: alle 28 Commerce-Mails haben eine, sonst keine Mail", () => {
+	it("Unterkategorien: alle 36 Commerce-Mails haben eine, sonst keine Mail", () => {
 		const commerce = ALLE_IDS.filter((id) => id.startsWith("commerce."));
-		expect(commerce).toHaveLength(28);
+		expect(commerce).toHaveLength(36);
 		expect(Object.keys(SUBGROUP_BY_ID).sort()).toEqual([...commerce].sort());
 		for (const id of commerce) expect(SUBGROUPS).toContain(subgroupOf(id));
 		for (const g of SUBGROUPS) expect(Object.values(SUBGROUP_BY_ID), g).toContain(g);
 		// Verträge gehen auch an Privatpersonen, die Gruppe steht weiter an dritter Stelle
-		expect(commerce.filter((id) => subgroupOf(id) === "Verträge").every((id) => id.startsWith("commerce.contract-"))).toBe(true);
+		expect(commerce.filter((id) => subgroupOf(id) === "Verträge")).toEqual(commerce.filter((id) => id.startsWith("commerce.contract-")));
 		expect(SUBGROUPS.indexOf("Verträge")).toBe(2);
 		expect(subgroupOf("emdash.invite")).toBeNull();
 		expect(subgroupOf("toString")).toBeNull();

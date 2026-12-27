@@ -1,5 +1,5 @@
 /**
- * Unterkategorien der Mail-Liste im Admin (ab 0.4.0), damit große Gruppen wie „Shop“ (28 Mails) nicht am Stück
+ * Unterkategorien der Mail-Liste im Admin (ab 0.4.0), damit große Gruppen wie „Shop“ (36 Mails) nicht am Stück
  * stehen. Reihenfolge: Feld `gruppe` aus der Mail-Definition (freier kurzer Text) → Tabelle nach Mail-ID → keine
  * (Mail steht unter „Weitere“). Ein ungültiger Wert gilt als nicht gesetzt, die Mail wird nie abgelehnt.
  * Bekannte Unterkategorien stehen in der Reihenfolge von `SUBGROUPS`, eigene danach.
@@ -8,7 +8,7 @@
 export const SUBGROUPS = ["Allgemein", "Abos & Raten", "Verträge", "Zahlungen & Mahnungen", "Widerruf & Kündigung", "An Shop & Buchhaltung"] as const;
 export type Subgroup = (typeof SUBGROUPS)[number];
 
-/** Alle 28 Mails von Commerce (`COMMERCE_MAIL_IDS`, Stand 0.13.1) */
+/** Alle 36 Mails von Commerce (`COMMERCE_MAIL_IDS`, Stand 0.23.1). Neue Shop-Mails hier und in arten.ts ergänzen. */
 export const SUBGROUP_BY_ID: Readonly<Record<string, Subgroup>> = {
 	"commerce.order-confirmation": "Allgemein",
 	"commerce.login-link": "Allgemein",
@@ -18,6 +18,11 @@ export const SUBGROUP_BY_ID: Readonly<Record<string, Subgroup>> = {
 	"commerce.order-canceled": "Allgemein",
 	"commerce.shipping-delay": "Allgemein",
 	"commerce.return-refund": "Allgemein",
+	"commerce.part-refund": "Allgemein",
+	"commerce.invoice-canceled": "Allgemein",
+	"commerce.access-granted": "Allgemein",
+	"commerce.lead-confirm": "Allgemein",
+	"commerce.lead-reminder": "Allgemein",
 	"commerce.renewal": "Abos & Raten",
 	"commerce.payment-failed": "Abos & Raten",
 	"commerce.amount-change": "Abos & Raten",
@@ -27,6 +32,9 @@ export const SUBGROUP_BY_ID: Readonly<Record<string, Subgroup>> = {
 	"commerce.contract-invoice": "Verträge",
 	"commerce.contract-prenotice": "Verträge",
 	"commerce.contract-change": "Verträge",
+	"commerce.contract-private-invite": "Verträge",
+	"commerce.contract-private-active": "Verträge",
+	"commerce.contract-withdrawn": "Verträge",
 	"commerce.payment-received": "Zahlungen & Mahnungen",
 	"commerce.payment-reminder": "Zahlungen & Mahnungen",
 	"commerce.dunning-1": "Zahlungen & Mahnungen",

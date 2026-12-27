@@ -7,13 +7,17 @@
  */
 import { isMailArt, type MailArt } from "./types";
 
-/** Alle Mails ohne Feld `art`: Commerce (`COMMERCE_MAIL_IDS`, Stand 0.13.1), EmDash, Mustermail. Kurse hat noch keine eigenen. */
+/** Alle Mails ohne Feld `art`: Commerce (`COMMERCE_MAIL_IDS`, Stand 0.23.1), EmDash, Mustermail. Kurse hat noch keine eigenen. */
 export const ART_BY_ID: Readonly<Record<string, MailArt>> = {
 	"commerce.cancellation-confirmation": "bestaetigung",
 	"commerce.contract-active": "bestaetigung",
 	"commerce.contract-change": "bestaetigung",
+	"commerce.contract-private-active": "bestaetigung",
+	"commerce.contract-withdrawn": "bestaetigung",
+	"commerce.lead-confirm": "bestaetigung",
 	"commerce.order-canceled": "bestaetigung",
 	"commerce.order-confirmation": "bestaetigung",
+	"commerce.part-refund": "bestaetigung",
 	"commerce.payment-received": "bestaetigung",
 	"commerce.refund": "bestaetigung",
 	"commerce.return-refund": "bestaetigung",
@@ -21,15 +25,19 @@ export const ART_BY_ID: Readonly<Record<string, MailArt>> = {
 	"commerce.withdrawal-confirmation": "bestaetigung",
 	"commerce.contract-invoice": "rechnung",
 	"commerce.invoice": "rechnung",
+	"commerce.invoice-canceled": "rechnung",
 	"commerce.receipt": "rechnung",
 	"commerce.contract-prenotice": "erinnerung",
 	"commerce.dunning-1": "erinnerung",
 	"commerce.dunning-2": "erinnerung",
+	"commerce.lead-reminder": "erinnerung",
 	"commerce.payment-failed": "erinnerung",
 	"commerce.payment-reminder": "erinnerung",
 	"commerce.renewal": "erinnerung",
 	"commerce.access-ended": "zugang",
+	"commerce.access-granted": "zugang",
 	"commerce.contract-invite": "konto",
+	"commerce.contract-private-invite": "konto",
 	"commerce.login-link": "konto",
 	"commerce.amount-change": "hinweis",
 	"commerce.chargeback": "hinweis",
