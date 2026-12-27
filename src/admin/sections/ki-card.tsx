@@ -57,7 +57,7 @@ export function KiCard() {
 			info={
 				<>
 					<p>Den Zugriff selbst schaltest du unter Plugins bei „SMTP-Versand“ ein. KI-Programme können dann Mail-Texte bearbeiten und Zahlen zum Versand lesen.</p>
-					<p>Zugangsdaten, Freigaben und Abmeldungen erreicht eine KI nie. E-Mail-Adressen sieht sie nur mit dem Konto eines Admins.</p>
+					<p>Zugangsdaten, Freigaben und Abmeldungen erreicht eine KI nie. E-Mail-Adressen sieht sie nur, wenn der Schalter an ist und sie das Konto eines Admins nutzt.</p>
 				</>
 			}
 		>
