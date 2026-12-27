@@ -315,6 +315,11 @@ function StatusChips({ state }: { state: MailEditorState }) {
 			) : (
 				<Chip>Standardtext</Chip>
 			)}
+			{state.custom?.ki && (
+				<span title="Diese Fassung hat eine KI gespeichert.">
+					<Chip tone="info">von KI</Chip>
+				</span>
+			)}
 			{s.outdated && !s.problem && (
 				<span title={`Die Vorlage wurde aktualisiert (jetzt ${state.mail.version}); deine Fassung passt weiter.`}>
 					<Chip tone="warn">Vorlage neu</Chip>
@@ -355,7 +360,7 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 								<br />
 								<span className="sm-sub">
 									{dateTime(v.at)}
-									{v.by ? ` · ${v.by}` : ""}
+									{v.by ? ` · ${v.ki ? "KI über das Konto " : ""}${v.by}` : v.ki ? " · KI" : ""}
 								</span>
 							</span>
 							<span>

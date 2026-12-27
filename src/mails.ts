@@ -12,6 +12,7 @@ import { audit } from "./engine/audit";
 import { classifySmtpError } from "./engine/errors";
 import { createSession } from "./engine/transport";
 import { activeConfig, AUTH_MAIL_MESSAGE, by, EDITOR_ONLY, isAdmin, isEditor, logStore, RATE_LIMITED, routeError, takeTestSlot } from "./context";
+import { isTokenCall } from "./ki";
 import { previewTemplate } from "./templates/api";
 import { asProductEmails, PRODUCT_VARIABLES, validateProductEmails, withProductVars } from "./templates/product";
 import { loadBrand, type MailBrand } from "./templates/brand";
@@ -33,6 +34,7 @@ import {
 	type VersionStore,
 } from "./templates/custom";
 import { asTemplateSettings, getManifest, KV_TEMPLATE_SETTINGS, listManifests, rejectedManifests } from "./templates/registry";
+import { BANK_MESSAGE, newIbans } from "./templates/iban";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import { SYSTEM_PLUGIN } from "./templates/system";
@@ -83,6 +85,8 @@ function statusOf(manifest: MailManifest, o: MailOverride | undefined, undtKeys:
 		version: o?.version ?? null,
 		updatedAt: o?.updatedAt ?? null,
 		updatedBy: o?.updatedBy ?? null,
+		/** Die eigene Fassung hat eine KI gespeichert (ab 0.6.1) */
+		ki: custom && o!.ki === true,
 		/** Vorlage wurde nach der Anpassung aktualisiert */
 		outdated: custom && o!.manifestVersion !== manifest.version,
 		/** Anpassung passt nicht mehr: beim Versand gilt der Standardtext */
@@ -150,7 +154,7 @@ export async function mailGet(ctx: RouteContext, idValue: unknown, anredeValue: 
 		aufbau: bausteinAufbau(),
 		content: custom?.content ?? standard,
 		standard,
-		custom: custom ? { version: custom.version, updatedAt: custom.updatedAt, updatedBy: custom.updatedBy, manifestVersion: custom.manifestVersion } : null,
+		custom: custom ? { version: custom.version, updatedAt: custom.updatedAt, updatedBy: custom.updatedBy, ki: custom.ki === true, manifestVersion: custom.manifestVersion } : null,
 		status: statusOf(manifest, overrides[anrede], brand.undtKeys),
 		otherCustom: manifest.standard.sie ? Boolean(customContent(overrides, other)) : false,
 		revision,
@@ -168,6 +172,12 @@ interface WriteInput {
 	version?: unknown;
 }
 
+/** Eine KI darf keine neue Bankverbindung in eine Mail schreiben (ab 0.6.1). Im Admin gilt das nicht. */
+function bankProblem(ctx: RouteContext, before: MailContent, after: MailContent) {
+	const issues = isTokenCall(ctx) ? newIbans(before, after) : [];
+	return issues.length ? ({ ok: false, error: "INVALID", message: BANK_MESSAGE, issues } as const) : null;
+}
+
 /** Neue Fassung schreiben (Speichern, Zurücksetzen, Wiederherstellen), mit Version und Protokoll */
 async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: Anrede, revisionInput: unknown, next: MailContent | null, action: VersionAction, from?: number) {
 	const { overrides, revision } = await loadOverrides(ctx, manifest.id);
@@ -175,18 +185,21 @@ async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: A
 	const previous = overrides[anrede];
 	const before = previous?.content ?? standardContent(manifest, anrede);
 	const after = next ?? standardContent(manifest, anrede);
+	const bank = next && bankProblem(ctx, before, next);
+	if (bank) return bank;
+	const ki = isTokenCall(ctx) ? { ki: true as const } : {};
 	const changes = action === "reset" ? ["auf Standard zurückgesetzt"] : action === "restored" ? [`Version ${from} wiederhergestellt`, ...describeChanges(before, after)] : describeChanges(before, after);
 	if (action === "saved" && !changes.length && previous?.content) return { ok: false, error: "UNCHANGED", message: "Keine Änderung zum Speichern." } as const;
 	const version = (previous?.version ?? 0) + 1;
 	const at = new Date().toISOString();
-	const override: MailOverride = { version, content: next, manifestVersion: manifest.version, updatedAt: at, updatedBy: by(ctx) };
+	const override: MailOverride = { version, content: next, manifestVersion: manifest.version, updatedAt: at, updatedBy: by(ctx), ...ki };
 	const write = await ctx.kv.compareAndSet(kvMailKey(manifest.id), revision, { ...overrides, [anrede]: override });
 	if (!write.applied) return CONFLICT;
-	const entry: VersionEntry = { templateId: manifest.id, anrede, key: `${manifest.id}:${anrede}`, version, action, content: next, manifestVersion: manifest.version, at, by: by(ctx), changes, ...(from ? { from } : {}) };
+	const entry: VersionEntry = { templateId: manifest.id, anrede, key: `${manifest.id}:${anrede}`, version, action, content: next, manifestVersion: manifest.version, at, by: by(ctx), changes, ...(from ? { from } : {}), ...ki };
 	await addVersion(versionStore(ctx), entry);
 	const label = `${manifest.titel} (${anrede === "sie" ? "Sie" : "Du"})`;
 	const message = action === "reset" ? `Mail „${label}“ auf Standard zurückgesetzt` : action === "restored" ? `Mail „${label}“: Version ${from} wiederhergestellt` : `Mail „${label}“ geändert: ${changes.join(", ")}`;
-	await audit(logStore(ctx), { action: action === "saved" ? "mail_saved" : action === "reset" ? "mail_reset" : "mail_restored", by: by(ctx), message });
+	await audit(logStore(ctx), { action: action === "saved" ? "mail_saved" : action === "reset" ? "mail_reset" : "mail_restored", by: by(ctx), message: ki.ki ? `KI: ${message}` : message });
 	return mailGet(ctx, manifest.id, anrede);
 }
 
@@ -248,16 +261,17 @@ export async function mailPreview(ctx: RouteContext, input: WriteInput) {
 	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
 	if (!manifest) return UNKNOWN;
 	const anrede = anredeOf(input.anrede, manifest);
-	const brand = await brandFor(ctx);
+	const [brand, { overrides }] = await Promise.all([brandFor(ctx), loadOverrides(ctx, manifest.id)]);
 	let draft: MailContent | undefined;
 	if (input.content !== undefined) {
 		const { content, issues } = checkInput(input.content, manifest, brand);
 		draft = content;
 		if (issues.length) return { ok: false, error: "INVALID", message: "Die Vorschau zeigt die Mail, sobald die markierten Stellen stimmen.", issues } as const;
+		const bank = bankProblem(ctx, overrides[anrede]?.content ?? standardContent(manifest, anrede), content);
+		if (bank) return bank;
 	}
 	try {
 		const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));
-		const { overrides } = await loadOverrides(ctx, manifest.id);
 		const r = await previewTemplate(manifest.id, { manifest, brand, settings, anrede, overrides, draft, log: ctx.log });
 		return { ok: true as const, subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, bytes: new TextEncoder().encode(r.html).length, templateVersion: r.templateVersion, layoutVersion: r.layoutVersion, anrede: r.anrede };
 	} catch (error) {

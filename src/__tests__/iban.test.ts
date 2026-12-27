@@ -1,0 +1,155 @@
+/** Bankverbindungen (0.6.1): Eine KI schreibt keine neue IBAN in eine Mail, Menschen im Admin schon. */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MCP_TOOLS } from "../mcp";
+import { createPlugin } from "../plugin";
+import { ibansIn, newIbans } from "../templates/iban";
+import { registerManifests } from "../templates/registry";
+import type { Block, MailContent } from "../templates/types";
+import { ORDER } from "./fixtures";
+import { fakeCtx, KEY, withProcessEnv } from "./helpers";
+
+// Beispiele aus dem IBAN-Register, keine echten Konten
+const DE = "DE89370400440532013000";
+const AT = "AT611904300234573201";
+const MESSAGE = "Bankverbindungen stehen nicht im Mailtext, dafür gibt es den Platzhalter.";
+
+const plugin = createPlugin() as unknown as { routes: Record<string, { handler: (ctx: never) => Promise<unknown> }> };
+type Fake = ReturnType<typeof fakeCtx>;
+interface State {
+	ok: boolean;
+	error?: string;
+	message?: string;
+	issues?: { at: string; message: string }[];
+	content: MailContent;
+	revision: string | null;
+	custom: { version: number; ki: boolean } | null;
+	status: { ki: boolean };
+	versions: { version: number; ki: boolean }[];
+}
+
+const base = ORDER.standard.du;
+const mit = (...bloecke: unknown[]): MailContent => ({ ...base, bloecke: [...base.bloecke, ...(bloecke as Block[])] });
+const text = (...content: string[]) => ({ type: "text", content: content.map((t) => ({ text: t })) });
+
+async function call(route: string, f: Fake, input: object): Promise<State> {
+	f.ctx.input = { id: ORDER.id, anrede: "du", ...input } as never;
+	return (await plugin.routes[route]!.handler(f.ctx as never)) as State;
+}
+
+/** Derselbe Speicher, einmal aus dem Browser und einmal mit Token */
+function pair(role = 40) {
+	const mensch = fakeCtx({ role });
+	const ki = { ...mensch, ctx: { ...mensch.ctx, request: fakeCtx({ token: true }).ctx.request } } as Fake;
+	return { mensch, ki };
+}
+const revision = async (f: Fake) => (await call("mails/get", f, {})).revision;
+
+describe("IBAN erkennen", () => {
+	it("gültige IBANs aus dem Register, je Aufbau", () => {
+		for (const iban of [DE, AT, "CH9300762011623852957", "BE68539007547034", "FR1420041010050500013M02606", "GB29NWBK60161331926819", "IT60X0542811101000000123456", "LT121000011101001000", "MT84MALT011000012345MTLCAST001S", "NL91ABNA0417164300", "NO9386011117947", "PL61109010140000071219812874", "ES9121000418450200051332", "LU280019400644750000", "RO49AAAA1B31007593840000", "TR330006100519786457841326"]) {
+			expect(ibansIn(`Konto: ${iban}.`), iban).toEqual([iban]);
+		}
+	});
+
+	it("auch mit Trennzeichen, geschützten und unsichtbaren Zeichen", () => {
+		for (const sep of [" ", ".", "\u00a0", "\u202f", "\u2009", "\u200b", "\u00ad", "-", "–", "\n", " . "]) {
+			expect(ibansIn(`IBAN${sep}${DE.match(/.{1,4}/g)!.join(sep)}`), JSON.stringify(sep)).toEqual([DE]);
+		}
+		expect(ibansIn("de89 3704 0044 0532 0130 00")).toEqual([DE]);
+		expect(ibansIn("DE89370400440532013000")).toEqual([DE]);
+	});
+
+	it("falsche Prüfsumme, falsche Länge und normale Texte zählen nicht", () => {
+		for (const t of ["DE88370400440532013000", "DE8937040044053201300", "USt-IdNr. DE123456789", "Für Euro 20 Rabatt auf alles sichern", "Bestellung 2026-00042 vom 27.12.2026, 10:00 bis 12:00 Uhr", "{undt.bank_iban}"]) expect(ibansIn(t), t).toEqual([]);
+	});
+});
+
+describe("Mail-Inhalt", () => {
+	const at = (c: MailContent) => newIbans(base, c).map((i) => i.at);
+	const n = base.bloecke.length;
+
+	it("alle Felder und Bausteine", () => {
+		expect(at({ ...base, betreff: DE })).toEqual(["betreff"]);
+		expect(at({ ...base, vorschau: DE })).toEqual(["vorschau"]);
+		const cases: [unknown, string][] = [
+			[text("Hallo", DE), "content[1].text"],
+			[{ type: "text", content: [{ text: "Link", link: `https://example.org/?iban=${DE}` }] }, "content[0].link"],
+			[{ type: "text", content: [{ text: "Link", link: `mailto:a@example.org?body=${encodeURIComponent("DE89 3704 0044 0532 0130 00")}` }] }, "content[0].link"],
+			[{ type: "list", items: [[{ text: "Eins" }], [{ text: DE }]] }, "items[1][0].text"],
+			[{ type: "image", src: "https://example.org/a.png", alt: DE }, "alt"],
+			[{ type: "button", label: DE, url: "{seite.url}/" }, "label"],
+			[{ type: "notice", tone: "info", content: [{ text: DE }] }, "content[0].text"],
+			[{ type: "steps", items: [{ title: DE, content: [{ text: "x" }] }] }, "items[0].title"],
+			[{ type: "steps", items: [{ title: "x", content: [{ text: DE }] }] }, "items[0].content[0].text"],
+			[{ type: "video", url: "https://example.org", thumbnail: "https://example.org/a.png", title: DE }, "title"],
+		];
+		for (const [block, feld] of cases) expect(at(mit(block)), feld).toEqual([`bloecke[${n}].${feld}`]);
+	});
+
+	it("über Textstücke, Bausteine und Platzhalter verteilt", () => {
+		expect(newIbans(base, mit(text("DE89 3704", " 0044 0532", " 0130 00")))).toEqual([{ at: "", message: MESSAGE }]);
+		expect(at(mit(text("DE89 3704 0044"), { type: "divider" }, text("0532 0130 00")))).toEqual([""]);
+		expect(at(mit(text("DE89 3704{kunde.vorname} 0044 0532 0130 00")))).toEqual([""]);
+		// Adresse oder unbekanntes Feld dazwischen
+		expect(at(mit({ type: "text", content: [{ text: "DE89 3704 0044", link: "https://example.org", notiz: "x" }, { text: "0532 0130 00" }] }))).toEqual([""]);
+	});
+
+	it("was schon da stand, zählt nicht; eine zweite IBAN schon", () => {
+		const before = mit(text(`Konto ${DE}`));
+		expect(newIbans(before, mit(text("Bitte zahle auf DE89 3704 0044 0532 0130 00")))).toEqual([]);
+		expect(newIbans(before, mit(text(`Konto ${DE}`), text(AT)))).toHaveLength(1);
+	});
+});
+
+describe("Speichern mit und ohne Token", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		restore = withProcessEnv({ EMDASH_ENCRYPTION_KEY: KEY, SMTP_HOST: undefined, SMTP_USER: undefined, SMTP_PASS: undefined });
+		registerManifests([ORDER]);
+	});
+	afterEach(() => restore());
+
+	it("KI: ganze Änderung abgelehnt, nichts gespeichert, auch nicht mit Admin-Konto", async () => {
+		for (const role of [40, 50]) {
+			const { ki } = pair(role);
+			const content = { ...mit(text(DE)), betreff: "Neuer Betreff" };
+			for (const route of [MCP_TOOLS.emails_update.route, MCP_TOOLS.emails_preview.route, MCP_TOOLS.emails_test.route]) {
+				expect(await call(route, ki, { content, revision: null }), route).toEqual({ ok: false, error: "INVALID", message: MESSAGE, issues: [{ at: `bloecke[${base.bloecke.length}].content[0].text`, message: MESSAGE }] });
+			}
+			expect(ki.kv.size).toBe(0);
+			expect(ki.logs).toEqual([]);
+		}
+	});
+
+	it("Mensch darf; danach ändert die KI den Rest, aber nicht die IBAN", async () => {
+		const { mensch, ki } = pair();
+		expect(await call("mails/save", mensch, { content: mit(text(DE)), revision: null })).toMatchObject({ ok: true, custom: { version: 1, ki: false } });
+		expect(await call("mails/save", ki, { content: { ...mit(text(DE)), betreff: "Neu" }, revision: await revision(mensch) })).toMatchObject({ ok: true, custom: { version: 2, ki: true } });
+		expect(await call("mails/save", ki, { content: mit(text(AT)), revision: await revision(mensch) })).toMatchObject({ ok: false, message: MESSAGE });
+	});
+
+	it("die KI holt auch über eine alte Version keine IBAN zurück, ein Mensch schon", async () => {
+		const { mensch, ki } = pair();
+		await call("mails/save", mensch, { content: mit(text(DE)), revision: null });
+		await call("mails/save", mensch, { content: mit(text("ohne")), revision: await revision(mensch) });
+		expect(await call("mails/restore", ki, { version: 1, revision: await revision(mensch) })).toMatchObject({ ok: false, message: MESSAGE });
+		expect(await call("mails/restore", mensch, { version: 1, revision: await revision(mensch) })).toMatchObject({ ok: true, custom: { version: 3 } });
+	});
+
+	it("Links, Bilder und Platzhalter bleiben für die KI frei", async () => {
+		const { ki } = pair();
+		const content = mit({ type: "button", label: "Jetzt bezahlen", url: "https://zahlen.example.org/x" }, { type: "image", src: "https://bilder.example.org/a.png", alt: "Bild" });
+		expect(await call("mails/save", ki, { content, revision: null })).toMatchObject({ ok: true });
+	});
+
+	it("Admin zeigt, was von der KI stammt; eine Fassung vom Menschen danach nicht mehr", async () => {
+		const { mensch, ki } = pair();
+		await call("mails/save", ki, { content: { ...base, betreff: "KI" }, revision: null });
+		const s1 = await call("mails/get", mensch, {});
+		expect(s1).toMatchObject({ custom: { ki: true }, status: { ki: true }, versions: [{ version: 1, ki: true }] });
+		expect(mensch.logs[0]!.message).toMatch(/^KI: Mail „/);
+		const s2 = await call("mails/save", mensch, { content: { ...base, betreff: "Mensch" }, revision: s1.revision });
+		expect(s2).toMatchObject({ custom: { ki: false }, status: { ki: false }, versions: [{ version: 2, ki: false }, { version: 1, ki: true }] });
+		expect(mensch.logs[1]!.message).toMatch(/^Mail „/);
+	});
+});

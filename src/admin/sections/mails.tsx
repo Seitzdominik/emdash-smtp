@@ -24,7 +24,9 @@ export function mailBadges(m: Pick<Mail, "formen" | "status">): { tone: "ok" | "
 	const problem = st.find(([, s]) => s.problem);
 	if (problem) out.push({ tone: "error", text: "Fehler", title: `${problem[0] === "du" ? "Du" : "Sie"}-Fassung passt nicht mehr, es geht der Standardtext raus: ${problem[1].problem}` });
 	const custom = st.filter(([, s]) => s.custom).map(([a]) => a);
+	const ki = st.filter(([, s]) => s.custom && s.ki).map(([a]) => a);
 	if (custom.length) out.push({ tone: "info", text: custom.length === forms.length || forms.length === 1 ? "angepasst" : `angepasst (${custom[0] === "du" ? "Du" : "Sie"})` });
+	if (ki.length) out.push({ tone: "info", text: ki.length === forms.length ? "von KI" : `von KI (${ki[0] === "du" ? "Du" : "Sie"})`, title: "Diese Fassung hat eine KI gespeichert." });
 	if (st.some(([, s]) => s.outdated && !s.problem)) out.push({ tone: "warn", text: "Vorlage neu", title: "Die Vorlage wurde aktualisiert; die eigene Fassung passt weiter." });
 	return out;
 }
@@ -161,7 +163,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 				info={
 					<>
 						<p>Eine Zeile anklicken, um die Vorlage zu bearbeiten. Verschickt wird die {data.anrede === "sie" ? "Sie" : "Du"}-Fassung{data.isAdmin ? "; die Anrede stellst du unter Einstellungen um" : ""}.</p>
-						<p>Badges zeigen nur Abweichungen: „angepasst“ (eigener Text), „Vorlage neu“ (die Vorlage wurde aktualisiert) und „Fehler“ (es geht der Standardtext raus).</p>
+						<p>Badges zeigen nur Abweichungen: „angepasst“ (eigener Text), „von KI“ (die KI hat ihn gespeichert), „Vorlage neu“ (die Vorlage wurde aktualisiert) und „Fehler“ (es geht der Standardtext raus).</p>
 					</>
 				}
 			/>

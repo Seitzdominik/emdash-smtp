@@ -324,7 +324,18 @@ für das Update auf 0.6.0.
 
 **Token für die KI:** nur mit dem Bereich `mcp:tools:smtp-mailer`, **nie mit `admin`**. Soll die KI auch Bilder auswählen,
 zusätzlich `media:read`, zum Hochladen `media:write`. Ein Token mit `admin` darf bei
-EmDash fast alles, auch in anderen Plugins.
+EmDash fast alles, auch in anderen Plugins. Damit lassen sich zum Beispiel Einladungen und Anmeldungen anlegen.
+
+**Keine Bankverbindung durch die KI (ab 0.6.1):** Enthält eine Änderung der KI eine neue IBAN mit gültiger Prüfsumme, lehnt
+`emails_update` sie ganz ab, `emails_preview`, `emails_test` und `emails_restore` ebenso. Leerzeichen, Punkte oder verteilte
+Textstücke ändern daran nichts. Eine IBAN, die schon in der aktuellen Fassung steht, darf bleiben. Im Admin gibt es diese
+Grenze nicht. Links und Bilder ändert die KI weiter frei. Für die eigene Bankverbindung gibt es den Platzhalter
+`{undt.bank_iban}` aus den Firmendaten. Nicht erkannt werden Kontonummern ohne IBAN und eine IBAN in einem Bild. Das
+Produktfeld „E-Mails“ speichert EmDash selbst, dort greift die Sperre nicht.
+
+**Fassungen der KI erkennen (ab 0.6.1):** In der Liste und im Editor steht „von KI“, bei den Versionen „KI über das Konto …“,
+im Protokoll beginnt der Eintrag mit „KI:“. Als KI gilt jeder Aufruf mit einem Token. Speichert danach ein Mensch, fällt der
+Hinweis weg. Fassungen von vor 0.6.1 sind nicht gekennzeichnet.
 
 | Was | Über MCP |
 | --- | --- |

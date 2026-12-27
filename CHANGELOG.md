@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1 (2026-12-27)
+
+- **Eine KI kann keine neue Bankverbindung in eine Mail schreiben.** Enthält ihre Änderung eine IBAN mit gültiger Prüfsumme,
+  wird sie ganz abgelehnt. Das gilt für alle Felder und Bausteine, auch mit Leerzeichen oder Punkten dazwischen und beim
+  Wiederherstellen einer alten Version. Eine IBAN, die schon in der aktuellen Fassung steht, darf bleiben. Im Admin ändert sich nichts.
+- **„von KI“ im Admin:** Liste, Editor, Versionen und Protokoll zeigen, welche Fassung eine KI gespeichert hat. Bisher stand
+  dort nur die Person, deren Token sie nutzt. Fassungen von vor 0.6.1 sind nicht gekennzeichnet.
+- README und EINBAU: Token für die KI nie mit dem Bereich `admin` anlegen.
+- Die Werkzeuge sind unverändert. Wer von 0.6.0 kommt, muss den KI-Zugriff nicht neu bestätigen.
+
 ## 0.6.0 (2026-12-27)
 
 - **Nach dem Update den KI-Zugriff neu bestätigen:** Die Werkzeuge haben sich geändert, EmDash schaltet den Zugriff dann ab.

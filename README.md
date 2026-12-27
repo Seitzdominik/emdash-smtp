@@ -17,6 +17,9 @@ SMTP-Versand für [EmDash](https://emdashcms.com) auf Cloudflare Workers (native
   Bestellbestätigung, wenn nur dieses Produkt bestellt wird.
 - Ab 0.2.3: MCP-Werkzeuge für Mail-Texte (lesen, ändern, Vorschau, Testmail an sich selbst); nie für SMTP-Zugang.
   Einzelne Empfänger:innen nur, wenn ein Admin „KI darf Kundendaten lesen“ einschaltet (ab 0.6.0, Vorgabe aus).
+  Eine KI kann keine neue Bankverbindung (IBAN) in eine Mail schreiben, und der Admin zeigt, welche Fassung von ihr stammt
+  (ab 0.6.1). **Token für die KI nie mit dem Bereich `admin` anlegen:** Damit lassen sich bei EmDash Einladungen und
+  Anmeldungen anlegen. Welche Bereiche sie braucht, steht in [EINBAU.md](EINBAU.md#ki-zugriff-mcp-ab-023).
 - Ab 0.3.0: eigene Produktmails mit Auslöser und Verzögerung, Freigabe als Info oder Werbung durch Admins,
   Warteschlange mit Cron, Abmeldelink und Widerspruchsliste, Seite „Geplante Mails“.
 - Ab 0.4.0: ein Admin-Bereich „E-Mails“ (Dashboard, Vorlagen, Geplant; für Admins Versand, Protokoll,
