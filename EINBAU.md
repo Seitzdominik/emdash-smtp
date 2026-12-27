@@ -478,8 +478,21 @@ Je Mail: Titel, Produkt, Status, Art, Zeitpunkte, Adresse, Platzhalterwerte (`va
 Mail abgebrochen hat, steht nicht dabei. Mit `customerId` sind auch Einträge dabei, deren Adresse schon gelöscht ist. Mails
 aus `sendTemplate` und `sendMail` speichert emdash-smtp nicht, sie fehlen hier.
 
-**IBAN in einem Text finden (ab 0.6.2):** `ibansIn(text)` aus `emdash-smtp/server` liefert alle IBANs mit gültiger Prüfsumme,
-ohne Trennzeichen, zum Beispiel für einen Hinweis vor dem Veröffentlichen.
+**IBANs finden (ab 0.6.2),** zum Beispiel für einen Hinweis vor dem Veröffentlichen eines Produkts:
+
+```ts
+import { ibansIn, ibansOf } from "emdash-smtp/server";
+
+const vorher = ibansOf(veroeffentlicht?.emails);
+const neu = [...ibansOf(entwurf.emails)].filter(([iban]) => !vorher.has(iban)); // [[iban, ort], …]
+```
+
+- `ibansOf(wert)` durchsucht einen Mail-Inhalt oder den ganzen Wert des Produktfelds „E-Mails“ und findet auch eine IBAN, die
+  über mehrere Textstücke verteilt ist. Ergebnis ist eine Map von der IBAN zum Ort, zum Beispiel `zusatz.du[0].content[1].text`.
+  Der Ort ist leer, wenn die IBAN über mehrere Felder verteilt ist. Ein leeres Feld ergibt eine leere Map.
+- `ibansIn(text)` durchsucht einen einzelnen Text.
+- Beide liefern nur IBANs mit gültiger Prüfsumme, ohne Trennzeichen. Selten ist ein Fund Zufall, wenn auf ein Länderkürzel eine
+  lange Ziffernfolge folgt. Deshalb besser einen Hinweis zeigen als sperren.
 
 Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<productId>:<mailId>:<customerId>`).
 Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe`, `ohne_werbeerlaubnis` oder `ungueltig`. Die Funktionen schreiben

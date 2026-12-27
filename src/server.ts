@@ -56,8 +56,8 @@ export {
 } from "./queue/api";
 // Löschung und Auskunft für eine Person (ab 0.6.2)
 export { exportRecipient, forgetRecipient, type RecipientInput, type RecipientMail } from "./queue/privacy";
-// IBANs in einem Text finden, z. B. für einen Hinweis vor dem Veröffentlichen (ab 0.6.2)
-export { ibansIn } from "./templates/iban";
+// IBANs in einem Text oder in ganzen Mail-Inhalten finden, z. B. für einen Hinweis vor dem Veröffentlichen (ab 0.6.2)
+export { ibansIn, ibansOf } from "./templates/iban";
 // Widerspruchsliste für andere Plugins (ab 0.5.12, liftOptout ab 0.5.13)
 export { liftOptout, listOptouts, optoutAt, optoutHash, type LiftOptoutResult, type OptoutItem, type OptoutPage } from "./queue/optout-list";
 export { unsubscribePage, type OptOutSource } from "./queue/optout";

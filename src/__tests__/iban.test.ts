@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MCP_TOOLS } from "../mcp";
 import { createPlugin } from "../plugin";
-import { ibansIn, newIbans } from "../templates/iban";
+import { ibansIn, ibansOf, newIbans } from "../templates/iban";
 import { registerManifests } from "../templates/registry";
 import type { Block, MailContent } from "../templates/types";
 import { ORDER } from "./fixtures";
@@ -117,6 +117,13 @@ describe("Mail-Inhalt", () => {
 		expect(at(mit(text("DE89 3704{kunde.vorname} 0044 0532 0130 00")))).toEqual([""]);
 		// Adresse oder unbekanntes Feld dazwischen
 		expect(at(mit({ type: "text", content: [{ text: "DE89 3704 0044", link: "https://example.org", notiz: "x" }, { text: "0532 0130 00" }] }))).toEqual([""]);
+	});
+
+	it("ganzes Produktfeld „E-Mails“, auch verteilt; leere Werte ergeben nichts", () => {
+		const feld = { v: 1, template: ORDER.id, zusatz: { du: [text("Hallo", DE)] }, eigene: { aktiv: true, sie: mit(text(AT)) }, mails: [{ id: "pm_1", titel: "Tipps", ausloeser: "commerce.purchase", tage: 0, aktiv: true, du: { ...base, bloecke: [text("BE68 5390", " 0754 7034")] } }] };
+		expect([...ibansOf(feld)]).toEqual([[DE, "zusatz.du[0].content[1].text"], [AT, `eigene.sie.bloecke[${n}].content[0].text`], ["BE68539007547034", ""]]);
+		expect(ibansOf(JSON.stringify(feld))).toEqual(ibansOf(feld));
+		for (const leer of [null, undefined, "", { v: 1 }]) expect(ibansOf(leer).size).toBe(0);
 	});
 
 	it("was schon da stand, zählt nicht; eine zweite IBAN schon", () => {

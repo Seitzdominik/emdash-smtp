@@ -211,6 +211,7 @@ it("andere Plugins bekommen die Funktionen über emdash-smtp/server", async () =
 	const server = await import("../server");
 	expect(server.forgetRecipient).toBe(forgetRecipient);
 	expect(server.exportRecipient).toBe(exportRecipient);
+	expect([...server.ibansOf([{ type: "button", label: "DE89 3704 0044 0532 0130 00" }])]).toEqual([["DE89370400440532013000", "[0].label"]]);
 	expect(server.ibansIn("IBAN DE89 3704 0044 0532 0130 00")).toEqual(["DE89370400440532013000"]);
 });
 

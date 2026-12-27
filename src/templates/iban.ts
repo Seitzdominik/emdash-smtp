@@ -77,6 +77,16 @@ function decoded(text: string): string {
 	}
 }
 
+/** Das Produktfeld kann als JSON-Text ankommen (wie in `asProductEmails`) */
+function parsed(value: unknown): unknown {
+	if (typeof value !== "string") return value;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
+}
+
 /** Jeden Text eines Inhalts mit Ort besuchen, in Lesereihenfolge */
 function walk(value: unknown, at: string, key: string, visit: (at: string, text: string, visible: boolean) => void): void {
 	if (typeof value === "string") visit(at, value, VISIBLE.has(key));
@@ -84,14 +94,17 @@ function walk(value: unknown, at: string, key: string, visit: (at: string, text:
 	else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, at ? `${at}.${k}` : k, k, visit);
 }
 
-/** IBANs eines Mail-Inhalts mit dem Ort des ersten Fundes (leer, wenn sie über mehrere Felder verteilt ist) */
-export function ibansOf(content: MailContent): Map<string, string> {
+/**
+ * IBANs eines Mail-Inhalts oder eines ganzen Produktfelds „E-Mails“, mit dem Ort des ersten Fundes (leer, wenn sie über
+ * mehrere Felder verteilt ist)
+ */
+export function ibansOf(content: unknown): Map<string, string> {
 	const found = new Map<string, string>();
 	const add = (at: string, text: string) => {
 		for (const iban of ibansIn(text)) if (!found.has(iban)) found.set(iban, at);
 	};
 	let visible = "";
-	walk(content, "", "", (at, text, isVisible) => {
+	walk(parsed(content), "", "", (at, text, isVisible) => {
 		add(at, text);
 		add(at, decoded(text));
 		// Platzhalter können leer sein und trennen dann nicht
