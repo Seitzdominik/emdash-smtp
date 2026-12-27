@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ActionList, BarChart, isIconName, ListGroup, StatusList, Switch, TabBar, tabId, tabPanelId } from "../admin/ui";
+import { ActionList, BarChart, InfoButton, isIconName, ListGroup, StatusList, Switch, TabBar, tabId, tabPanelId } from "../admin/ui";
 import { popShift } from "../admin/ui/controls";
 import { tabEdges, tabKeyTarget, tabScrollLeft } from "../admin/ui/tabs";
 import { UI_CSS } from "../admin/ui/styles";
@@ -55,6 +55,33 @@ describe("Info-Fenster und Menüs bleiben im Bild", () => {
 		expect(popShift(200, 450, 0, 400)).toBe(-50);
 		expect(popShift(-30, 200, 0, 400)).toBe(30);
 		expect(popShift(50, 500, 0, 400)).toBe(-50);
+	});
+	it("misst rechtsbündig, damit das Fenster nie über den Rand steht, auch nicht kurz (Handy verbreitert sonst die Seite)", async () => {
+		// Bereich 24 bis 351 px (Handy mit 375 px), Fenster 327 px breit, Knopf 24 px breit
+		for (const [wrapLeft, align, left] of [[24, "start", 0], [176, "start", -152], [327, "start", -303], [327, "end", -303], [24, "end", 0]] as const) {
+			const measured: string[] = [];
+			const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+				if (this.classList.contains("eda-pop")) measured.push(`${this.style.left}|${this.style.right}`);
+				return 327;
+			});
+			const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+				const [l, w] = this.classList.contains("eda-pop-wrap") ? [wrapLeft, 24] : [24, 327];
+				return { left: l, right: l + w, width: w } as DOMRect;
+			});
+			try {
+				const el = await mount(h("div", { className: "eda" }, h(InfoButton, { label: "Mehr", align }, "Text")));
+				await act(async () => el.querySelector("button")!.click());
+				expect(new Set(measured), `${align} bei ${wrapLeft}`).toEqual(new Set(["auto|0px"]));
+				const pop = el.querySelector<HTMLElement>(".eda-pop")!;
+				expect([parseFloat(pop.style.left), pop.style.right], `${align} bei ${wrapLeft}`).toEqual([left, "auto"]);
+			} finally {
+				width.mockRestore();
+				rect.mockRestore();
+				await act(async () => root!.unmount());
+				host!.remove();
+				root = null;
+			}
+		}
 	});
 	it("Cards schneiden ein offenes Fenster nicht ab", () => {
 		expect(UI_CSS).toContain(".eda-card--flush:has(.eda-pop),.eda-group--card:has(.eda-pop){overflow:visible}");

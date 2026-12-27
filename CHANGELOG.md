@@ -13,6 +13,8 @@
   einem Admin-Token. Eigene Skripte mit Token auf Admin-Routen funktionieren damit nicht mehr.
 - Werkzeuge zeigen nicht mehr, wer einen Mail-Text geändert oder eine Mail abgebrochen hat. Bisher stand dort die
   E-Mail-Adresse der Person aus dem Team.
+- **Info-Buttons und „…“-Menüs am Handy** machen die Seite nicht mehr breiter, wenn sie mittig oder rechts stehen. Gemeinsame
+  Admin-Vorlage, `Popover` in `src/admin/ui/controls.tsx`, auch für Commerce, Kurse, Forms und Firmendaten.
 
 ## 0.5.13 (2026-12-24)
 
