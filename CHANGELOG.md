@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 (2026-12-27)
+
+- **Nach dem Update den KI-Zugriff neu bestätigen:** Die Werkzeuge haben sich geändert, EmDash schaltet den Zugriff dann ab.
+  Einschalten unter Plugins → SMTP-Versand → Agent access.
+- **Schalter „KI darf Kundendaten lesen“** unter Einstellungen → KI-Zugriff, Vorgabe aus. Aus: `scheduled_list` liefert nur
+  noch die Anzahl je Status, keine einzelnen Einträge mehr. An: einzelne Einträge mit Bestellung, höchstens 50 je Seite, für
+  Admins auch mit E-Mail-Adresse.
+- **Neues Werkzeug `sending_overview`**: Versand und Fehler in Zahlen, je Tag und je Mail, dazu der Stand der Warteschlange.
+- **Sperre für Tokens:** Ein Token erreicht nur noch Routen, hinter denen ein Werkzeug steht. Zugangsdaten, Freigaben,
+  Abmeldungen, Layout, Protokoll und das Abbrechen oder Wiederholen von Mails gehen nur im Admin nach der Anmeldung, auch mit
+  einem Admin-Token. Eigene Skripte mit Token auf Admin-Routen funktionieren damit nicht mehr.
+- Werkzeuge zeigen nicht mehr, wer einen Mail-Text geändert oder eine Mail abgebrochen hat. Bisher stand dort die
+  E-Mail-Adresse der Person aus dem Team.
+
 ## 0.5.13 (2026-12-24)
 
 - **Widerspruch nach neuer Einwilligung aufheben** (`liftOptout()` in `emdash-smtp/server`): Willigt jemand nach einem

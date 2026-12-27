@@ -67,11 +67,24 @@ function entryView(id: string, e: QueueEntry, withAddress: boolean) {
 	};
 }
 
-export async function queueList(ctx: RouteContext, input: Input) {
+function filterOf(input: Input): Record<string, unknown> {
 	const where: Record<string, unknown> = {};
 	if (typeof input.status === "string" && STATUSES.includes(input.status as QueueStatus)) where.status = input.status;
 	if (typeof input.productId === "string" && input.productId) where.productId = input.productId;
 	if (typeof input.mailId === "string" && input.mailId) where.mailId = input.mailId;
+	return where;
+}
+
+/** Anzahl je Status, mit denselben Filtern wie die Liste (für MCP) */
+export async function queueCounts(ctx: PluginContext, input: Input = {}): Promise<Partial<Record<QueueStatus, number>>> {
+	const where = filterOf(input);
+	const statuses = where.status ? [where.status as QueueStatus] : STATUSES;
+	const { queue } = stores(ctx);
+	return Object.fromEntries(await Promise.all(statuses.map(async (status) => [status, await queue.count({ ...where, status })] as const)));
+}
+
+export async function queueList(ctx: RouteContext, input: Input) {
+	const where = filterOf(input);
 	const s = stores(ctx);
 	const page = await s.queue.query({ where, orderBy: { createdAt: "desc" }, limit: Math.min(Number(input.limit) || 50, 100), cursor: typeof input.cursor === "string" ? input.cursor : undefined });
 	const counts = Object.fromEntries(await Promise.all(STATUSES.map(async (st) => [st, await s.queue.count({ status: st })] as const)));

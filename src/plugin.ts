@@ -5,7 +5,8 @@
  * - Zugangsdaten aus dem Admin (Seite „SMTP-Versand“, Passwort verschlüsselt mit emdash-secrets) oder, wenn dort
  *   nichts eingetragen ist, aus den Secrets SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_FROM_NAME.
  * - Routen admin/* nur für Administratoren (settings:manage und Rolle ≥ 50), mails/* für Redakteur:innen
- *   (content:edit_any und Rolle ≥ 40). Keine öffentlichen Routen.
+ *   (content:edit_any und Rolle ≥ 40). Einzige öffentliche Route ist die Abmeldung.
+ * - Mit einem Token (MCP oder direkt) nur Routen, hinter denen ein MCP-Werkzeug steht (guardRoutes, ab 0.6.0).
  *   Keine Antwort enthält das Passwort, auch nicht verschlüsselt (Test: src/__tests__/exposure.test.ts).
  * - Protokoll (Speicher „log“): Änderungen an den Zugangsdaten und Testmails, ohne Passwort und ohne Empfänger.
  */
@@ -22,11 +23,12 @@ import { ADMIN_PAGES, CAPABILITIES, FIELD_WIDGETS, KV_CONFIG_KEY, PLUGIN_ID, STO
 import { isEmail } from "./engine/config";
 import { activeConfig, ADMIN_ONLY, by, env, isAdmin, loadStored, logStore, PERMISSION_ADMIN, PERMISSION_EDITOR } from "./context";
 import { deliverStatsId, systemMessage } from "./systemmail";
-import { purgeStats, recordSend, summary } from "./stats";
+import { purgeStats, recordSend, summary, type StatsSummary } from "./stats";
+import { guardRoutes, kiSave, kiState } from "./ki";
 import { MCP_TOOLS, mcpPreview, mcpProductCheck, mcpProductPreview, mcpScheduled, mcpWithoutHtml } from "./mcp";
 import { registerUnsubscribePage, UNSUBSCRIBE_ROUTE } from "./queue/optout";
 import { APPROVAL_PREFIX, asApproval } from "./queue/approval";
-import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, purgeUnsubscribeRate, queueCancel, queueList, queueRetry, unsubscribeHandler } from "./queue/routes";
+import { editorOnly, optoutChange, optoutState, productMailApprove, productMailPreview, productMailRevoke, productMailStates, productMailTest, purgeUnsubscribeRate, queueCancel, queueCounts, queueList, queueRetry, unsubscribeHandler } from "./queue/routes";
 import { runQueue, type RunDeps } from "./queue/run";
 import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
@@ -74,6 +76,11 @@ export function queueDeps(ctx: PluginContext): RunDeps {
 const openSessions = new Set<{ close(): Promise<void> }>();
 
 const PERMISSION = PERMISSION_ADMIN;
+
+/** Nur diese Routen erreicht ein Token (src/ki.ts) */
+export const TOOL_ROUTES: ReadonlySet<string> = new Set(Object.values(MCP_TOOLS).map((t) => t.route));
+/** Darf die Empfängeradresse enthalten, wenn der Schalter an ist; entscheidet mcpScheduled */
+const ADDRESS_ROUTES: ReadonlySet<string> = new Set(["mcp/scheduled"]);
 
 /** Zustand für die Admin-Seite. Enthält nie das Passwort, nur dessen Zustand. */
 export async function adminState(ctx: PluginContext) {
@@ -175,11 +182,7 @@ export async function dashboardState(ctx: PluginContext) {
 			passwordOldKey: admin ? await passwordOnOldKey(stored, env) : null,
 		},
 		queue: { geplant, fehlgeschlagen, pruefen, widersprochen },
-		stats: stats && {
-			...stats,
-			topMails: stats.topMails.map((m) => ({ ...m, titel: statsTitle(m.mailId) })),
-			lastError: stats.lastError && { ...stats.lastError, titel: statsTitle(stats.lastError.mailId), message: KIND_MESSAGES[stats.lastError.kind as keyof typeof KIND_MESSAGES] ?? null },
-		},
+		stats: stats && statsView(stats),
 		settings: { anrede: settings.anrede, logo: settings.logo, background: settings.background, systemMails: settings.systemMails },
 		werbung: admin ? await werbungState(ctx) : null,
 		lastTest: lastTest && { at: lastTest.at, ok: lastTest.action === "test_ok", message: lastTest.message },
@@ -187,6 +190,22 @@ export async function dashboardState(ctx: PluginContext) {
 }
 
 export type DashboardState = Awaited<ReturnType<typeof dashboardState>>;
+
+function statsView(stats: StatsSummary) {
+	return {
+		...stats,
+		topMails: stats.topMails.map((m) => ({ ...m, titel: statsTitle(m.mailId) })),
+		lastError: stats.lastError && { ...stats.lastError, titel: statsTitle(stats.lastError.mailId), message: KIND_MESSAGES[stats.lastError.kind as keyof typeof KIND_MESSAGES] ?? null },
+	};
+}
+
+/** Versand in Zahlen für MCP (ab 0.6.0): keine Empfänger, keine Zugangsdaten */
+export async function sendingOverview(ctx: PluginContext, tage: unknown) {
+	const days = Math.min(Math.max(Math.trunc(Number(tage)) || 14, 1), 31);
+	const { stored } = await loadStored(ctx);
+	const [resolved, warteschlange, stats] = await Promise.all([resolveConfig(stored, env), queueCounts(ctx), summary(ctx.storage.stats as never, days)]);
+	return { ok: true as const, versandEingerichtet: Boolean(resolved.config), ...statsView(stats), warteschlange };
+}
 
 // ------------------------------------------------------------------ Vorlagen (0.2)
 
@@ -314,7 +333,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 				},
 			},
 		},
-		routes: {
+		routes: guardRoutes({
 			// Seite „E-Mails“ (Redakteur:innen und Admins)
 			"mails/dashboard": { permission: PERMISSION_EDITOR, handler: editorRoute((ctx) => dashboardState(ctx as never)) },
 			"admin/log": { permission: PERMISSION_ADMIN, handler: async (ctx) => (isAdmin(ctx) ? { ok: true as const, log: await recent(logStore(ctx), 200) } : ADMIN_ONLY) },
@@ -343,12 +362,15 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			"admin/optout-change": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => optoutChange(ctx, (ctx.input ?? {}) as Record<string, unknown>) },
 			// Einzige öffentliche Route: Abmeldung von Werbung (signierter Link, Rate-Limit, Klartext ohne Daten)
 			[UNSUBSCRIBE_ROUTE]: { public: true, methods: ["GET", "POST"], request: { body: "text", maxBytes: 512 }, response: "raw", handler: unsubscribeHandler(unsubscribePage) },
-			"mcp/scheduled": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => mcpScheduled(await queueList(ctx, i))) },
+			"mcp/scheduled": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(mcpScheduled) },
+			"mcp/overview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly((ctx, i) => sendingOverview(ctx, i.tage)) },
 			"mcp/productmail-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorOnly(async (ctx, i) => mcpWithoutHtml(await productMailPreview(ctx, i))) },
 			// Nur für MCP: Vorschauen ohne HTML, Prüfung des Produktfelds
 			"mcp/preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpPreview(ctx, i as Record<string, unknown>)) },
 			"mcp/product-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpProductPreview(ctx, i as Record<string, unknown>)) },
 			"mcp/product-check": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute((ctx, i) => mcpProductCheck(ctx, i as Record<string, unknown>)) },
+			"admin/ki": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => kiState(ctx) },
+			"admin/ki-save": { permission: PERMISSION_ADMIN, methods: ["POST"], handler: (ctx) => kiSave(ctx, (ctx.input ?? {}) as Record<string, unknown>) },
 			"admin/templates": {
 				permission: PERMISSION,
 				handler: async (ctx) => (isAdmin(ctx) ? templatesState(ctx) : ADMIN_ONLY),
@@ -498,7 +520,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 					}
 				},
 			},
-		},
+		}, TOOL_ROUTES, ADDRESS_ROUTES),
 	});
 }
 

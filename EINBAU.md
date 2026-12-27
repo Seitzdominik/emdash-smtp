@@ -301,13 +301,35 @@ await sendTemplate("commerce.order-confirmation", {
 Zusätze erscheinen in Warenkorb-Reihenfolge unter dem Text. Enthält die Bestellung genau ein Produkt mit
 eingeschalteter eigener Bestellbestätigung, ersetzt diese den Text (`templateVersion: "produkt"`).
 
-### MCP (ab 0.2.3)
+### KI-Zugriff (MCP, ab 0.2.3)
 
-Die Werkzeuge `smtp-mailer__emails_*` und `smtp-mailer__product_emails_*` sind da, sobald ein Admin sie beim
-Plugin einschaltet (**Plugins → SMTP-Versand aufklappen → Agent access**). Der MCP-Token braucht den Bereich
-`mcp:tools:smtp-mailer`. Die Werkzeuge brauchen Rolle Redakteur:in (40) und
-prüfen wie der Admin; Testmails gehen nur an die Adresse des Kontos, dessen Token genutzt wird. Ablauf für
-Agenten: `emails_get` → Inhalt ändern → `emails_preview` mit `content` → `emails_update` mit `revision`.
+Die Werkzeuge `smtp-mailer__*` sind da, sobald ein Admin sie beim Plugin einschaltet (**Plugins → SMTP-Versand
+aufklappen → Agent access**). Sie brauchen ein Konto ab Rolle Redakteur:in (40) und prüfen wie der Admin. Testmails
+gehen nur an die Adresse des Kontos, dessen Token genutzt wird. Ablauf für Agenten: `emails_get` → Inhalt ändern →
+`emails_preview` mit `content` → `emails_update` mit `revision`.
+
+**Nach einem Update mit geänderten Werkzeugen ist der Zugriff aus**, bis ein Admin ihn dort neu bestätigt. Das gilt auch
+für das Update auf 0.6.0.
+
+**Token für die KI:** nur mit dem Bereich `mcp:tools:smtp-mailer`, **nie mit `admin`**. Ein Token mit `admin` darf bei
+EmDash fast alles, auch in anderen Plugins.
+
+| Was | Über MCP |
+| --- | --- |
+| Mail-Texte lesen, prüfen, ändern, zurückholen (mit Versionen) | ja, `emdash.*`-Mails ändern nur Admins |
+| Testmail an das eigene Konto | ja, höchstens 10 pro Stunde, zusammen mit den Testmails im Admin |
+| Versand und Fehler in Zahlen (`sending_overview`), Warteschlange als Anzahl je Status (`scheduled_list`) | ja |
+| Einzelne Einträge der Warteschlange (`scheduled_list`) | nur mit „KI darf Kundendaten lesen“, Adressen nur für Admins |
+| Zugangsdaten, Layout, Freigaben, Abbrechen und Wiederholen, Abmeldungen, Protokoll, Testmail an andere | nie, nur im Admin |
+
+**„KI darf Kundendaten lesen“ (ab 0.6.0)** steht unter **E-Mails → Einstellungen → KI-Zugriff**, Vorgabe aus. Nur Admins
+ändern den Schalter, nur im Admin; jede Änderung steht im Protokoll. Kläre vor dem Einschalten den Datenschutz: Bestellnummer
+und E-Mail-Adresse gehen dann an den Anbieter des KI-Programms. Lässt sich der Schalter nicht lesen, gilt aus. Wer einen
+Text geändert oder eine Mail abgebrochen hat, zeigen die Werkzeuge nie.
+
+**Sperre für Tokens (ab 0.6.0):** Mit einem Token (`Authorization: Bearer …`) lassen sich nur Routen aufrufen, hinter denen
+ein Werkzeug steht. Alle anderen antworten mit 403 `TOKEN_NOT_ALLOWED`, auch mit einem Admin-Token. Eigene Skripte, die
+Admin-Routen dieses Plugins mit einem Token aufrufen, funktionieren damit nicht mehr. Der Abmeldelink bleibt öffentlich.
 
 ## 8. Eigene Produktmails (ab 0.3.0)
 
@@ -499,7 +521,7 @@ Auslöser nicht angemeldet, SMTP-Anmeldung oder Absender abgelehnt), zeigt „Ge
 schon angekommen sein könnte. Versand und Dashboard warnen, wenn Werbe-Mails freigegeben sind, aber die
 Website-URL fehlt.
 
-**MCP**: zusätzlich `scheduled_list` (ohne Adressen) und `product_mail_preview`.
+**MCP**: zusätzlich `scheduled_list` und `product_mail_preview`, siehe [KI-Zugriff](#ki-zugriff-mcp-ab-023).
 
 ## Datenschutz
 
@@ -515,8 +537,8 @@ Einzelfall reichen, ist rechtlich zu prüfen.
 
 - Einstellungs-Routen (`admin/*`, darunter Protokoll) nur für Administrator:innen, Text-Routen und Dashboard ab
   Redakteur:in; das Dashboard gibt Redakteur:innen keine Zugangsdaten und kein Protokoll. Einzige öffentliche Route ist
-  der Abmeldelink (signiert, begrenzt, ohne Daten in der Antwort). MCP-Werkzeuge nur für Texte und Übersicht,
-  nie mit Adressen.
+  der Abmeldelink (signiert, begrenzt, ohne Daten in der Antwort). MCP-Werkzeuge nur für Texte und Zahlen;
+  einzelne Empfänger:innen nur, wenn ein Admin es einschaltet. Tokens erreichen keine Admin-Route (ab 0.6.0).
 - Einmal-Links (Variablen mit `secret: true`, z. B. der Anmeldelink von EmDash) gehen nur als ganze Adresse eines
   Buttons oder Links raus, nie in Bildadressen, Text oder an fremde Adressen angehängt. Gespeicherte Fassungen
   werden vor jedem Versand erneut geprüft; eine ungültige geht nie raus, stattdessen der Standardtext (mit Hinweis

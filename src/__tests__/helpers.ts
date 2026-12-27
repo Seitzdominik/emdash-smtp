@@ -93,7 +93,7 @@ export function memoryCollection<T extends Record<string, unknown>>() {
 	};
 }
 
-export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
+export function fakeCtx(options: { role?: number; input?: unknown; /** Aufruf mit Token statt aus dem Browser */ token?: boolean } = {}) {
 	const kv = new Map<string, { value: unknown; revision: string }>();
 	const versions = memoryCollection<Record<string, unknown>>();
 	const queue = memoryCollection<Record<string, unknown>>();
@@ -105,6 +105,8 @@ export function fakeCtx(options: { role?: number; input?: unknown } = {}) {
 	const lines: Array<{ level: string; message: string; data?: unknown }> = [];
 	const ctx = {
 		input: options.input ?? null,
+		// Wie im Admin: Anmeldung über Cookie, kein Authorization-Header
+		request: new Request("https://example.com/_emdash/api/plugins/smtp-mailer/test", { method: "POST", headers: options.token ? { authorization: "Bearer test-token" } : {} }),
 		user: { id: "u1", email: "admin@example.com", name: "Admin", role: options.role ?? 50, createdAt: "" },
 		site: { name: "Testseite", url: "https://example.com", locale: "de" },
 		log: {

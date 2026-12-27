@@ -205,6 +205,13 @@ describe("EmDash gibt die Plugin-Einstellung nicht aus (installierte Version)", 
 		expect(src).not.toMatch(/getPluginSetting|OptionsRepository|plugin-settings|getByPrefix/);
 	});
 
+	it("Tokens kommen nur als Authorization: Bearer, und der Header erreicht die Plugin-Route (Grundlage der Sperre in ki.ts)", () => {
+		expect(source("astro/middleware/auth.ts")).toMatch(/headers\.get\("Authorization"\);\s*if \(!authHeader\?\.startsWith\("Bearer "\)\) return "none";/);
+		// MCP-Aufrufe reichen die Header an die Route weiter; native Plugins bekommen die ursprüngliche Anfrage
+		expect(source("emdash-runtime.ts")).toMatch(/async handlePluginMcpTool\([\s\S]{0,600}new Headers\(request\.headers\)/);
+		expect(source("plugins/routes.ts")).toMatch(/request: guardConsumedRequestBody\(options\.request\)/);
+	});
+
 	it("Sicherungen nehmen nur site:* und feste emdash:*-Schlüssel mit", () => {
 		const src = source("api/handlers/backup.ts");
 		expect(src).toMatch(/const BACKUP_OPTION_PREFIXES = \["site:"\];/);

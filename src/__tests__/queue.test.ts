@@ -560,7 +560,7 @@ describe("Routen der Produktmails", () => {
 		expect(m).not.toHaveProperty("html");
 	});
 
-	it("Übersicht: Adressen nur für Admins, nie über MCP; Abbrechen protokolliert", async () => {
+	it("Übersicht: Adressen nur für Admins, über MCP nur mit Schalter; Abbrechen protokolliert", async () => {
 		const f = fakeCtx({ role: 50 });
 		const stores = storesOf(f.ctx.storage as unknown as Record<string, unknown>);
 		await f.ctx.kv.set(kvApprovalKey(MAIL.id), { art: "info", hash: await productMailHash(MAIL), by: "a", at: NOW.toISOString() });

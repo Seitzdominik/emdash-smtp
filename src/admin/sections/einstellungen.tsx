@@ -1,6 +1,6 @@
 /**
  * Bereich „Einstellungen“ (nur Admins): Anrede und Aussehen aller Mails aus Vorlagen, Beispielmail mit Vorschau
- * und Testversand. Logo, Farben und Schrift kommen aus dem Design-System, die Fußzeile aus den Firmendaten.
+ * und Testversand, dazu der KI-Zugriff. Logo, Farben und Schrift kommen aus dem Design-System, die Fußzeile aus den Firmendaten.
  */
 import * as React from "react";
 import { TEST_LIMIT_PER_HOUR } from "../../engine/testmail";
@@ -8,6 +8,7 @@ import type { TemplatesState } from "../../plugin";
 import type { Anrede, Background, LogoPosition, TemplateSettings } from "../../templates/types";
 import { EMAIL_RE, errorText, post, seconds } from "../api";
 import { Button, Card, LabeledField, PageHeader, SectionHead, Segmented } from "../ui";
+import { KiCard } from "./ki-card";
 import { rootCrumb, sendStatus, type SectionProps } from "./types";
 
 type Preview = { ok: true; subject: string; preheader: string; html: string; text: string; bytes: number; layoutVersion: string; manifestVersion: string; anrede: Anrede };
@@ -182,6 +183,8 @@ export function EinstellungenSection({ go, dash, reloadDash, intro }: SectionPro
 				</div>
 				{changed && <p className="sm-sub">Die Vorschau unten zeigt schon die neue Einstellung. Oben auf „Speichern“ klicken, damit sie gilt.</p>}
 			</Card>
+
+			<KiCard />
 
 			<Card
 				title="Beispielmail"

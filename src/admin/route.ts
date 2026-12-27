@@ -26,7 +26,7 @@ export const NAV: { id: Section; label: string; intro: string; icon: IconName; b
 	{ id: "geplant", label: "Geplant", intro: "Eigene Mails der Produkte: wann sie rausgehen und was mit ihnen passiert ist.", icon: "clock" },
 	{ id: "versand", label: "Versand", intro: "Über welchen Server die Mails rausgehen, mit Testmail.", icon: "send", adminOnly: true },
 	{ id: "protokoll", label: "Protokoll", intro: "Wer wann etwas geändert hat, ohne Passwörter und Empfängeradressen.", icon: "log", bottom: true, adminOnly: true },
-	{ id: "einstellungen", label: "Einstellungen", intro: "Anrede und Aussehen aller Mails.", icon: "settings", bottom: true, adminOnly: true },
+	{ id: "einstellungen", label: "Einstellungen", intro: "Anrede und Aussehen aller Mails, dazu der KI-Zugriff.", icon: "settings", bottom: true, adminOnly: true },
 ];
 
 export function isSection(v: unknown): v is Section {
