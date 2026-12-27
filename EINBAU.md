@@ -317,7 +317,7 @@ frühere Fassungen holt `emails_restore` zurück.
 Bildadresse stehen, auch beim Vorschaubild eines Videos. Beim Speichern kommt die Adresse der Website davor, im Produktfeld
 erst beim Versand. Dafür braucht die Website eine Adresse mit `https://`; auf `localhost` kommt ein Fehler. Gespeicherte
 Bildadressen ziehen bei einem Wechsel der Domain nicht mit: Mails mit Bildern erst nach dem Umzug auf die endgültige Adresse
-gestalten oder danach neu speichern. Am besten JPG, PNG oder GIF verwenden.
+gestalten oder die Bilder danach neu einsetzen. Am besten JPG, PNG oder GIF verwenden.
 
 **Nach einem Update mit geänderten Werkzeugen ist der Zugriff aus**, bis ein Admin ihn dort neu bestätigt. Das gilt auch
 für das Update auf 0.6.0.
