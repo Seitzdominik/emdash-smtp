@@ -3,7 +3,7 @@
  * Baustein-Auswahl mit Icons, Format-Leiste, Feld mit Button. Ohne Abhängigkeit zum Plugin.
  */
 import * as React from "react";
-import { buttonClass } from "./button";
+import { buttonClass, type ButtonVariant } from "./button";
 import { Icon, type IconName } from "./icons";
 // info.tsx nutzt Popover von hier; der Kreis-Import ist unkritisch, beide werden erst beim Rendern gebraucht
 import { InfoButton } from "./info";
@@ -89,12 +89,21 @@ export function Popover(props: {
 	wrapClassName?: string;
 	/** Fokus beim Öffnen: erstes Bedienelement (Standard) oder das Fenster selbst (reiner Text, Screenreader liest vor) */
 	initialFocus?: "first" | "box";
+	/** Auslöser gesperrt: ein offenes Fenster schließt sich und geht danach nicht von selbst wieder auf */
+	disabled?: boolean;
 }) {
-	const [open, setOpen] = React.useState(false);
+	const [opened, setOpen] = React.useState(false);
+	const open = opened && !props.disabled;
+	React.useEffect(() => {
+		if (props.disabled) setOpen(false);
+	}, [props.disabled]);
 	const btn = React.useRef<HTMLButtonElement>(null);
 	const box = React.useRef<HTMLDivElement>(null);
 	const boxId = `${React.useId()}-pop`;
 	const close = React.useCallback(() => {
+		// Sofort zurück zum Auslöser: Öffnet ein Menüeintrag einen Dialog, merkt der sich dieses Element für danach.
+		// Der gerade geklickte Eintrag verschwindet gleich
+		btn.current?.focus();
 		setOpen(false);
 		requestAnimationFrame(() => btn.current?.focus());
 	}, []);
@@ -163,8 +172,11 @@ export interface MenuItem {
 	disabled?: boolean;
 }
 
-/** Menü hinter einem Button (z. B. „…“ mit weiteren Aktionen); Pfeiltasten wandern durch die Einträge */
-export function MenuButton(props: { label: string; icon?: IconName; text?: string; items: MenuItem[]; align?: "start" | "end"; size?: "sm" }) {
+/**
+ * Menü hinter einem Button (z. B. „…“ mit weiteren Aktionen); Pfeiltasten wandern durch die Einträge.
+ * `variant` und `className` nur für besondere Formen wie den Pfeil am Hauptbutton (shell.tsx).
+ */
+export function MenuButton(props: { label: string; icon?: IconName; text?: string; items: MenuItem[]; align?: "start" | "end"; size?: "sm"; variant?: ButtonVariant; className?: string; disabled?: boolean; title?: string }) {
 	const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
 		if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
 		e.preventDefault();
@@ -177,8 +189,9 @@ export function MenuButton(props: { label: string; icon?: IconName; text?: strin
 			label={props.label}
 			role="menu"
 			align={props.align ?? "end"}
+			disabled={props.disabled}
 			trigger={(t) => (
-				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="menu" aria-controls={t["aria-controls"]} className={buttonClass(props.text ? "secondary" : "icon", props.size)} aria-label={props.text ? undefined : props.label} title={props.label} onClick={t.toggle}>
+				<button type="button" ref={t.ref} aria-expanded={t["aria-expanded"]} aria-haspopup="menu" aria-controls={t["aria-controls"]} className={buttonClass(props.variant ?? (props.text ? "secondary" : "icon"), props.size, props.className)} aria-label={props.text ? undefined : props.label} title={props.title ?? props.label} disabled={props.disabled} onClick={t.toggle}>
 					<Icon name={props.icon ?? "more"} />
 					{props.text}
 				</button>

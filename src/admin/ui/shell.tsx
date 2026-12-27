@@ -231,6 +231,14 @@ export interface HeaderAction {
 	title?: string;
 	type?: "button" | "submit";
 	form?: string;
+	/**
+	 * Nur bei der primären Aktion: schmaler Pfeil rechts am Button, der ein Menü mit verwandten Aktionen öffnet, z. B.
+	 * „Jetzt veröffentlichen“ und „Planen …“. Der Button selbst führt weiter sofort seine Aktion aus. Ist er gesperrt
+	 * oder beschäftigt, ist es der Pfeil auch. Leer oder ohne Angabe: kein Pfeil.
+	 */
+	menu?: MenuItem[];
+	/** Name des Pfeils für Screenreader und Tooltip; Standard „<label>: weitere Möglichkeiten“ */
+	menuLabel?: string;
 }
 
 /** Höchstens zwei sekundäre Aktionen stehen sichtbar; weitere wandern an den Anfang des „…“-Menüs */
@@ -253,10 +261,25 @@ function ActionButton({ a, variant }: { a: HeaderAction; variant: ButtonVariant 
 	);
 }
 
+/** Primäre Aktion, mit `menu` als Paar aus Button und Pfeil, das nie getrennt umbricht */
+function PrimaryAction({ a }: { a: HeaderAction }) {
+	const variant = a.tone === "danger" ? "danger" : "primary";
+	const button = <ActionButton a={a} variant={variant} />;
+	if (!a.menu?.length) return button;
+	const locked = Boolean(a.disabled || a.busy);
+	const label = a.menuLabel ?? `${a.label.replace(/\s*…$/, "")}: weitere Möglichkeiten`;
+	return (
+		<div className="eda-btnpair">
+			{button}
+			<MenuButton label={label} title={locked && a.title ? a.title : label} icon="chevronDown" variant={variant} className="eda-btnpair__more" items={a.menu} disabled={locked} />
+		</div>
+	);
+}
+
 /**
  * Kopfzeile des aktuellen Bereichs (§ 2, § 11.2). Links Breadcrumb (im Detail mit Nummer bzw. Name, nie „Detail“),
  * Titel und Status (z. B. ein klickbarer <Chip>). Rechts Speicherstatus, `extra` (z. B. Schalter Test | Live), bis
- * zu zwei sekundäre Aktionen, höchstens eine primäre und das „…“-Menü.
+ * zu zwei sekundäre Aktionen, höchstens eine primäre (auf Wunsch mit Pfeil, `primary.menu`) und das „…“-Menü.
  * `dirty` undefined = Bereich speichert nichts (kein Speicherstatus).
  */
 export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: React.ReactNode; dirty?: boolean; primary?: HeaderAction; secondary?: HeaderAction[]; menu?: MenuItem[]; menuLabel?: string; extra?: React.ReactNode }) {
@@ -302,7 +325,7 @@ export function PageHeader(props: { crumbs: Crumb[]; title: string; status?: Rea
 						{visible.map((a) => (
 							<ActionButton key={a.label} a={a} variant="secondary" />
 						))}
-						{props.primary && <ActionButton a={props.primary} variant={props.primary.tone === "danger" ? "danger" : "primary"} />}
+						{props.primary && <PrimaryAction a={props.primary} />}
 						{menu.length > 0 && <MenuButton label={props.menuLabel ?? "Weitere Aktionen"} items={menu} />}
 					</>,
 					ctx.right,

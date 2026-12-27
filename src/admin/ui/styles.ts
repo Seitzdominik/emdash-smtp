@@ -60,6 +60,12 @@ background:var(--eda-bg);color:var(--eda-text);font:inherit;font-weight:500;line
 .eda-btn--primary:hover:not(:disabled){background:var(--eda-brand);border-color:var(--eda-brand);filter:brightness(1.08)}
 .eda-btn--danger{background:var(--eda-danger);border-color:var(--eda-danger);color:#fff;min-width:110px}
 .eda-btn--danger:hover:not(:disabled){background:var(--eda-danger);border-color:var(--eda-danger);filter:brightness(1.08)}
+/* Hauptbutton mit Pfeil: ein Paar ohne Umbruch, der schmale Spalt dazwischen ist die Trennlinie */
+.eda-btnpair{display:inline-flex;gap:1px;max-width:100%}
+.eda-btnpair>.eda-btn{border-top-right-radius:0;border-bottom-right-radius:0}
+.eda-btnpair .eda-btnpair__more{min-width:0;width:32px;padding:0;border-top-left-radius:0;border-bottom-left-radius:0}
+/* Fokusrahmen über dem Nachbarn */
+.eda-btnpair .eda-btn:focus-visible{position:relative;z-index:1}
 .eda-btn--link{border-color:transparent;background:transparent;color:color-mix(in srgb,var(--eda-brand) 60%,var(--eda-text));padding-inline:4px;min-width:0}
 .eda-btn--link:hover:not(:disabled){background:transparent;border-color:transparent;text-decoration:underline}
 .eda-btn--sm{min-height:30px;padding:3px 10px;font-size:13px}
