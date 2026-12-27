@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- Die Gruppe „Verträge (Firmen)“ in der Mail-Liste heißt jetzt „Verträge“, weil diese Mails auch an Privatpersonen gehen.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
+
 ## 0.6.2 (2026-12-27)
 
 - **Kundendaten aus der Warteschlange löschen** (`forgetRecipient()` in `emdash-smtp/server`): leert Adresse und Werte einer

@@ -120,6 +120,9 @@ describe("Art der Mails", () => {
 		expect(Object.keys(SUBGROUP_BY_ID).sort()).toEqual([...commerce].sort());
 		for (const id of commerce) expect(SUBGROUPS).toContain(subgroupOf(id));
 		for (const g of SUBGROUPS) expect(Object.values(SUBGROUP_BY_ID), g).toContain(g);
+		// Verträge gehen auch an Privatpersonen, die Gruppe steht weiter an dritter Stelle
+		expect(commerce.filter((id) => subgroupOf(id) === "Verträge").every((id) => id.startsWith("commerce.contract-"))).toBe(true);
+		expect(SUBGROUPS.indexOf("Verträge")).toBe(2);
 		expect(subgroupOf("emdash.invite")).toBeNull();
 		expect(subgroupOf("toString")).toBeNull();
 	});

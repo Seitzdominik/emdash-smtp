@@ -5,7 +5,7 @@
  * Bekannte Unterkategorien stehen in der Reihenfolge von `SUBGROUPS`, eigene danach.
  */
 
-export const SUBGROUPS = ["Allgemein", "Abos & Raten", "Verträge (Firmen)", "Zahlungen & Mahnungen", "Widerruf & Kündigung", "An Shop & Buchhaltung"] as const;
+export const SUBGROUPS = ["Allgemein", "Abos & Raten", "Verträge", "Zahlungen & Mahnungen", "Widerruf & Kündigung", "An Shop & Buchhaltung"] as const;
 export type Subgroup = (typeof SUBGROUPS)[number];
 
 /** Alle 28 Mails von Commerce (`COMMERCE_MAIL_IDS`, Stand 0.13.1) */
@@ -22,11 +22,11 @@ export const SUBGROUP_BY_ID: Readonly<Record<string, Subgroup>> = {
 	"commerce.payment-failed": "Abos & Raten",
 	"commerce.amount-change": "Abos & Raten",
 	"commerce.access-ended": "Abos & Raten",
-	"commerce.contract-invite": "Verträge (Firmen)",
-	"commerce.contract-active": "Verträge (Firmen)",
-	"commerce.contract-invoice": "Verträge (Firmen)",
-	"commerce.contract-prenotice": "Verträge (Firmen)",
-	"commerce.contract-change": "Verträge (Firmen)",
+	"commerce.contract-invite": "Verträge",
+	"commerce.contract-active": "Verträge",
+	"commerce.contract-invoice": "Verträge",
+	"commerce.contract-prenotice": "Verträge",
+	"commerce.contract-change": "Verträge",
 	"commerce.payment-received": "Zahlungen & Mahnungen",
 	"commerce.payment-reminder": "Zahlungen & Mahnungen",
 	"commerce.dunning-1": "Zahlungen & Mahnungen",
