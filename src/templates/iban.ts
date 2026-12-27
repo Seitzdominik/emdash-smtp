@@ -30,10 +30,31 @@ function checksumOk(iban: string): boolean {
 	return rest === 1;
 }
 
+/** Kyrillische und griechische Großbuchstaben, die wie lateinische aussehen (ab 0.6.2) */
+const LOOKALIKES = new Map(
+	["АA ВB ЕE КK МM НH ОO РP СC ТT УY ҮY ХX ІI ӀI ЈJ ЅS ԀD ԌG ԚQ ԜW ҺH ѴV", "ΑA ΒB ΕE ϜF ΗH ΙI ͿJ ΚK ΜM ΝN ΟO ΡP ΤT ΥY ΧX ΖZ"].flatMap((s) => s.split(" ")).map((p) => [p[0]!, p[1]!]),
+);
+
+/** Ziffern jeder Schrift stehen in Unicode lückenlos in Zehnergruppen, beginnend mit der Null */
+function digitOf(ch: string): string {
+	let n = 0;
+	for (let code = ch.codePointAt(0)! - 1; /\p{Nd}/u.test(String.fromCodePoint(code)); code--) n++;
+	return String(n % 10);
+}
+
+/** Ein Zeichen außerhalb von A bis Z und 0 bis 9 umwandeln. Übrige kyrillische und griechische Buchstaben trennen, damit normaler Text keine IBAN ergibt. */
+function plainChar(ch: string): string {
+	const latin = LOOKALIKES.get(ch);
+	if (latin) return latin;
+	if (/\p{Nd}/u.test(ch)) return digitOf(ch);
+	// Trennzeichen aller Art weg: Leerzeichen, geschützte und unsichtbare Zeichen, Punkte, Striche
+	return /(?=\p{L})[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(ch) ? "|" : "";
+}
+
 /** Alle gültigen IBANs in einem Text, ohne Trennzeichen und in Großbuchstaben */
 export function ibansIn(text: string): string[] {
-	// Trennzeichen aller Art weg: Leerzeichen, geschützte und unsichtbare Zeichen, Punkte, Striche
-	const plain = text.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+	// Das griechische Ϲ macht NFKC zu Σ, deshalb vorher
+	const plain = text.replace(/[Ϲϲ]/g, "C").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/gu, plainChar);
 	const found = new Set<string>();
 	for (const { index } of plain.matchAll(/(?=[A-Z]{2}[0-9]{2})/g)) {
 		const pattern = PATTERNS.get(plain.slice(index, index + 2));

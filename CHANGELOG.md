@@ -7,6 +7,8 @@
   Vorname nach einer Löschung im Shop bis zu 90 Tage stehen.
 - **Auskunft** (`exportRecipient()`): alle geplanten und versendeten Produktmails einer Person, ohne Einmal-Links.
 - Der Versandlauf prüft direkt vor dem Senden, ob die Daten inzwischen gelöscht wurden.
+- Die Sperre für neue Bankverbindungen erkennt eine IBAN jetzt auch mit ähnlich aussehenden kyrillischen oder griechischen
+  Buchstaben und mit Ziffern anderer Schriften, zum Beispiel arabischen.
 - `ibansIn()` ist jetzt für andere Plugins verfügbar. Einbau: [EINBAU.md](EINBAU.md).
 
 ## 0.6.1 (2026-12-27)
