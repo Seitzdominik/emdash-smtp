@@ -141,7 +141,10 @@ const status = await smtpStatus(); // { ready, source: "admin" | "secrets" | nul
 - Gleiche Zugangsdaten wie der Anbieter unter Einstellungen → E-Mail, auch wenn dort ein anderer gewählt ist.
 - `content`: `Uint8Array`, `ArrayBuffer` oder Base64-String. Zusammen höchstens 25 MB.
 - Fehler sind `SmtpError` mit `kind` (`auth`, `connection`, `sender`, `recipient`, `message`, `config`,
-  `unknown`), deutscher `message` und `detail` (Server-Antwort ohne Adressen).
+  `unknown`), deutscher `message` und `detail` (Server-Antwort ohne Adressen, nur Admins zeigen).
+- Wer selbst wiederholt (ab 0.6.5): nur bei `error.handover === "before"`. Dann war die Mail sicher noch nicht beim
+  Mailserver. Bei `"refused"` hat er sie abgelehnt, bei `"unclear"` kann sie angekommen sein, eine Wiederholung schickt
+  sie doppelt.
 - Ins Log kommen `connectMs`, `sendMs`, `reused`, Zahl der Empfänger und Anhänge; nie Adressen oder Inhalte.
   Live prüfbar mit `npx wrangler tail`.
 - Läuft auch ohne Anfrage (Cron): Die Zugangsdaten kommen über `getPluginSetting()` aus der Datenbank des Workers.
@@ -330,7 +333,7 @@ EmDash fast alles, auch in anderen Plugins. Damit lassen sich zum Beispiel Einla
 `emails_update` sie ganz ab, `emails_preview`, `emails_test` und `emails_restore` ebenso. Leerzeichen, Punkte oder verteilte
 Textstücke ändern daran nichts. Eine IBAN, die schon in der aktuellen Fassung steht, darf bleiben. Im Admin gibt es diese
 Grenze nicht. Links und Bilder ändert die KI weiter frei. Für die eigene Bankverbindung gibt es den Platzhalter
-`{undt.bank_iban}` aus den Firmendaten. Nicht erkannt werden Kontonummern ohne IBAN und eine IBAN in einem Bild. Das
+`{undt.bank_iban}` aus den Firmendaten. Als Bankverbindung zählt ab 0.6.5 auch eine deutsche Kontonummer mit Bankleitzahl. Nicht erkannt werden ausgeschriebene Zahlen, Zahlungslinks (z. B. PayPal) und eine IBAN in einem Bild. Das
 Produktfeld „E-Mails“ speichert EmDash selbst, dort greift die Sperre nicht.
 
 **Fassungen der KI erkennen (ab 0.6.1):** In der Liste und im Editor steht „von KI“, bei den Versionen „KI über das Konto …“,
@@ -491,6 +494,7 @@ const neu = [...ibansOf(entwurf.emails)].filter(([iban]) => !vorher.has(iban)); 
   über mehrere Textstücke verteilt ist. Ergebnis ist eine Map von der IBAN zum Ort, zum Beispiel `zusatz.du[0].content[1].text`.
   Der Ort ist leer, wenn die IBAN über mehrere Felder verteilt ist. Ein leeres Feld ergibt eine leere Map.
 - `ibansIn(text)` durchsucht einen einzelnen Text.
+- Kontonummer mit Bankleitzahl kommt als die IBAN zurück, die daraus entsteht (ab 0.6.5).
 - Beide liefern nur IBANs mit gültiger Prüfsumme, ohne Trennzeichen. Selten ist ein Fund Zufall, wenn auf ein Länderkürzel eine
   lange Ziffernfolge folgt. Deshalb besser einen Hinweis zeigen als sperren.
 
