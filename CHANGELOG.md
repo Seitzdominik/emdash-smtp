@@ -5,6 +5,7 @@
 - **Vorübergehende Absage des Mailservers:** Lehnt der Server eine Produktmail nach der Übertragung nur vorübergehend ab (zum
   Beispiel 451 oder 452), wird sie wieder bis zu dreimal versucht. In 0.6.5 stand sie sofort auf „fehlgeschlagen“.
   Endgültige Absagen (5xx) werden weiter nicht wiederholt.
+- Dasselbe gilt, wenn der Server schon beim Verbindungsaufbau ablehnt (zum Beispiel 421, zu viele Verbindungen).
 - Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.6.5 (2026-12-28)

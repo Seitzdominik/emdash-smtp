@@ -510,7 +510,8 @@ direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
 
 **Versand.** Automatisch wiederholt wird nur, was der Mailserver sicher nicht angenommen hat (keine Verbindung,
 Anmeldung oder Adresse abgelehnt, ab 0.6.6 auch eine vorübergehende Absage wie 451): nach 15 Minuten und 2 Stunden,
-danach `fehlgeschlagen`. Lehnt der Server die fertig übertragene Mail endgültig ab (5xx), steht sie sofort auf `fehlgeschlagen`. Bestätigt er den Empfang nicht (z. B. Zeitüberschreitung),
+danach `fehlgeschlagen`. Lehnt der Server die fertig übertragene Mail endgültig ab (5xx), steht sie sofort auf
+`fehlgeschlagen`. Bestätigt er den Empfang nicht (z. B. Zeitüberschreitung),
 kann die Mail angekommen sein: Sie steht auf `pruefen` und geht nicht noch einmal raus (ab 0.6.5). Ein Eintrag,
 der länger als 15 Minuten „wird gesendet“ zeigt (z. B. Abbruch mitten im Versand), wird nicht erneut gesendet,
 sondern auf `pruefen` gesetzt. Empfängeradresse und Platzhalterwerte werden 90 Tage nach dem Endstatus gelöscht;

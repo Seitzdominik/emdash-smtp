@@ -130,6 +130,14 @@ describe("sicher vor der Übergabe: wiederholen, und trotzdem nur eine Mail", ()
 	it.each<[string, Step, (typeof server.replies)["Inhalt"], string]>([
 		["Server antwortet nicht", "verbinden", "hängt", "connection"],
 		["Server antwortet erst nach der Zeitgrenze", "verbinden", slow("220 bereit"), "connection"],
+		...["421 4.3.2 Server wird neu gestartet", "450 4.7.1 zu viele Verbindungen", "451 4.3.0 Störung"].flatMap((reply): [string, Step, string, string][] => [
+			[`Begrüßung ${reply}`, "verbinden", reply, "connection"],
+			[`EHLO ${reply}`, "EHLO", reply, "connection"],
+			[`Anmeldung ${reply}`, "AUTH", reply, "auth"],
+			[`Absender ${reply}`, "MAIL", reply, "sender"],
+			[`Empfänger ${reply}`, "RCPT", reply, "recipient"],
+			[`DATA ${reply}`, "DATA", reply, "message"],
+		]),
 		["Anmeldung abgelehnt", "AUTH", "535 5.7.8 falsch", "auth"],
 		["Absender antwortet zu spät", "MAIL", slow("250 ok"), "connection"],
 		["Empfänger vorübergehend abgelehnt", "RCPT", "451 4.7.1 später noch einmal", "recipient"],

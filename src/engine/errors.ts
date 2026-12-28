@@ -61,7 +61,7 @@ const SENDER = /Invalid MAIL FROM|SendAsDenied|Sender address rejected|sender ad
 const AUTH = /Invalid login|Failed to (login|plain|cram-md5) authentication|authenticat|No supported auth method|requires authentication|\b53[0458]\b|5\.7\.(8|9|139|57)\b/i;
 const RECIPIENT = /Invalid RCPT TO/i;
 const MESSAGE = /Failed to send DATA|message (size|too large)|\b552\b/i;
-const CONNECTION = /timeout|timed out|socket|connection (closed|reset|refused|lost)|closed by server|ECONN|ENOTFOUND|EAI_AGAIN|network|refused|proxy|TLS|SSL|handshake|Failed to (EHLO|HELO)|STARTTLS|getaddrinfo|DNS|unreachable|stream/i;
+const CONNECTION = /timeout|timed out|socket|connection (closed|reset|refused|lost)|closed by server|ECONN|ENOTFOUND|EAI_AGAIN|network|refused|proxy|TLS|SSL|handshake|Failed to (EHLO|HELO|connect to SMTP server)|STARTTLS|getaddrinfo|DNS|unreachable|stream/i;
 
 function rawMessage(error: unknown): string {
 	if (error instanceof Error) return error.message;
@@ -93,7 +93,7 @@ export function classifySmtpError(error: unknown): SmtpError {
 	if (SENDER.test(raw)) return new SmtpError("sender", detail);
 	if (AUTH.test(raw)) return new SmtpError("auth", detail);
 	if (RECIPIENT.test(raw)) return new SmtpError("recipient", detail);
-	if (TEMPORARY.test(raw)) return new SmtpError("message", detail, "Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.");
+	if (TEMPORARY.test(raw)) return new SmtpError("connection", detail, "Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.");
 	if (MESSAGE.test(raw)) return new SmtpError("message", detail);
 	if (CONNECTION.test(raw)) return new SmtpError("connection", detail);
 	return new SmtpError("unknown", detail);
