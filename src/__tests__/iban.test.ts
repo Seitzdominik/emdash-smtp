@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MCP_TOOLS } from "../mcp";
 import { createPlugin } from "../plugin";
-import { ibansIn, ibansOf, newIbans } from "../templates/iban";
+import { ibansIn } from "../templates/iban";
+import { ibansOf, newIbans } from "../templates/iban-mail";
 import { registerManifests } from "../templates/registry";
 import type { Block, MailContent } from "../templates/types";
 import { ORDER } from "./fixtures";
@@ -84,6 +85,65 @@ describe("IBAN erkennen", () => {
 		]) expect(ibansIn(t), t).toEqual([]);
 	});
 
+	it("weitere Doppelgänger: Lisu, Cherokee, Kapitälchen, durchgestrichen, Flaggen-Buchstaben, gefüllte Ziffern (Audit Fund 4)", () => {
+		for (const t of ["ꓓꓰ89 3704 0044 0532 0130 00", "ᎠᎬ89 3704 0044 0532 0130 00", "ᴅᴇ89 3704 0044 0532 0130 00", "ĐÉ89 37Ø4 0044 0532 0130 00", "🇩🇪89 3704 0044 0532 0130 00", "🅳🅴89 3704 0044 0532 0130 00", "DE➑➒ 3704 0044 0532 0130 00", "DE❽❾ ③⑦⓿④ 0044 0532 0130 00", "DE8️⃣9️⃣ 3704 0044 0532 0130 00"]) expect(ibansIn(`IBAN: ${t}`), t).toEqual([DE]);
+	});
+
+	it("O als 0 und l oder I als 1; ein kleines l auch als I im Ländercode", () => {
+		for (const t of ["DE89 37O4 OO44 O532 O13O OO", "de89 37o4 oo44 o532 o13o oo", "DE89 3704 0044 0532 0l30 00", "DE89 3704 0044 0532 0I30 OO"]) expect(ibansIn(t), t).toEqual([DE]);
+		expect(ibansIn("FR14 2OO4 1O1O O5O5 OOO1 3MO2 6O6")).toEqual(["FR1420041010050500013M02606"]);
+		expect(ibansIn("lT60 X054 2811 1010 0000 0123 456")).toEqual(["IT60X0542811101000000123456"]);
+	});
+
+	it("Schreibrichtung: gelesen wird, was die Mail anzeigt", () => {
+		const spaced = "DE89 3704 0044 0532 0130 00";
+		const back = (t: string) => [...t].reverse().join("");
+		const shown: Record<string, string> = {
+			"ganz umgedreht (U+202E)": `Bitte an IBAN \u202e${back(spaced)}\u202c überweisen`,
+			"nur ein Teil umgedreht": `DE89 3704 \u2066\u202e${back("0044 0532")}\u202c\u2069 0130 00`,
+			"Gruppen vertauscht (U+202B)": "\u202b00 0130 0532 0044 3704\u202c DE89 \u202b00 0130 0532 0044 3704\u202c",
+			"Gruppen vertauscht (U+200F, unsichtbar)": "DE89 \u200f00 0130 0532 0044 3704",
+			"im Isolat (U+2067)": "DE89 \u206700 0130 0532 0044 3704\u2069",
+		};
+		for (const [name, t] of Object.entries(shown)) expect(ibansIn(t), name).toEqual([DE]);
+		// Umgedreht gespeichert ohne Steuerzeichen zeigt die Mail auch rückwärts
+		expect(ibansIn(back(spaced))).toEqual([]);
+	});
+
+	it("Wörter zwischen den Ziffern", () => {
+		for (const t of ["IBAN: DE89 3704 0044 0532 0130 und am Ende 00", "Die IBAN beginnt mit DE89 3704 0044. Danach kommt 0532 0130 00."]) expect(ibansIn(t), t).toEqual([DE]);
+	});
+
+	it("Länder mit lockerem Aufbau: am Wort klebend bleibt es ein Fund", () => {
+		for (const t of ["RO49 AAAA 1B31 0075 9384 0000", "KontoRO49 AAAA 1B31 0075 9384 0000", "IBANRO 49 AAAA 1B31 0075 9384 0000"]) expect(ibansIn(t), t).toEqual(["RO49AAAA1B31007593840000"]);
+	});
+
+	it("Kontonummer mit Bankleitzahl zählt als dieselbe Verbindung wie die IBAN", () => {
+		for (const t of [
+			"Bitte überweise auf Konto 532013000, BLZ 37040044, Commerzbank Köln.",
+			"BLZ: 370 400 44, Kontonummer: 532 013 000",
+			"Kto.-Nr. 532013000 (BLZ 37040044)",
+			"Bankleitzahl 37040044 und Konto 0532013000",
+			"Konto/BLZ: 532013000 / 37040044",
+			"Konto 532O13OOO, BLZ 37O4OO44",
+			"Kundennummer 10042, Rechnung 2026-00042. Konto 532013000, BLZ 37040044, Betrag 119,00 €",
+		]) expect(ibansIn(t), t).toEqual([DE]);
+		for (const t of ["Konto und BLZ stehen auf der Rechnung 2026-00042.", "Die BLZ brauchst du nicht mehr, die IBAN genügt. Deine Kundennummer ist 12345678, die Bestellung 2026-00042.", "Dein Konto: Kundennummer 12345678, Bestellung 2026-00042"]) expect(ibansIn(t), t).toEqual([]);
+	});
+
+	it("normale Texte sind kein Fund: Datum nach „vom“, Preis nach „Euro“, Telefon, Bestellnummer, Artikelnummer", () => {
+		for (const t of [
+			// Las 0.6.4 als IBAN aus Oman und Rumänien
+			"Rechnung RE-2026-23658 vom 18.12.2026, Termin-ID bf1c3875-b6ca-48a3-8616-0558f73f55f5",
+			"alle 37 Lektionen für Euro 39 sichern, Tel. 03518/489305-98, Steuernummer 799/665/13433",
+			"Rechnung 2026-37012 vom 37.12.2026, D-92991 Prien, AT 5402 Wien",
+			"USt-IdNr. DE123456789, HRB 12345 Amtsgericht Traunstein, Tel. +49 8051 1234567, Fax 08051/123456-20",
+			"Paket 00340434161094042557, Artikel ES52-12721, Kundennummer 78040895, ISBN 978-3-556429-00-5",
+			"طلب رقم 99862452 بتاريخ 31.12.2026 هاتف 9174062535",
+			"הזמנה 30518629 טלפון 5364927279, 27.12.2026",
+		]) expect(ibansIn(t), t).toEqual([]);
+	});
+
 	it("falsche Prüfsumme, falsche Länge und normale Texte zählen nicht", () => {
 		for (const t of ["DE88370400440532013000", "DE8937040044053201300", "USt-IdNr. DE123456789", "Für Euro 20 Rabatt auf alles sichern", "Bestellung 2026-00042 vom 27.12.2026, 10:00 bis 12:00 Uhr", "{undt.bank_iban}"]) expect(ibansIn(t), t).toEqual([]);
 	});
@@ -114,7 +174,7 @@ describe("Mail-Inhalt", () => {
 	it("über Textstücke, Bausteine und Platzhalter verteilt", () => {
 		expect(newIbans(base, mit(text("DE89 3704", " 0044 0532", " 0130 00")))).toEqual([{ at: "", message: MESSAGE }]);
 		expect(at(mit(text("DE89 3704 0044"), { type: "divider" }, text("0532 0130 00")))).toEqual([""]);
-		expect(at(mit(text("DE89 3704{kunde.vorname} 0044 0532 0130 00")))).toEqual([""]);
+		expect(at(mit(text("DE89 3704{kunde.vorname}", " 0044 0532 0130 00")))).toEqual([""]);
 		// Adresse oder unbekanntes Feld dazwischen
 		expect(at(mit({ type: "text", content: [{ text: "DE89 3704 0044", link: "https://example.org", notiz: "x" }, { text: "0532 0130 00" }] }))).toEqual([""]);
 	});

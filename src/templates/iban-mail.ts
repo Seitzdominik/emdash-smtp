@@ -1,0 +1,64 @@
+/**
+ * Bankverbindungen in Mail-Inhalten finden (ab 0.6.1). Eine KI darf Texte frei ändern, aber keine neue hineinschreiben.
+ *
+ * Gesucht wird in allen Texten zusammen und in jedem Feld einzeln, damit auch verteilte Textstücke eine IBAN nicht
+ * verstecken. Was als Bankverbindung zählt, steht in iban.ts.
+ */
+import { ibansIn } from "./iban";
+import type { MailContent } from "./types";
+
+/** Felder, die in der Mail als Text stehen. Alle anderen, auch unbekannte, unterbrechen den gelesenen Text nicht. */
+const VISIBLE: ReadonlySet<string> = new Set(["betreff", "vorschau", "text", "label", "title", "alt"]);
+
+function decoded(text: string): string {
+	try {
+		return decodeURIComponent(text);
+	} catch {
+		return text;
+	}
+}
+
+/** Das Produktfeld kann als JSON-Text ankommen (wie in `asProductEmails`) */
+function parsed(value: unknown): unknown {
+	if (typeof value !== "string") return value;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
+}
+
+/** Jeden Text eines Inhalts mit Ort besuchen, in Lesereihenfolge */
+function walk(value: unknown, at: string, key: string, visit: (at: string, text: string, visible: boolean) => void): void {
+	if (typeof value === "string") visit(at, value, VISIBLE.has(key));
+	else if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${at}[${i}]`, key, visit));
+	else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, at ? `${at}.${k}` : k, k, visit);
+}
+
+/**
+ * IBANs eines Mail-Inhalts oder eines ganzen Produktfelds „E-Mails“, mit dem Ort des ersten Fundes (leer, wenn sie über
+ * mehrere Felder verteilt ist)
+ */
+export function ibansOf(content: unknown): Map<string, string> {
+	const found = new Map<string, string>();
+	const add = (at: string, text: string) => {
+		for (const iban of ibansIn(text)) if (!found.has(iban)) found.set(iban, at);
+	};
+	let visible = "";
+	walk(parsed(content), "", "", (at, text, isVisible) => {
+		add(at, text);
+		add(at, decoded(text));
+		// Platzhalter können leer sein und trennen dann nicht
+		if (isVisible) visible += `${text.replace(/\{[^{}]*\}/g, "")} `;
+	});
+	add("", visible);
+	return found;
+}
+
+export const BANK_MESSAGE = "Bankverbindungen stehen nicht im Mailtext, dafür gibt es den Platzhalter.";
+
+/** IBANs, die `after` neu enthält. Was schon in `before` stand, zählt nicht. */
+export function newIbans(before: MailContent, after: MailContent): { at: string; message: string }[] {
+	const known = ibansOf(before);
+	return [...ibansOf(after)].filter(([iban]) => !known.has(iban)).map(([, at]) => ({ at, message: BANK_MESSAGE }));
+}

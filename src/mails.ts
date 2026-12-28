@@ -34,7 +34,7 @@ import {
 	type VersionStore,
 } from "./templates/custom";
 import { asTemplateSettings, getManifest, KV_TEMPLATE_SETTINGS, listManifests, rejectedManifests } from "./templates/registry";
-import { BANK_MESSAGE, newIbans } from "./templates/iban";
+import { BANK_MESSAGE, newIbans } from "./templates/iban-mail";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import { SYSTEM_PLUGIN } from "./templates/system";
