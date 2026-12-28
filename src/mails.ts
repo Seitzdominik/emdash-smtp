@@ -353,7 +353,8 @@ export function ohneFremdeBilder(html: string, brand: Pick<MailBrand, "origin" |
 		.replace(/<img [^>]*?src="([^"]*)"[^>]*>/g, (img, src: string) => {
 			const url = src.replace(/&(amp|lt|gt|quot|#39);/g, (_, z: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[z] as string);
 			if (url.startsWith("data:") || logos.includes(url) || eigenesBild(url, brand.origin)) return img;
-			return `<span style="display:block;padding:16px;border:1px dashed #8a8a8a;border-radius:8px;font-size:13px;line-height:1.45;word-break:break-all">Fremdes Bild, in der Vorschau nicht geladen:<br>${escapeHtml(url)}</span>`;
+			// em-text: helle Schrift, wenn die Mail im Dunkelmodus dunkel wird
+			return `<span class="em-text" style="display:block;padding:16px;border:1px dashed #8a8a8a;border-radius:8px;font-size:13px;line-height:1.45;word-break:break-all">Fremdes Bild, in der Vorschau nicht geladen:<br>${escapeHtml(url)}</span>`;
 		})
 		.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${escapeHtml(quellen)}; font-src ${brand.origin ?? "data:"}; style-src 'unsafe-inline'">`);
 }

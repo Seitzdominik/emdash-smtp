@@ -167,10 +167,17 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 			setBusy(null);
 		}
 	};
-	const previewProposal = async (): Promise<ProposalPreviewData | string> => {
+	const previewProposal = async (): Promise<ProposalPreviewData | string | null> => {
+		setNotice(null);
 		try {
 			const r = await call<ProposalPreviewData & { ok: true }>("mails/proposal-preview", { id, anrede, kennung: proposal?.kennung });
-			return r.ok ? r : (r.message ?? r.error);
+			if (r.ok) return r;
+			const stand = r.error === "CONFLICT" ? await call<MailEditorState>("mails/get", { id, anrede }) : null;
+			if (!stand?.ok) return r.message ?? r.error;
+			// Nur die Karte erneuern, der eigene Entwurf bleibt stehen
+			setState((s) => s && { ...s, vorschlag: stand.vorschlag });
+			setNotice({ tone: "warn", text: r.message ?? r.error });
+			return null;
 		} catch (e) {
 			return errorText(e);
 		}
@@ -256,7 +263,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 					{notice.text}
 				</p>
 			)}
-			{proposal && <ProposalCard key={proposal.kennung} proposal={proposal} canEdit={state.canEdit} busy={busy === null || busy === "accept" || busy === "discard" ? busy : "other"} onAccept={() => void decide("accept")} onDiscard={() => void decide("discard")} onPreview={previewProposal} />}
+			{proposal && <ProposalCard proposal={proposal} canEdit={state.canEdit} busy={busy === null || busy === "accept" || busy === "discard" ? busy : "other"} onAccept={() => void decide("accept")} onDiscard={() => void decide("discard")} onPreview={previewProposal} />}
 			{!state.canEdit && <p className="sm-notice sm-notice--warn">Diese Mail enthält einen Einmal-Link von EmDash. Anpassen darf sie nur ein Admin; du kannst sie ansehen und als Testmail schicken.</p>}
 			{state.status.problem && <p className="sm-notice sm-notice--error">Diese Fassung passt nicht mehr zur Vorlage, deshalb geht der Standardtext raus: {state.status.problem}</p>}
 			{state.otherCustom && <p className="sm-sub">Die {anrede === "du" ? "Sie" : "Du"}-Fassung dieser Mail ist ebenfalls angepasst. Änderungen hier gelten nur für die {ANREDE_LABEL[anrede]}-Fassung.</p>}

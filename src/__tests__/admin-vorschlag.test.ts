@@ -107,6 +107,39 @@ it("Vorschau im Dialog ohne fremdes Bild; Verwerfen lässt die Mail, wie sie ist
 	expect(chips()).toContain("Standardtext");
 });
 
+it("nach der Vorschau steht der Fokus wieder auf dem Button, auch nach einem Fehler", async () => {
+	await save(FREMD, true);
+	await open(EDITOR);
+	const button = [...karte()!.querySelectorAll("button")].find((b) => b.textContent === "Vorschau")!;
+	const vorschau = async () => {
+		button.focus();
+		await act(async () => {
+			button.click();
+			// Browser nehmen einem gesperrten Button den Fokus, happy-dom nicht
+			button.blur();
+		});
+		await act(async () => {});
+	};
+	const dialog = () => document.querySelector("dialog.sm-vorschau");
+	await vorschau();
+	await klick("Schließen", dialog()!);
+	expect([dialog(), document.activeElement]).toEqual([null, button]);
+	await vorschau();
+	await act(async () => dialog()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+	expect([dialog(), document.activeElement]).toEqual([null, button]);
+	await save(mit({ type: "button", label: "Neu", url: "https://neu.example.org/" }), true);
+	await vorschau();
+	expect(dialog()).toBeNull();
+	expect(document.activeElement).toBe(button);
+	// Die Karte zeigt jetzt wirklich den neuen Vorschlag
+	expect(karte()!.textContent).toContain("https://neu.example.org/");
+	expect(karte()!.textContent).not.toContain("kalender.example.org");
+	expect(document.querySelector(".sm-notice--warn")!.textContent).toContain("inzwischen geändert");
+	await vorschau();
+	expect(dialog()).not.toBeNull();
+	expect(document.querySelector(".sm-notice--warn")).toBeNull();
+});
+
 it("hat die KI den Vorschlag inzwischen ersetzt, wird nichts übernommen und der neue gezeigt", async () => {
 	await save(FREMD, true);
 	await open(EDITOR);

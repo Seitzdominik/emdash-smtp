@@ -263,6 +263,9 @@ describe("Vorschau des Vorschlags", () => {
 		expect(r).toMatchObject({ ok: true, subject: expect.any(String), text: expect.any(String) });
 		expect(r.html).not.toMatch(/<img[^>]+bilder\.example\.net/);
 		expect(r.html).toContain("nicht geladen:<br>https://bilder.example.net/a.png?x=1&amp;y=2");
+		// Lesbar auch im Dunkelmodus: Nur Klassen aus der Vorlage bekommen dort eine helle Schrift
+		expect(r.html).toMatch(/<span class="em-text"[^>]*>Fremdes Bild/);
+		expect(r.html).toMatch(/prefers-color-scheme: dark\)\{[^@]*\.em-text,/);
 		expect(r.html).toContain('src="https://example.com/eigen.png"');
 		expect(r.html).toMatch(/^[\s\S]{0,400}<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:\/\/example\.com/);
 	});

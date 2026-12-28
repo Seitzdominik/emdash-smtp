@@ -53,12 +53,23 @@ export function proposalRow(f: Fremd): { titel: string; stelle: string | null; z
 	return { titel: f.art === "mail" ? "E-Mail-Adresse" : "Telefonnummer", stelle: f.stelle, ziel: f.ziel, zusatz: technisch };
 }
 
-export function ProposalCard({ proposal, canEdit, busy, onAccept, onDiscard, onPreview }: { proposal: Proposal; canEdit: boolean; busy: null | "accept" | "discard" | "other"; onAccept: () => void; onDiscard: () => void; onPreview: () => Promise<ProposalPreviewData | string> }) {
+export function ProposalCard({ proposal, canEdit, busy, onAccept, onDiscard, onPreview }: { proposal: Proposal; canEdit: boolean; busy: null | "accept" | "discard" | "other"; onAccept: () => void; onDiscard: () => void; onPreview: () => Promise<ProposalPreviewData | string | null> }) {
 	const id = React.useId();
 	const [preview, setPreview] = React.useState<ProposalPreviewData | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 	const [loading, setLoading] = React.useState(false);
+	// Der Button ist beim Laden gesperrt und verliert dabei den Fokus. Danach bekommt er ihn zurück.
+	const button = React.useRef<HTMLButtonElement>(null);
+	const refocus = React.useRef(false);
+	React.useEffect(() => {
+		if (loading || preview || !refocus.current) return;
+		refocus.current = false;
+		if (!document.activeElement || document.activeElement === document.body) button.current?.focus();
+	}, [loading, preview]);
+	React.useEffect(() => setError(null), [proposal.kennung]);
+	/** `onPreview` gibt die Vorschau, einen Fehlertext oder null, wenn der Editor schon Bescheid gesagt hat */
 	const show = async () => {
+		refocus.current = true;
 		setLoading(true);
 		setError(null);
 		const r = await onPreview();
@@ -116,7 +127,7 @@ export function ProposalCard({ proposal, canEdit, busy, onAccept, onDiscard, onP
 				</p>
 			)}
 			<div className="sm-vorschlag-fuss">
-				<Button icon="eye" busy={loading} disabled={busy !== null} onClick={() => void show()}>
+				<Button ref={button} icon="eye" busy={loading} disabled={busy !== null} onClick={() => void show()}>
 					Vorschau
 				</Button>
 				<Button disabled={!canEdit || busy !== null} busy={busy === "discard"} busyText="Verwirft …" onClick={onDiscard}>
@@ -137,12 +148,10 @@ function PreviewDialog({ preview, onClose }: { preview: ProposalPreviewData; onC
 	const id = React.useId();
 	React.useEffect(() => {
 		const d = ref.current;
-		const vorher = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		if (d && !d.open) {
 			if (typeof d.showModal === "function") d.showModal();
 			else d.setAttribute("open", "");
 		}
-		return () => vorher?.focus();
 	}, []);
 	return (
 		<dialog
