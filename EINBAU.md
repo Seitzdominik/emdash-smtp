@@ -498,7 +498,10 @@ Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<prod
 Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe`, `ohne_werbeerlaubnis` oder `ungueltig`. Die Funktionen schreiben
 direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
 
-**Versand.** Fehlversuche werden nach 15 Minuten und 2 Stunden wiederholt, danach `fehlgeschlagen`. Ein Eintrag,
+**Versand.** Automatisch wiederholt wird nur, was sicher noch nicht beim Mailserver war (keine Verbindung, Anmeldung
+oder Adresse abgelehnt): nach 15 Minuten und 2 Stunden, danach `fehlgeschlagen`. Lehnt der Server die fertig
+übertragene Mail ab, steht sie sofort auf `fehlgeschlagen`. Bestätigt er den Empfang nicht (z. B. Zeitüberschreitung),
+kann die Mail angekommen sein: Sie steht auf `pruefen` und geht nicht noch einmal raus (ab 0.6.5). Ein Eintrag,
 der länger als 15 Minuten „wird gesendet“ zeigt (z. B. Abbruch mitten im Versand), wird nicht erneut gesendet,
 sondern auf `pruefen` gesetzt. Empfängeradresse und Platzhalterwerte werden 90 Tage nach dem Endstatus gelöscht;
 Status, Zeitpunkte und Textversion bleiben.

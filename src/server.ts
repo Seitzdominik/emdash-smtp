@@ -28,7 +28,7 @@ import { sendTemplateWith, type TemplateContext, type TemplateSendInput, type Te
 
 export type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "./engine/transport";
 export type { Problem, Source } from "./engine/config";
-export { classifySmtpError, SmtpError, type SmtpErrorKind } from "./engine/errors";
+export { classifySmtpError, SmtpError, type Handover, type SmtpErrorKind } from "./engine/errors";
 export { MAX_ATTACHMENT_BYTES } from "./engine/transport";
 
 // Vorlagen (0.2)

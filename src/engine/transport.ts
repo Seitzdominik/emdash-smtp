@@ -5,7 +5,7 @@
  * bis close() kommt. Mails laufen nacheinander. Schlägt eine Mail fehl, wird die Verbindung geschlossen und die
  * nächste Mail baut neu auf. Ins Log kommen Dauer und Anzahlen, nie Adressen oder Inhalte.
  */
-import { classifySmtpError, SmtpError } from "./errors";
+import { classifySmtpError, refusedAfterContent, SmtpError } from "./errors";
 import type { SmtpConfig } from "./config";
 import { isEmail } from "./config";
 
@@ -68,8 +68,10 @@ export interface Mailer {
 		html?: string;
 		attachments?: { filename: string; content: string; mimeType?: string }[];
 		headers?: Record<string, string>;
-	}): Promise<void>;
+	}, beforeContent?: () => void): Promise<void>;
 	close(): Promise<void>;
+	/** Ruft `beforeContent` direkt vor dem Übertragen des Inhalts auf. Fehlt das, gilt jeder Fehler beim Senden als unklar. */
+	reportsContent?: true;
 }
 
 export type Connect = (config: SmtpConfig) => Promise<Mailer>;
@@ -101,7 +103,7 @@ export interface SmtpInternals {
 	auth(): Promise<void>;
 }
 
-const INTERNAL_METHODS = ["waitForSocketConnected", "greet", "ehlo", "tls", "auth", "start"] as const;
+const INTERNAL_METHODS = ["waitForSocketConnected", "greet", "ehlo", "tls", "auth", "start", "body"] as const;
 
 /**
  * Sitzung aufbauen wie worker-mailer, aber ohne STARTTLS-Downgrade (ab 0.5.6): Ohne SSL/TLS (Port 587) muss der Server
@@ -144,7 +146,7 @@ export const connectWorkerMailer: Connect = async (cfg) => {
 		logLevel: LogLevel.NONE,
 	};
 	// Nicht WorkerMailer.connect(): das meldet sich auch ohne STARTTLS an. Der Konstruktor öffnet nur den Socket.
-	const mailer = Reflect.construct(WorkerMailer as unknown as new (o: unknown) => object, [options]) as SmtpInternals & { start(): Promise<void>; socket?: { close(): Promise<void> } };
+	const mailer = Reflect.construct(WorkerMailer as unknown as new (o: unknown) => object, [options]) as SmtpInternals & Mailer & { start(): Promise<void>; body(): Promise<void>; socket?: { close(): Promise<void> } };
 	for (const name of INTERNAL_METHODS) {
 		if (typeof (mailer as unknown as Record<string, unknown>)[name] !== "function") {
 			await mailer.socket?.close().catch(() => {});
@@ -157,8 +159,22 @@ export const connectWorkerMailer: Connect = async (cfg) => {
 		await mailer.socket?.close().catch(() => {});
 		throw error;
 	}
+	// worker-mailer überträgt den Inhalt in body(). Erst ab da kann die Mail angekommen sein.
+	let beforeContent: (() => void) | undefined;
+	const body = mailer.body.bind(mailer);
+	mailer.body = async () => {
+		beforeContent?.();
+		await body();
+	};
 	mailer.start().catch(() => {});
-	return mailer as unknown as Mailer;
+	return {
+		reportsContent: true,
+		send(options, before) {
+			beforeContent = before;
+			return mailer.send(options);
+		},
+		close: () => mailer.close(),
+	};
 };
 
 function list(v: string | string[] | undefined): string[] {
@@ -223,19 +239,33 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 
 	const send = (message: MailMessage): Promise<SendTiming> => {
 		const run = queue.then(async (): Promise<SendTiming> => {
-			if (closed) throw new SmtpError("unknown", null, "Die SMTP-Sitzung ist schon geschlossen.");
-			const { to, cc } = checkMessage(message);
+			let to: string[];
+			let cc: string[];
+			try {
+				if (closed) throw new SmtpError("unknown", null, "Die SMTP-Sitzung ist schon geschlossen.");
+				({ to, cc } = checkMessage(message));
+			} catch (error) {
+				if (error instanceof SmtpError) error.handover = "before";
+				throw error;
+			}
 			const t0 = Date.now();
 			const reused = mailer !== null;
 			let t1 = t0;
 			let timer: ReturnType<typeof setTimeout> | undefined;
+			// Ab wann die Mail angekommen sein kann, und ob die Sitzung vorher aufgegeben hat
+			let handedOver = false;
+			let givenUp = false;
+			const stopIfGivenUp = () => {
+				if (givenUp) throw new SmtpError("connection", "Nach der Zeitüberschreitung nicht mehr gesendet");
+			};
 			try {
 				const work = (async () => {
 					mailer ??= connect(config);
 					const m = await mailer;
+					stopIfGivenUp();
 					t1 = Date.now();
 					const replyTo = message.replyTo || config.replyTo || undefined;
-					await m.send({
+					const mail = {
 						from: { email: config.from, name: config.fromName || undefined },
 						to,
 						cc: cc.length ? cc : undefined,
@@ -249,6 +279,11 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 							content: typeof a.content === "string" ? a.content : base64(a.content instanceof Uint8Array ? a.content : new Uint8Array(a.content)),
 							mimeType: a.mimeType,
 						})),
+					};
+					if (!m.reportsContent) handedOver = true;
+					await m.send(mail, () => {
+						stopIfGivenUp();
+						handedOver = true;
 					});
 				})();
 				work.catch(() => {});
@@ -266,9 +301,12 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 				return timing;
 			} catch (error) {
 				clearTimeout(timer);
+				givenUp = true;
+				const handover = !handedOver ? "before" : refusedAfterContent(error) ? "refused" : "unclear";
 				await drop();
 				const e = classifySmtpError(error);
-				log?.warn("SMTP-Versand fehlgeschlagen", { kind: e.kind, detail: e.detail, ms: Date.now() - t0, reused });
+				e.handover = handover;
+				log?.warn("SMTP-Versand fehlgeschlagen", { kind: e.kind, detail: e.detail, handover, ms: Date.now() - t0, reused });
 				throw e;
 			}
 		});

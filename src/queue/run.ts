@@ -4,7 +4,10 @@
  * - Fällige Einträge werden einzeln mit `updateIf(status = geplant)` übernommen; nur wer übernimmt, sendet.
  * - Ein Eintrag, der länger als 15 Minuten in `sendet` hängt (Lauf abgebrochen), wird nicht wiederholt, sondern
  *   auf `pruefen` gesetzt. Lieber eine Mail zu wenig als zwei.
- * - Fehler beim Senden: drei Versuche mit wachsendem Abstand (15 Minuten, 2 Stunden), danach `fehlgeschlagen`.
+ * - Fehler sicher vor der Übergabe der Mail (Verbindung, Anmeldung, Adresse abgelehnt): drei Versuche mit wachsendem
+ *   Abstand (15 Minuten, 2 Stunden), danach `fehlgeschlagen`.
+ * - Nach der Übergabe nie automatisch erneut: Hat der Server die Mail ausdrücklich abgelehnt, `fehlgeschlagen`, sonst
+ *   (Zeitüberschreitung, Abbruch) `pruefen`, weil sie angekommen sein kann.
  * - Nach 90 Tagen im Endstatus wird die Adresse gelöscht; ID, Version und Zeit bleiben.
  * Im Log stehen nie Adressen oder Variablen.
  */
@@ -111,6 +114,7 @@ export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?:
 						result.fehlgeschlagen++;
 						if (deps.stats) await recordSend({ store: deps.stats, log: deps.log }, statsIdOf(entry), false, out.error ?? null);
 					}
+					else if (status === "pruefen") result.pruefen++;
 					else result.uebersprungen++;
 				}
 				await queue.updateIf(id, { where: { status: "sendet", claimedAt }, set });
@@ -149,6 +153,7 @@ async function currentMail(entry: QueueEntry, deps: RunDeps): Promise<{ mail: Pr
 	return { mail };
 }
 
+const UNCLEAR_NOTE = "Der Mailserver hat den Empfang nicht bestätigt. Nicht erneut gesendet, bitte prüfen, ob die Mail ankam.";
 const OPTED_OUT: Outcome = { status: "widersprochen", note: "Empfänger:in hat Werbung widersprochen" };
 const ERASED: Outcome = { status: "abgebrochen", note: ERASED_NOTE };
 const noAds = (e: QueueEntry): Outcome => ({ status: "ohne_werbeerlaubnis", note: e.werbungGestopptAt ? "Werbung gestoppt, zum Beispiel nach einem Widerruf" : "Keine Werbeerlaubnis für diesen Vorgang" });
@@ -207,6 +212,9 @@ async function processEntryInner(
 		return { status: "versendet", templateVersion: `produkt:${(await productMailHash(mail)).slice(0, 10)}`, layoutVersion: rendered.layoutVersion };
 	} catch (error) {
 		const e = classifySmtpError(error);
-		return { status: "fehlgeschlagen", retry: true, error: e.kind, note: e.message.slice(0, 200) };
+		const failed = { status: "fehlgeschlagen", error: e.kind, note: e.message.slice(0, 200) } as const;
+		if (e.handover === "before") return { ...failed, retry: e.kind !== "unknown" };
+		if (e.handover === "refused") return { ...failed, retry: false };
+		return { status: "pruefen", retry: false, error: e.kind, note: UNCLEAR_NOTE };
 	}
 }

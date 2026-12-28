@@ -1,5 +1,6 @@
 /** Produktmails, Warteschlange, Freigabe und Werbung (0.3.0). */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { classifySmtpError } from "../engine/errors";
 import type { MailMessage } from "../engine/transport";
 import { createPlugin } from "../plugin";
 import { cancelMails, scheduleMail, scheduleProductMails, stopAdMails, type ScheduleMailInput } from "../queue/api";
@@ -35,6 +36,8 @@ const MAIL: ProductMail = {
 };
 
 const TO = "kundin@example.org";
+/** Fehler, bei dem die Mail sicher noch nicht übergeben war (so meldet es die Sitzung) */
+const beforeHandover = () => Object.assign(classifySmtpError(new Error("connection reset")), { handover: "before" as const });
 const NOW = new Date("2026-12-17T10:00:00Z");
 const SECRET = KEY;
 
@@ -66,7 +69,7 @@ function setup() {
 		sender: async () => async (m) => {
 			if (fail > 0) {
 				fail--;
-				throw Object.assign(new Error("connection reset"), { code: "ECONNRESET" });
+				throw beforeHandover();
 			}
 			sent.push(m);
 		},
@@ -667,7 +670,7 @@ describe("stopAdMails (0.5.13)", () => {
 		await scheduleMail(s.input({ werbungErlaubt: true }), s.opts);
 		const sender = async () => async () => {
 			await stopAdMails({ to: TO }, s.opts);
-			throw Object.assign(new Error("connection reset"), { code: "ECONNRESET" });
+			throw beforeHandover();
 		};
 		expect((await runQueue(s.deps({ sender }))).wiederholung).toBe(1);
 		expect(row(s)).toMatchObject({ status: "geplant", werbungErlaubt: false });

@@ -3,6 +3,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { PluginStorageRepository } from "emdash";
 import { Kysely, sql, SqliteDialect } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { classifySmtpError } from "../engine/errors";
 import type { MailMessage } from "../engine/transport";
 import { PLUGIN_ID, STORAGE } from "../meta";
 import { createPlugin } from "../plugin";
@@ -90,10 +91,10 @@ describe("forgetRecipient", () => {
 		await s.run();
 		expect(s.sent).toHaveLength(1);
 		await s.plan({ productId: "p-gescheitert" });
-		await s.run(async () => Promise.reject(new Error(`Invalid login for ${TO}`)));
+		await s.run(async () => Promise.reject(Object.assign(classifySmtpError(new Error(`Invalid login for ${TO}`)), { handover: "before" })));
 		for (const h of [1, 4]) {
 			s.at(new Date(NOW.getTime() + h * 3_600_000));
-			await s.run(async () => Promise.reject(new Error(`Invalid login for ${TO}`)));
+			await s.run(async () => Promise.reject(Object.assign(classifySmtpError(new Error(`Invalid login for ${TO}`)), { handover: "before" })));
 		}
 		await s.plan({ productId: "p-abgebrochen", cancelGroups: ["order:o2"] });
 		await cancelMails({ group: "order:o2", reason: `Wunsch von ${NAME}` }, s.opts);
@@ -149,21 +150,21 @@ describe("forgetRecipient", () => {
 		clean(await s.everything());
 	});
 
-	it.each(["klappt", "scheitert"])("während der Übertragung, die danach %s: nichts bleibt, kein zweiter Versuch", async (was) => {
+	it.each(["klappt", "scheitert vorher", "bricht ab"])("während der Übertragung, die danach %s: nichts bleibt, kein zweiter Versuch", async (was) => {
 		const s = await setup();
 		await s.plan();
 		let calls = 0;
 		const send = async () => {
 			calls++;
 			expect(await forgetRecipient({ to: TO }, s.opts)).toBe(1);
-			if (was === "scheitert") throw Object.assign(new Error(`connection reset ${TO}`), { code: "ECONNRESET" });
+			if (was !== "klappt") throw Object.assign(classifySmtpError(new Error(`connection reset ${TO}`)), { handover: was === "bricht ab" ? "unclear" : "before" });
 		};
 		await s.run(send);
 		clean(await s.everything());
 		s.at(LATER);
 		await s.run(send);
 		expect(calls).toBe(1);
-		expect(await s.get(key("p1"))).toMatchObject({ status: was === "klappt" ? "versendet" : "abgebrochen", to: null, vars: {} });
+		expect(await s.get(key("p1"))).toMatchObject({ status: { klappt: "versendet", "scheitert vorher": "abgebrochen", "bricht ab": "pruefen" }[was as "klappt"], to: null, vars: {} });
 		clean(await s.everything());
 	});
 

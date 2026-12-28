@@ -200,8 +200,9 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - **Versand:** eigener Cron von emdash-smtp (alle 5 Minuten, Zeitgrenze wie in Commerce). Je Lauf verschickt er
   höchstens N Mails über eine SMTP-Sitzung.
   - Der Status geht von `geplant` über `wird gesendet` zu `versendet`, `abgebrochen` oder `fehlgeschlagen`.
-  - Bei einem Fehler versucht der Cron es dreimal mit wachsendem Abstand, danach steht der Eintrag auf
-    `fehlgeschlagen`.
+  - Lag der Fehler sicher vor der Übergabe an den Mailserver, versucht der Cron es dreimal mit wachsendem Abstand,
+    danach steht der Eintrag auf `fehlgeschlagen`. Bleibt unklar, ob die Mail ankam, steht er auf `pruefen`
+    (ab 0.6.5).
   - Ein Eintrag, der beim Abbruch eines Laufs in `wird gesendet` hängt, wird nicht wiederholt, sondern zur
     Prüfung markiert. Lieber eine Mail zu wenig als zwei.
 - **Abbruch:** `cancelMails({ group })`, z. B. `order:<id>` oder `subscription:<id>`. Commerce ruft das bei

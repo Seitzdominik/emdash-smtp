@@ -17,10 +17,24 @@ export const KIND_MESSAGES: Record<SmtpErrorKind, string> = {
 	unknown: "Versand fehlgeschlagen.",
 };
 
+/**
+ * - before: Fehler sicher vor der Übergabe der Mail. Nur dann darf automatisch wiederholt werden.
+ * - refused: Inhalt übertragen, der Server hat ihn ausdrücklich abgelehnt. Kam nicht an.
+ * - unclear: Die Mail kann angekommen sein (z. B. Zeitüberschreitung nach der Übertragung).
+ */
+export type Handover = "before" | "refused" | "unclear";
+
+/** Ablehnung nach dem Übertragen des Inhalts, wie worker-mailer sie meldet */
+export function refusedAfterContent(error: unknown): boolean {
+	return /^Failed send email body: [45]\d\d/.test(rawMessage(error));
+}
+
 export class SmtpError extends Error {
 	readonly kind: SmtpErrorKind;
 	/** Gekürzte Antwort des Servers bzw. technische Meldung, ohne E-Mail-Adressen */
 	readonly detail: string | null;
+	/** Kann die Mail trotz Fehler angekommen sein? Setzt die Sitzung (transport.ts, ab 0.6.5) */
+	handover: Handover = "unclear";
 	constructor(kind: SmtpErrorKind, detail: string | null = null, message: string = KIND_MESSAGES[kind]) {
 		super(message);
 		this.name = "SmtpError";

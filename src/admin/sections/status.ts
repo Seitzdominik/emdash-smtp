@@ -37,7 +37,7 @@ export function dashboardStatus(dash: Pick<DashboardState, "isAdmin" | "setup" |
 		out.push({ tone: "error", title: "Werbe-Mails werden nicht verschickt", text: `${dash.werbung.freigegeben === 1 ? "Eine Produktmail ist" : `${dash.werbung.freigegeben} Produktmails sind`} als Werbung freigegeben, aber die Website hat keine Adresse (EmDash › Einstellungen › Website-URL). Ohne sie gibt es keinen Abmeldelink.` });
 	}
 	if (dash.queue.fehlgeschlagen) out.push({ tone: "warn", title: `${dash.queue.fehlgeschlagen} geplante ${dash.queue.fehlgeschlagen === 1 ? "Mail ist" : "Mails sind"} fehlgeschlagen`, text: "Unter Geplant steht der Grund; bei Fehlern in der Einrichtung lässt sich die Mail erneut versuchen.", target: "geplant" });
-	if (dash.queue.pruefen) out.push({ tone: "warn", title: `${dash.queue.pruefen} ${dash.queue.pruefen === 1 ? "Mail" : "Mails"} prüfen`, text: "Der Versand wurde unterbrochen. Bitte prüfen, ob die Mail ankam.", target: "geplant" });
+	if (dash.queue.pruefen) out.push({ tone: "warn", title: `${dash.queue.pruefen} ${dash.queue.pruefen === 1 ? "Mail" : "Mails"} prüfen`, text: "Der Versand wurde nicht bestätigt. Bitte prüfen, ob die Mail ankam.", target: "geplant" });
 	const now = (opts.now ?? new Date()).getTime();
 	const err = dash.stats?.lastError;
 	if (err && now - new Date(err.at).getTime() < RECENT_MS) out.push({ tone: "warn", title: `Letzter Fehler: ${err.titel}`, text: err.message ?? `Fehlerart: ${err.kind}`, target: admin ? "versand" : undefined });

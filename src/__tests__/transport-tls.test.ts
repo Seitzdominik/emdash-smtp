@@ -43,6 +43,9 @@ vi.mock("worker-mailer", () => {
 			this.rec.steps.push("auth");
 		}
 		async start() {}
+		async body() {}
+		async send() {}
+		async close() {}
 	}
 	return { WorkerMailer, LogLevel: { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3, NONE: 4 } };
 });
