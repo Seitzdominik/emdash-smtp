@@ -26,11 +26,14 @@ export const server = {
 	commands: [] as string[],
 	/** Vollständig übertragene Mails, unabhängig von der Antwort */
 	mails: [] as string[],
+	/** Davon vom Server angenommen (2xx), kommen also an */
+	accepted: 0,
 	connects: 0,
 	reset() {
 		this.replies = {};
 		this.commands = [];
 		this.mails = [];
+		this.accepted = 0;
 		this.connects = 0;
 	},
 };
@@ -56,6 +59,7 @@ export function connect() {
 	const answer = async (step: Step) => {
 		const set = server.replies[step] ?? OK[step];
 		const reply = typeof set === "function" ? await set() : set;
+		if (step === "Inhalt" && reply.startsWith("2")) server.accepted++;
 		if (reply === "zu") return end();
 		if (reply !== "hängt" && open) out.enqueue(new TextEncoder().encode(`${reply}\r\n`));
 		if (step === "DATA" && reply.startsWith("3")) body = "";

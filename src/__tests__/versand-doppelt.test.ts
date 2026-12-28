@@ -90,6 +90,41 @@ describe("nach der Übergabe nie automatisch wiederholen", () => {
 	});
 });
 
+describe("vorübergehend abgelehnt (4xx nach dem Inhalt): nicht angenommen, also wiederholen", () => {
+	it.each(["451 4.3.0 Störung, später noch einmal", "452 4.3.1 Speicher voll", "421 4.3.2 Server wird neu gestartet", "450-4.7.1 zu viele Mails\r\n450 4.7.1 später"])("%s: zweimal, dann angenommen: genau eine Mail kommt an", async (reply) => {
+		server.replies.Inhalt = reply;
+		let runs = 0;
+		const { entries, results } = await threeRuns(undefined, () => {
+			if (++runs === 2) server.replies = {};
+		});
+		expect(entries.map((e) => [e.status, e.attempts])).toEqual([["geplant", 1], ["geplant", 2], ["versendet", 3]]);
+		expect(results.map((r) => [r.wiederholung, r.versendet])).toEqual([[1, 0], [1, 0], [0, 1]]);
+		expect(server.accepted).toBe(1);
+		expect(server.mails).toHaveLength(3);
+	});
+
+	it("dauerhaft: nach drei Versuchen „fehlgeschlagen“ mit verständlichem Hinweis", async () => {
+		server.replies.Inhalt = "451 4.3.0 Störung";
+		const { entries, results } = await threeRuns();
+		expect(entries.map((e) => [e.status, e.attempts])).toEqual([["geplant", 1], ["geplant", 2], ["fehlgeschlagen", 3]]);
+		expect(entries[2]!.note).toBe("Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.");
+		expect(results[2]).toMatchObject({ fehlgeschlagen: 1, pruefen: 0 });
+		expect(server.accepted).toBe(0);
+	});
+
+	it.each<[string, (typeof server.replies)["Inhalt"], string]>([
+		["554 5.7.1 Inhalt abgelehnt", "554 5.7.1 Inhalt abgelehnt", "fehlgeschlagen"],
+		["552 zu groß", "552 5.3.4 zu groß", "fehlgeschlagen"],
+		["Zeitüberschreitung", "hängt", "pruefen"],
+		["Absage kommt erst nach der Zeitgrenze", async () => (await wait(110), "451 4.3.0 Störung"), "pruefen"],
+	])("Gegenprobe %s: ein Versuch", async (_, reply, status) => {
+		server.replies.Inhalt = reply;
+		const { entries } = await threeRuns();
+		expect(server.mails).toHaveLength(1);
+		expect(entries[2]).toMatchObject({ status, attempts: 1 });
+	});
+});
+
 describe("sicher vor der Übergabe: wiederholen, und trotzdem nur eine Mail", () => {
 	const slow = (reply: string) => async () => (await wait(110), reply);
 	it.each<[string, Step, (typeof server.replies)["Inhalt"], string]>([

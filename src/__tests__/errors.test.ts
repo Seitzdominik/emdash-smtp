@@ -12,6 +12,8 @@ const CASES: Array<[string, string]> = [
 	["Invalid RCPT TO: <x@example.com> 553 5.7.1 <info@fremd.de>: Sender address rejected: not owned by user", "sender"],
 	["Failed to send DATA: 554 5.2.252 SendAsDenied; info@example.com not allowed to send as info@fremd.de", "sender"],
 	["Invalid RCPT TO: <niemand@example.com> 550 5.1.1 <niemand@example.com>: Recipient address rejected: User unknown", "recipient"],
+	["Failed send email body: 451 4.3.0 Temporary server error", "message"],
+	["Failed send email body: 452 4.3.1 Insufficient system storage", "message"],
 	["Failed to send DATA: 552 5.3.4 Message size exceeds fixed limit", "message"],
 	["Socket timeout!", "connection"],
 	["Timeout while waiting for smtp server response", "connection"],

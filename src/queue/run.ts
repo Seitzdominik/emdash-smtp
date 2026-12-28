@@ -4,10 +4,10 @@
  * - Fällige Einträge werden einzeln mit `updateIf(status = geplant)` übernommen; nur wer übernimmt, sendet.
  * - Ein Eintrag, der länger als 15 Minuten in `sendet` hängt (Lauf abgebrochen), wird nicht wiederholt, sondern
  *   auf `pruefen` gesetzt. Lieber eine Mail zu wenig als zwei.
- * - Fehler sicher vor der Übergabe der Mail (Verbindung, Anmeldung, Adresse abgelehnt): drei Versuche mit wachsendem
- *   Abstand (15 Minuten, 2 Stunden), danach `fehlgeschlagen`.
- * - Nach der Übergabe nie automatisch erneut: Hat der Server die Mail ausdrücklich abgelehnt, `fehlgeschlagen`, sonst
- *   (Zeitüberschreitung, Abbruch) `pruefen`, weil sie angekommen sein kann.
+ * - Mail sicher nicht angenommen (Verbindung, Anmeldung, Adresse abgelehnt, vorübergehende Absage 4xx): drei Versuche
+ *   mit wachsendem Abstand (15 Minuten, 2 Stunden), danach `fehlgeschlagen`.
+ * - Sonst nach der Übergabe nie automatisch erneut: Hat der Server die Mail endgültig abgelehnt (5xx), `fehlgeschlagen`,
+ *   sonst (Zeitüberschreitung, Abbruch) `pruefen`, weil sie angekommen sein kann.
  * - Nach 90 Tagen im Endstatus wird die Adresse gelöscht; ID, Version und Zeit bleiben.
  * Im Log stehen nie Adressen oder Variablen.
  */

@@ -5,7 +5,7 @@
  * bis close() kommt. Mails laufen nacheinander. Schlägt eine Mail fehl, wird die Verbindung geschlossen und die
  * nächste Mail baut neu auf. Ins Log kommen Dauer und Anzahlen, nie Adressen oder Inhalte.
  */
-import { classifySmtpError, refusedAfterContent, SmtpError } from "./errors";
+import { classifySmtpError, handoverAfterContent, SmtpError } from "./errors";
 import type { SmtpConfig } from "./config";
 import { isEmail } from "./config";
 
@@ -302,7 +302,7 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 			} catch (error) {
 				clearTimeout(timer);
 				givenUp = true;
-				const handover = !handedOver ? "before" : refusedAfterContent(error) ? "refused" : "unclear";
+				const handover = handedOver ? handoverAfterContent(error) : "before";
 				await drop();
 				const e = classifySmtpError(error);
 				e.handover = handover;

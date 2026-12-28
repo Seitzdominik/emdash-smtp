@@ -142,9 +142,9 @@ const status = await smtpStatus(); // { ready, source: "admin" | "secrets" | nul
 - `content`: `Uint8Array`, `ArrayBuffer` oder Base64-String. Zusammen höchstens 25 MB.
 - Fehler sind `SmtpError` mit `kind` (`auth`, `connection`, `sender`, `recipient`, `message`, `config`,
   `unknown`), deutscher `message` und `detail` (Server-Antwort ohne Adressen, nur Admins zeigen).
-- Wer selbst wiederholt (ab 0.6.5): nur bei `error.handover === "before"`. Dann war die Mail sicher noch nicht beim
-  Mailserver. Bei `"refused"` hat er sie abgelehnt, bei `"unclear"` kann sie angekommen sein, eine Wiederholung schickt
-  sie doppelt.
+- Wer selbst wiederholt (ab 0.6.5): nur bei `error.handover === "before"`. Dann hat der Mailserver die Mail
+  sicher nicht angenommen, ab 0.6.6 auch bei einer vorübergehenden Absage (4xx) nach dem Inhalt. Bei `"refused"` hat er
+  sie endgültig abgelehnt (5xx), bei `"unclear"` kann sie angekommen sein, eine Wiederholung schickt sie doppelt.
 - Ins Log kommen `connectMs`, `sendMs`, `reused`, Zahl der Empfänger und Anhänge; nie Adressen oder Inhalte.
   Live prüfbar mit `npx wrangler tail`.
 - Läuft auch ohne Anfrage (Cron): Die Zugangsdaten kommen über `getPluginSetting()` aus der Datenbank des Workers.
@@ -508,9 +508,9 @@ Jede Mail geht je Produkt, Mail und Kund:in genau einmal raus (Schlüssel `<prod
 Ergebnis je Mail: `geplant`, `vorhanden`, `inaktiv`, `ohne_freigabe`, `ohne_werbeerlaubnis` oder `ungueltig`. Die Funktionen schreiben
 direkt in den Speicher von emdash-smtp und brauchen keinen Plugin-Kontext.
 
-**Versand.** Automatisch wiederholt wird nur, was sicher noch nicht beim Mailserver war (keine Verbindung, Anmeldung
-oder Adresse abgelehnt): nach 15 Minuten und 2 Stunden, danach `fehlgeschlagen`. Lehnt der Server die fertig
-übertragene Mail ab, steht sie sofort auf `fehlgeschlagen`. Bestätigt er den Empfang nicht (z. B. Zeitüberschreitung),
+**Versand.** Automatisch wiederholt wird nur, was der Mailserver sicher nicht angenommen hat (keine Verbindung,
+Anmeldung oder Adresse abgelehnt, ab 0.6.6 auch eine vorübergehende Absage wie 451): nach 15 Minuten und 2 Stunden,
+danach `fehlgeschlagen`. Lehnt der Server die fertig übertragene Mail endgültig ab (5xx), steht sie sofort auf `fehlgeschlagen`. Bestätigt er den Empfang nicht (z. B. Zeitüberschreitung),
 kann die Mail angekommen sein: Sie steht auf `pruefen` und geht nicht noch einmal raus (ab 0.6.5). Ein Eintrag,
 der länger als 15 Minuten „wird gesendet“ zeigt (z. B. Abbruch mitten im Versand), wird nicht erneut gesendet,
 sondern auf `pruefen` gesetzt. Empfängeradresse und Platzhalterwerte werden 90 Tage nach dem Endstatus gelöscht;

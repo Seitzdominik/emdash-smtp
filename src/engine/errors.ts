@@ -18,15 +18,20 @@ export const KIND_MESSAGES: Record<SmtpErrorKind, string> = {
 };
 
 /**
- * - before: Fehler sicher vor der Übergabe der Mail. Nur dann darf automatisch wiederholt werden.
- * - refused: Inhalt übertragen, der Server hat ihn ausdrücklich abgelehnt. Kam nicht an.
+ * - before: sicher nicht angenommen. Der Fehler lag vor der Übergabe der Mail, oder der Server hat sie nach dem Inhalt nur
+ *   vorübergehend abgelehnt (4xx, ab 0.6.6). Nur dann darf automatisch wiederholt werden.
+ * - refused: Inhalt übertragen, der Server hat ihn endgültig abgelehnt (5xx). Kam nicht an.
  * - unclear: Die Mail kann angekommen sein (z. B. Zeitüberschreitung nach der Übertragung).
  */
 export type Handover = "before" | "refused" | "unclear";
 
-/** Ablehnung nach dem Übertragen des Inhalts, wie worker-mailer sie meldet */
-export function refusedAfterContent(error: unknown): boolean {
-	return /^Failed send email body: [45]\d\d/.test(rawMessage(error));
+/** Ablehnung nach dem Übertragen des Inhalts, wie worker-mailer sie meldet: vorübergehend (4xx) oder endgültig (5xx) */
+const TEMPORARY = /^Failed send email body: 4\d\d/;
+const FINAL = /^Failed send email body: 5\d\d/;
+
+export function handoverAfterContent(error: unknown): Handover {
+	const raw = rawMessage(error);
+	return TEMPORARY.test(raw) ? "before" : FINAL.test(raw) ? "refused" : "unclear";
 }
 
 export class SmtpError extends Error {
@@ -88,6 +93,7 @@ export function classifySmtpError(error: unknown): SmtpError {
 	if (SENDER.test(raw)) return new SmtpError("sender", detail);
 	if (AUTH.test(raw)) return new SmtpError("auth", detail);
 	if (RECIPIENT.test(raw)) return new SmtpError("recipient", detail);
+	if (TEMPORARY.test(raw)) return new SmtpError("message", detail, "Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.");
 	if (MESSAGE.test(raw)) return new SmtpError("message", detail);
 	if (CONNECTION.test(raw)) return new SmtpError("connection", detail);
 	return new SmtpError("unknown", detail);
