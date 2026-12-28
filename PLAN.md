@@ -361,6 +361,8 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 
 ## Später
 
+- Nächste Version: `directionMarksIn` meldet auch U+200E, aber nur, wenn im selben Text hebräische oder arabische Zeichen
+  stehen (Hinweis der Sicherheitsprüfung zu 0.6.5). Formulare und Firmendaten übernehmen `iban.ts` danach neu.
 - OAuth (XOAUTH2) für Microsoft 365 und Google, falls Kund:innen das brauchen.
 - Mail-Warteschlange mit Wiederholung für den Hook (bisher wiederholt nur Commerce selbst per Cron). Mit der
   Warteschlange aus 0.3 naheliegend.
