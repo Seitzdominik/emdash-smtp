@@ -108,6 +108,13 @@ describe("IBAN erkennen", () => {
 		for (const t of ["DE89 א 00 0130 0532 0044 3704", "DE89 א00 0130 0532 0044 3704 Danke", "IBAN: DE89 ا 00 0130 0532 0044 3704"]) expect(ibansIn(t), t).toEqual([DE]);
 	});
 
+	it("Buchstaben, die wie ein Strich aussehen oder unsichtbar sind, trennen nur (S-8)", () => {
+		for (const c of ["\u30fc", "\uff70", "\u3164", "\u115f", "\u1160", "\uffa0", "\u1427", "\u02d0"]) {
+			const t = `DE89${c}3704${c}0044${c}0532${c}0130${c}00`;
+			expect(ibansIn(t), `U+${c.charCodeAt(0).toString(16)}`).toEqual([DE]);
+		}
+	});
+
 	it("Wörter zwischen den Ziffern", () => {
 		for (const t of ["IBAN: DE89 3704 0044 0532 0130 und am Ende 00", "Die IBAN beginnt mit DE89 3704 0044. Danach kommt 0532 0130 00."]) expect(ibansIn(t), t).toEqual([DE]);
 	});

@@ -115,6 +115,7 @@ function plainChar(ch: string): string {
 	for (const [from, count, value] of RANGES) if (code >= from && code < from + count) return value(code - from);
 	const parts = ch.normalize("NFKD");
 	if (parts !== ch) return [...parts].map(plainChar).join("");
+	if (/[\p{Lm}\u115f\u1160\u3164\uffa0\u1427]/u.test(ch)) return " ";
 	// Übrige Buchstaben (kyrillisch, griechisch, hebräisch …) trennen wie ein lateinisches Wort, damit normaler Text keine IBAN ergibt
 	return /\p{L}/u.test(ch) ? "|" : /[^\S\n\r]|[._-]/.test(ch) ? " " : ",";
 }
