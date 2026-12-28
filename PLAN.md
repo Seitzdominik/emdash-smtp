@@ -352,6 +352,13 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - Tests mit happy-dom (nur Dev-Abhängigkeit) für Tastatur und Fokus.
 - Reihenfolge: Commit, Browser-Test der Koordination, Ansicht durch Dominik, dann Tag.
 
+## 0.7.1 (in Arbeit)
+
+- [x] Zufallstest: Erkennung gegen die fertige Mail (`fremd-html.test.ts`)
+- [x] Fokus nach Übernehmen und Verwerfen auf der Meldung
+- [ ] Wartender Vorschlag unter „Zu erledigen“ im Dashboard: erst nach Dominiks Antwort
+- [ ] Version, Changelog, Tag: erst, wenn der Punkt darüber geklärt ist
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 schreibt selbst die Empfängeradresse ins Log: wenn der Versand scheitert

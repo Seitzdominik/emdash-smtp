@@ -49,6 +49,15 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	const [scheme, setScheme] = React.useState<"light" | "dark">("light");
 	const [busy, setBusy] = React.useState<null | "save" | "test" | "reset" | "restore" | "accept" | "discard">(null);
 	const [notice, setNotice] = React.useState<{ tone: "ok" | "error" | "warn"; text: string } | null>(null);
+	// Mit der Karte verschwindet der gedrückte Button. Der Fokus geht dann auf die Meldung, außer er steht schon woanders.
+	const noticeRef = React.useRef<HTMLParagraphElement>(null);
+	const focusNotice = React.useRef(false);
+	React.useEffect(() => {
+		if (!focusNotice.current || busy !== null || !notice) return;
+		focusNotice.current = false;
+		const active = document.activeElement;
+		if (!active || active === document.body || active.matches(":disabled")) noticeRef.current?.focus();
+	}, [busy, notice]);
 	const target = React.useRef<InsertTarget | null>(null);
 	const versionsRef = React.useRef<HTMLDivElement>(null);
 	const targets = React.useMemo(() => ({ set: (t: InsertTarget | null) => (target.current = t), current: () => target.current }), []);
@@ -154,6 +163,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 		if (was === "accept" && dirty && !(await ask({ title: "Ungespeicherte Änderungen verwerfen?", text: "Danach gilt der Vorschlag der KI.", confirmLabel: "Verwerfen und übernehmen", tone: "danger" }))) return;
 		setBusy(was);
 		setNotice(null);
+		focusNotice.current = true;
 		try {
 			const r = await call<MailEditorState>(`mails/proposal-${was}`, { id, anrede, kennung: proposal.kennung, revision: state.revision });
 			const stand = r.ok ? r : r.error === "CONFLICT" ? await call<MailEditorState>("mails/get", { id, anrede }) : null;
@@ -176,6 +186,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 			if (!stand?.ok) return r.message ?? r.error;
 			// Nur die Karte erneuern, der eigene Entwurf bleibt stehen
 			setState((s) => s && { ...s, vorschlag: stand.vorschlag });
+			focusNotice.current = !stand.vorschlag;
 			setNotice({ tone: "warn", text: r.message ?? r.error });
 			return null;
 		} catch (e) {
@@ -259,7 +270,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 				)}
 			</div>
 			{notice && (
-				<p className={`sm-notice sm-notice--${notice.tone}`} role="status">
+				<p ref={noticeRef} tabIndex={-1} className={`sm-notice sm-notice--${notice.tone}`} role="status">
 					{notice.text}
 				</p>
 			)}

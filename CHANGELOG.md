@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 (in Arbeit)
+
+- **Vorschlag der KI:** Nach „Übernehmen“ und „Verwerfen“ steht der Fokus auf der Meldung. Bisher ging er verloren, und mit der
+  Tastatur fing man wieder oben auf der Seite an.
+- Ein neuer Test vergleicht die Erkennung mit der fertigen Mail.
+
 ## 0.7.0 (2026-12-28)
 
 - **Vorschlag der KI:** Schreibt eine KI einen neuen fremden Link, ein fremdes Bild, eine neue E-Mail-Adresse oder

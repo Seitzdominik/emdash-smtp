@@ -150,6 +150,48 @@ it("hat die KI den Vorschlag inzwischen ersetzt, wird nichts übernommen und der
 	expect(chips()).toContain("Standardtext");
 });
 
+it("nach Übernehmen und Verwerfen steht der Fokus auf der Meldung, außer er steht schon woanders", async () => {
+	const druecke = async (label: string, danach?: () => void) => {
+		const button = [...karte()!.querySelectorAll("button")].find((b) => b.textContent === label)!;
+		button.focus();
+		await act(async () => {
+			button.click();
+			button.blur();
+			danach?.();
+		});
+		await act(async () => {});
+	};
+	const fokus = () => document.activeElement?.className;
+	const neu = (url: string) => save(mit({ type: "button", label: "Neu", url }), true);
+	for (const label of ["Übernehmen", "Verwerfen"]) {
+		await neu(`https://${label === "Verwerfen" ? "a" : "b"}.example.org/`);
+		await open(EDITOR);
+		await druecke(label);
+		expect([karte(), fokus()]).toEqual([null, "sm-notice sm-notice--ok"]);
+		await close();
+	}
+	// Von der KI ersetzt: Die Karte bleibt, die Meldung sagt warum
+	await neu("https://c.example.org/");
+	await open(EDITOR);
+	await neu("https://d.example.org/");
+	await druecke("Übernehmen");
+	expect(karte()).not.toBeNull();
+	expect(fokus()).toBe("sm-notice sm-notice--warn");
+	// Wer inzwischen in einem Feld steht, bleibt dort
+	const feld = document.querySelector<HTMLInputElement>("input")!;
+	await druecke("Verwerfen", () => feld.focus());
+	expect(karte()).toBeNull();
+	expect(document.activeElement).toBe(feld);
+	await close();
+	// Woanders schon entschieden: Bei der Vorschau verschwindet die Karte
+	await neu("https://e.example.org/");
+	await open(EDITOR);
+	const { vorschlag, revision } = await run("mails/get", { id: ORDER.id, anrede: "du" });
+	expect(await run("mails/proposal-discard", { id: ORDER.id, anrede: "du", kennung: vorschlag.kennung, revision })).toMatchObject({ ok: true });
+	await druecke("Vorschau");
+	expect([karte(), fokus()]).toEqual([null, "sm-notice sm-notice--warn"]);
+});
+
 it("Hinweise: Mail inzwischen geändert, nichts Fremdes mehr übrig", async () => {
 	await save({ ...FREMD, betreff: "KI" }, true);
 	await save(FREMD, false);
