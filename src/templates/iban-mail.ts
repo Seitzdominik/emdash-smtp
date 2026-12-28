@@ -11,13 +11,8 @@ import type { MailContent } from "./types";
 /** Felder, die in der Mail als Text stehen. Alle anderen, auch unbekannte, unterbrechen den gelesenen Text nicht. */
 const VISIBLE: ReadonlySet<string> = new Set(["betreff", "vorschau", "text", "label", "title", "alt"]);
 
-function decoded(text: string): string {
-	try {
-		return decodeURIComponent(text);
-	} catch {
-		return text;
-	}
-}
+/** Prozent-Zeichen in Links auflösen wie das Mailprogramm. Kaputte Stellen bleiben stehen und halten den Rest nicht auf. */
+const decoded = (text: string): string => text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => new TextDecoder().decode(Uint8Array.from(run.slice(1).split("%"), (hex) => parseInt(hex, 16))));
 
 /** Das Produktfeld kann als JSON-Text ankommen (wie in `asProductEmails`) */
 function parsed(value: unknown): unknown {
@@ -70,10 +65,10 @@ export function newIbans(before: MailContent, after: MailContent): { at: string;
  */
 export function newDirectionMarks(before: unknown, after: unknown): { at: string; message: string }[] {
 	const known = new Map<string, number>();
-	walk(parsed(before), "", "", (_, text) => directionMarksIn(text).forEach((mark) => known.set(mark, (known.get(mark) ?? 0) + 1)));
+	walk(parsed(before), "", "", (_, text) => directionMarksIn(decoded(text)).forEach((mark) => known.set(mark, (known.get(mark) ?? 0) + 1)));
 	const issues: { at: string; message: string }[] = [];
 	walk(parsed(after), "", "", (at, text) => {
-		for (const mark of directionMarksIn(text)) {
+		for (const mark of directionMarksIn(decoded(text))) {
 			const left = known.get(mark) ?? 0;
 			if (left) known.set(mark, left - 1);
 			else issues.push({ at, message: `Das unsichtbare Zeichen ${mark} ist nicht erlaubt. Es ändert die Schreibrichtung.` });

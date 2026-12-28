@@ -211,6 +211,37 @@ describe("Zeichen für die Schreibrichtung im Mail-Inhalt", () => {
 	});
 });
 
+describe("Links mit Prozent-Zeichen: gelesen wird, was das Mailprogramm daraus macht", () => {
+	const link = (url: string) => mit({ type: "text", content: [{ text: "Schreib uns", link: url }] });
+	const place = `bloecke[${base.bloecke.length}].content[0].link`;
+	const spaced = "DE89 3704 0044 0532 0130 00";
+	const turned = `\u202e${[...spaced].reverse().join("")}\u202c`;
+	const starts = ["mailto:a@example.org?body=", "mailto:a@example.org?subject=100%&body=", "mailto:a@example.org?subject=%FF&body=", "mailto:a@example.org?body=%FF", "mailto:a@example.org?body=%E2%80"];
+
+	it.each(starts)("IBAN und Zeichen für die Schreibrichtung nach %s", (start) => {
+		expect(newIbans(base, link(start + encodeURIComponent(spaced))).map((i) => i.at)).toEqual([place]);
+		// Einmal je Zeichen, ob verschlüsselt oder roh
+		for (const text of [encodeURIComponent(turned), encodeURIComponent(turned).toLowerCase(), turned]) {
+			const issues = newDirectionMarks(base, link(start + text));
+			expect(issues.map((i) => [i.at, /U\+\w+/.exec(i.message)![0]]), text).toEqual([[place, "U+202E"], [place, "U+202C"]]);
+		}
+	});
+
+	it("was schon da stand, bleibt erlaubt, auch wenn es vorher roh im Link stand", () => {
+		const before = link(`mailto:a@example.org?body=${turned}`);
+		expect(newDirectionMarks(before, link(`mailto:a@example.org?body=${encodeURIComponent(turned)}`))).toEqual([]);
+	});
+
+	it("normale Texte und Links lösen nichts aus", () => {
+		for (const url of ["mailto:info@example.org?subject=Gr%C3%B6%C3%9Fe%20und%20R%C3%BCckgabe&body=Hallo%2C%20ich%20h%C3%A4tte%20eine%20Frage%20%F0%9F%98%80", "https://example.org/100%-sicher?a=1&b=%zz", "https://example.org/?q=%"]) {
+			expect(newIbans(base, link(url)), url).toEqual([]);
+			expect(newDirectionMarks(base, link(url)), url).toEqual([]);
+		}
+		const prose = mit(text("100% sicher, 20%de luxe, 50 % Rabatt bis 31.12.2026"));
+		expect([...newIbans(base, prose), ...newDirectionMarks(base, prose)]).toEqual([]);
+	});
+});
+
 describe("Speichern mit und ohne Token", () => {
 	let restore: () => void;
 	beforeEach(() => {
