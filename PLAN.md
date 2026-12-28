@@ -361,6 +361,9 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 
 ## Später
 
+- Nächste Version: Hat der Mailserver nur vorübergehend abgelehnt (4xx), soll weder „Keine Verbindung“ noch „Server und Port
+  prüfen“ dastehen, weder bei der Testmail noch als letzter Fehler in der Übersicht. Die Art bleibt `connection` (S-11),
+  der passende Text muss also getrennt davon mitkommen.
 - Nächste Version: `directionMarksIn` meldet auch U+200E, aber nur, wenn im selben Text hebräische oder arabische Zeichen
   stehen (Hinweis der Sicherheitsprüfung zu 0.6.5). Formulare und Firmendaten übernehmen `iban.ts` danach neu.
 - OAuth (XOAUTH2) für Microsoft 365 und Google, falls Kund:innen das brauchen.
