@@ -35,7 +35,7 @@ const MAX_DETAIL = 300;
 export function scrubAddresses(text: string): string {
 	return text
 		.replace(/<[^<>\s]*@[^<>\s]*>/g, "<…>")
-		.replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "…@…");
+		.replace(/[^\s<>"(),;:]+@[^\s<>"'(),;:]+/g, "…@…");
 }
 
 const SENDER = /Invalid MAIL FROM|SendAsDenied|Sender address rejected|sender address .*(not|denied|reject)|not owned by|not allowed to send|sender not allowed|from address .*not|5\.7\.60|SenderNotAllowed|unauthenticated sender/i;

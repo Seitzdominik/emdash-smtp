@@ -5,6 +5,7 @@
  * wird nur angelegt, wenn es ihn noch nicht gibt (auch bei doppeltem Ereignis oder erneutem Cron-Lauf).
  * Die Texte werden erst beim Versand gelesen; die Variablen werden beim Einplanen festgehalten.
  */
+import { isEmail } from "../engine/config";
 import type { MailLog } from "../engine/transport";
 import { asProductEmails, productMailManifest, validateProductMail, type ProductMail } from "../templates/product";
 import { getTrigger } from "../templates/registry";
@@ -15,7 +16,6 @@ import { foreignStores, normalAddress, type QueueEntry, type QueueStatus, type Q
 
 const DAY = 86_400_000;
 const MAX_GROUPS = 10;
-const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface ScheduleMailInput {
 	/** Standard `<productId>:<mailId>:<customerId>` */
@@ -65,7 +65,7 @@ export async function scheduleMail(input: ScheduleMailInput, options: QueueOptio
 		return { status: "ungueltig", key, reason };
 	};
 	if (typeof input.productId !== "string" || !input.productId || typeof input.customerId !== "string" || !input.customerId) return bad("productId oder customerId fehlt");
-	if (typeof input.to !== "string" || !ADDRESS.test(input.to.trim())) return bad("Adresse ungültig");
+	if (typeof input.to !== "string" || !isEmail(input.to.trim())) return bad("Adresse ungültig");
 	if (key.length > 200) return bad("Schlüssel zu lang");
 	const issues = validateProductMail(mail, "mail");
 	if (issues.length) return bad(`${issues[0]!.at}: ${issues[0]!.message}`);

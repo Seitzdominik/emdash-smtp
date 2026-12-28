@@ -119,6 +119,13 @@ describe("Einplanen", () => {
 		expect(s.queueGroups.rows.size).toBe(1);
 	});
 
+	it("Adresse: Apostroph geht, was der Versand ablehnt, wird nicht eingeplant", async () => {
+		const s = setup();
+		await s.approve("info");
+		expect((await scheduleMail(s.input({ to: "o'neil@example.org" }), s.opts)).status).toBe("geplant");
+		expect(await scheduleMail(s.input({ to: "a,b@example.org", customerId: "c2" }), s.opts)).toMatchObject({ status: "ungueltig", reason: "Adresse ungültig" });
+	});
+
 	it("Info-Freigabe gilt nur für den freigegebenen Text; Werbung bleibt bei Änderungen gültig", async () => {
 		const s = setup();
 		await s.approve("info");

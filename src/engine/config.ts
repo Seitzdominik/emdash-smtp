@@ -57,7 +57,8 @@ export const SECRET_NAMES = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS",
 
 // ------------------------------------------------------------------ Prüfung
 
-const EMAIL = /^[^\s@<>"',;:()]+@[^\s@<>"',;:()]+\.[^\s@<>"',;:()]+$/;
+/** Vor dem @ alles, was RFC 5321 ohne Anführungszeichen erlaubt, auch den Apostroph (o'neil@…). Steuerzeichen nie: Die Adresse steht in Kopfzeilen und SMTP-Befehlen. */
+const EMAIL = /^[^\s@<>",;:()\u0000-\u001f\u007f]+@[^\s@<>"',;:()\u0000-\u001f\u007f]+\.[^\s@<>"',;:()\u0000-\u001f\u007f]+$/;
 const HOST = /^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
