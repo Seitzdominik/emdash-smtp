@@ -1,10 +1,12 @@
 # Changelog
 
-## 0.7.1 (in Arbeit)
+## 0.7.1 (2026-12-28)
 
 - **Vorschlag der KI:** Nach „Übernehmen“ und „Verwerfen“ steht der Fokus auf der Meldung. Bisher ging er verloren, und mit der
   Tastatur fing man wieder oben auf der Seite an.
 - Ein neuer Test vergleicht die Erkennung mit der fertigen Mail.
+- In der LICENSE stand der Name eines anderen Pakets. Die Lizenz selbst (GPL-2.0-or-later) ist unverändert.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.7.0 (2026-12-28)
 

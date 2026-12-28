@@ -352,12 +352,12 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - Tests mit happy-dom (nur Dev-Abhängigkeit) für Tastatur und Fokus.
 - Reihenfolge: Commit, Browser-Test der Koordination, Ansicht durch Dominik, dann Tag.
 
-## 0.7.1 (in Arbeit)
+## 0.7.1
 
 - [x] Zufallstest: Erkennung gegen die fertige Mail (`fremd-html.test.ts`)
 - [x] Fokus nach Übernehmen und Verwerfen auf der Meldung
-- [ ] Wartender Vorschlag unter „Zu erledigen“ im Dashboard: erst nach Dominiks Antwort
-- [ ] Version, Changelog, Tag: erst, wenn der Punkt darüber geklärt ist
+- [x] LICENSE mit dem richtigen Paketnamen
+- Entschieden (28.12.2026): Ein wartender Vorschlag steht nicht unter „Zu erledigen“ im Dashboard, die Liste der Vorlagen reicht.
 
 ## Bekannt (nicht in diesem Plugin)
 
