@@ -23,6 +23,8 @@ export interface MailOverride {
 	updatedBy: string | null;
 	/** Über den KI-Zugriff gespeichert, `updatedBy` ist dann das Konto des Tokens (ab 0.6.1) */
 	ki?: true;
+	/** Wer den Vorschlag der KI übernommen hat (ab 0.7.0) */
+	uebernommenVon?: string | null;
 }
 
 export interface MailOverrides {
@@ -38,7 +40,7 @@ export function asOverrides(value: unknown): MailOverrides {
 	for (const a of ["du", "sie"] as const) {
 		const o = v[a];
 		if (o && typeof o === "object" && Number.isInteger(o.version) && typeof o.manifestVersion === "string") {
-			out[a] = { version: o.version, content: o.content && typeof o.content === "object" ? o.content : null, manifestVersion: o.manifestVersion, updatedAt: String(o.updatedAt ?? ""), updatedBy: o.updatedBy ?? null, ...(o.ki === true ? { ki: true as const } : {}) };
+			out[a] = { version: o.version, content: o.content && typeof o.content === "object" ? o.content : null, manifestVersion: o.manifestVersion, updatedAt: String(o.updatedAt ?? ""), updatedBy: o.updatedBy ?? null, ...(o.ki === true ? { ki: true as const } : {}), ...(o.uebernommenVon ? { uebernommenVon: String(o.uebernommenVon) } : {}) };
 		}
 	}
 	return out;
@@ -96,6 +98,8 @@ export interface VersionEntry {
 	from?: number;
 	/** Über den KI-Zugriff angelegt (ab 0.6.1) */
 	ki?: true;
+	/** Wer den Vorschlag der KI übernommen hat (ab 0.7.0) */
+	uebernommenVon?: string | null;
 }
 
 export interface VersionStore {
@@ -122,7 +126,7 @@ export async function addVersion(store: VersionStore, entry: VersionEntry): Prom
 
 /** Kurzfassung für Listen (ohne Inhalt) */
 export function versionMeta(e: VersionEntry) {
-	return { version: e.version, action: e.action, at: e.at, by: e.by, ki: e.ki === true, changes: e.changes, from: e.from ?? null, manifestVersion: e.manifestVersion, standard: e.content === null };
+	return { version: e.version, action: e.action, at: e.at, by: e.by, ki: e.ki === true, uebernommenVon: e.uebernommenVon ?? null, changes: e.changes, from: e.from ?? null, manifestVersion: e.manifestVersion, standard: e.content === null };
 }
 
 /** Bausteine für einen neuen Entwurf: Pflichtbausteine bleiben, wie sie im Standard stehen */

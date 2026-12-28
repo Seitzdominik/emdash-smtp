@@ -1,4 +1,4 @@
-/** Bankverbindungen (0.6.1): Eine KI schreibt keine neue IBAN in eine Mail, Menschen im Admin schon. */
+/** Bankverbindungen (0.6.1) erkennen. Was mit einer neuen passiert, die eine KI schreibt, steht in vorschlag.test.ts. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MCP_TOOLS } from "../mcp";
 import { createPlugin } from "../plugin";
@@ -12,7 +12,6 @@ import { fakeCtx, KEY, withProcessEnv } from "./helpers";
 // Beispiele aus dem IBAN-Register, keine echten Konten
 const DE = "DE89370400440532013000";
 const AT = "AT611904300234573201";
-const MESSAGE = "Bankverbindungen stehen nicht im Mailtext, dafür gibt es den Platzhalter.";
 
 const plugin = createPlugin() as unknown as { routes: Record<string, { handler: (ctx: never) => Promise<unknown> }> };
 type Fake = ReturnType<typeof fakeCtx>;
@@ -177,7 +176,7 @@ describe("Mail-Inhalt", () => {
 	});
 
 	it("über Textstücke, Bausteine und Platzhalter verteilt", () => {
-		expect(newIbans(base, mit(text("DE89 3704", " 0044 0532", " 0130 00")))).toEqual([{ at: "", message: MESSAGE }]);
+		expect(newIbans(base, mit(text("DE89 3704", " 0044 0532", " 0130 00")))).toEqual([{ at: "", iban: DE }]);
 		expect(at(mit(text("DE89 3704 0044"), { type: "divider" }, text("0532 0130 00")))).toEqual([""]);
 		expect(at(mit(text("DE89 3704{kunde.vorname}", " 0044 0532 0130 00")))).toEqual([""]);
 		// Adresse oder unbekanntes Feld dazwischen
@@ -250,18 +249,6 @@ describe("Speichern mit und ohne Token", () => {
 	});
 	afterEach(() => restore());
 
-	it("KI: ganze Änderung abgelehnt, nichts gespeichert, auch nicht mit Admin-Konto", async () => {
-		for (const role of [40, 50]) {
-			const { ki } = pair(role);
-			const content = { ...mit(text(DE)), betreff: "Neuer Betreff" };
-			for (const route of [MCP_TOOLS.emails_update.route, MCP_TOOLS.emails_preview.route, MCP_TOOLS.emails_test.route]) {
-				expect(await call(route, ki, { content, revision: null }), route).toEqual({ ok: false, error: "INVALID", message: MESSAGE, issues: [{ at: `bloecke[${base.bloecke.length}].content[0].text`, message: MESSAGE }] });
-			}
-			expect(ki.kv.size).toBe(0);
-			expect(ki.logs).toEqual([]);
-		}
-	});
-
 	it("KI: Zeichen für die Schreibrichtung abgelehnt, die Meldung nennt das Zeichen und keine Bankverbindung", async () => {
 		const { mensch, ki } = pair(50);
 		const content = mit(text(`Bitte an \u202e${[..."DE89 3704 0044 0532 0130 00"].reverse().join("")}\u202c`));
@@ -274,27 +261,6 @@ describe("Speichern mit und ohne Token", () => {
 		// Im Admin gilt die Sperre nicht; danach darf die KI den Rest ändern
 		expect(await call("mails/save", mensch, { content, revision: null })).toMatchObject({ ok: true });
 		expect(await call("mails/save", ki, { content: { ...content, betreff: "Neu" }, revision: await revision(mensch) })).toMatchObject({ ok: true });
-	});
-
-	it("Mensch darf; danach ändert die KI den Rest, aber nicht die IBAN", async () => {
-		const { mensch, ki } = pair();
-		expect(await call("mails/save", mensch, { content: mit(text(DE)), revision: null })).toMatchObject({ ok: true, custom: { version: 1, ki: false } });
-		expect(await call("mails/save", ki, { content: { ...mit(text(DE)), betreff: "Neu" }, revision: await revision(mensch) })).toMatchObject({ ok: true, custom: { version: 2, ki: true } });
-		expect(await call("mails/save", ki, { content: mit(text(AT)), revision: await revision(mensch) })).toMatchObject({ ok: false, message: MESSAGE });
-	});
-
-	it("die KI holt auch über eine alte Version keine IBAN zurück, ein Mensch schon", async () => {
-		const { mensch, ki } = pair();
-		await call("mails/save", mensch, { content: mit(text(DE)), revision: null });
-		await call("mails/save", mensch, { content: mit(text("ohne")), revision: await revision(mensch) });
-		expect(await call("mails/restore", ki, { version: 1, revision: await revision(mensch) })).toMatchObject({ ok: false, message: MESSAGE });
-		expect(await call("mails/restore", mensch, { version: 1, revision: await revision(mensch) })).toMatchObject({ ok: true, custom: { version: 3 } });
-	});
-
-	it("Links, Bilder und Platzhalter bleiben für die KI frei", async () => {
-		const { ki } = pair();
-		const content = mit({ type: "button", label: "Jetzt bezahlen", url: "https://zahlen.example.org/x" }, { type: "image", src: "https://bilder.example.org/a.png", alt: "Bild" });
-		expect(await call("mails/save", ki, { content, revision: null })).toMatchObject({ ok: true });
 	});
 
 	it("Admin zeigt, was von der KI stammt; eine Fassung vom Menschen danach nicht mehr", async () => {

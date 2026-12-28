@@ -187,7 +187,7 @@ export async function sendTemplate(id: string, input: TemplateSendInput, options
 		return result;
 	} catch (error) {
 		// Zählen nur fürs Dashboard; der Fehler geht unverändert an den Aufrufer
-		await recordSend({ log }, id, false, error instanceof SmtpError ? error.kind : "unknown");
+		await recordSend({ log }, id, false, error instanceof SmtpError ? error.kind : "unknown", error instanceof SmtpError && error.temporary);
 		throw error;
 	}
 }

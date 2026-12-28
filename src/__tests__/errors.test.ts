@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { classifySmtpError, scrubAddresses, SmtpError } from "../engine/errors";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { classifySmtpError, KIND_MESSAGES, kindMessage, scrubAddresses, SmtpError } from "../engine/errors";
 
 /** Meldungen, wie worker-mailer 1.3 sie wirft (Server-Antworten typischer Anbieter). */
 const CASES: Array<[string, string]> = [
@@ -51,6 +53,41 @@ describe("classifySmtpError", () => {
 		const own = new SmtpError("config");
 		expect(classifySmtpError(own)).toBe(own);
 		expect(classifySmtpError(new Error("x".repeat(1000))).detail!.length).toBeLessThanOrEqual(300);
+	});
+});
+
+describe("vorübergehende Absagen (0.7.0)", () => {
+	it("weder „Keine Verbindung“ noch „Server und Port prüfen“, die Art bleibt connection", () => {
+		for (const raw of ["Failed to connect to SMTP server: 421 4.3.2 Service not available", "Failed to EHLO. 421 try later", "Failed to HELO. 421 try later", "Failed to start TLS: 454 4.7.0 not available", "Failed send email body: 451 4.3.0 try later"]) {
+			const e = classifySmtpError(new Error(raw));
+			expect(e, raw).toMatchObject({ kind: "connection", temporary: true });
+			expect(e.message, raw).toBe("Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.");
+			expect(kindMessage(e.kind, e.temporary)).toBe(e.message);
+		}
+	});
+
+	it("alles andere behält seinen Text", () => {
+		for (const raw of ["Failed to connect to SMTP server: 554 5.7.1 No SMTP service here", "Failed to connect to SMTP server: 4", "Socket timeout!", "Failed to login authentication: 535 5.7.8 no", "Failed send email body: 550 no"]) {
+			const e = classifySmtpError(new Error(raw));
+			expect(e.temporary, raw).toBe(false);
+			expect(e.message, raw).toBe(KIND_MESSAGES[e.kind]);
+		}
+		expect(kindMessage("auth", true)).toBe(KIND_MESSAGES.auth);
+		expect(kindMessage("vorlage:template")).toBeNull();
+	});
+
+	/** Schützt beim Update von worker-mailer: Neue oder geänderte Meldungen fallen hier auf */
+	it("jede Meldung des installierten worker-mailer mit einer 4xx-Antwort hat eine Art", () => {
+		const quelle = readFileSync(createRequire(import.meta.url).resolve("worker-mailer"), "utf8");
+		const texte = [...quelle.matchAll(/Error\((`[^`]*`|"[^"]*"(?:\+[\w$]+)?)/g)].map((m) => {
+			const antwort = "451 4.3.0 try later";
+			if (/^`Invalid \$\{/.test(m[1]!)) return `Invalid MAIL FROM: <a@example.com> ${antwort}`;
+			return m[1]!.startsWith("`") ? m[1]!.slice(1, -1).replace(/\$\{[^}]*\}/g, antwort) : m[1]!.replace(/^"([^"]*)"(\+.*)?$/, (_, t: string, wert?: string) => t + (wert ? antwort : ""));
+		});
+		expect(texte.length).toBeGreaterThanOrEqual(20);
+		const unbekannt = [...new Set(texte.filter((t) => classifySmtpError(new Error(t)).kind === "unknown"))].sort();
+		// Keine Antworten auf den Versand: falscher Aufruf, kaputte Anmelde-Abfrage, eigenes Beenden, Zurücksetzen nach der Mail
+		expect(unbekannt).toEqual(["At least one of text or html must be provided", "Failed to reset: 451 4.3.0 try later", "Invalid CRAM-MD5 challenge: 451 4.3.0 try later", "WorkerMailer is shutting down"]);
 	});
 });
 

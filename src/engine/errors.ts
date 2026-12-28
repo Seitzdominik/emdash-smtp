@@ -27,6 +27,9 @@ export type Handover = "before" | "refused" | "unclear";
 
 /** Ablehnung nach dem Übertragen des Inhalts, wie worker-mailer sie meldet: vorübergehend (4xx) oder endgültig (5xx) */
 const TEMPORARY = /^Failed send email body: 4\d\d/;
+/** Vorübergehende Absage (4xx) beim Verbinden oder nach dem Inhalt: Der Server ist erreichbar, will aber gerade nicht */
+const NOT_NOW = /^Failed (?:to connect to SMTP server|to EHLO|to HELO|to start TLS|send email body)[:.] 4\d\d/;
+const NOT_NOW_MESSAGE = "Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.";
 const FINAL = /^Failed send email body: 5\d\d/;
 
 export function handoverAfterContent(error: unknown): Handover {
@@ -40,12 +43,19 @@ export class SmtpError extends Error {
 	readonly detail: string | null;
 	/** Kann die Mail trotz Fehler angekommen sein? Setzt die Sitzung (transport.ts, ab 0.6.5) */
 	handover: Handover = "unclear";
+	/** Der Server hat nur vorübergehend abgelehnt (4xx, ab 0.7.0). Die Art bleibt `connection`, der Text ist ein anderer. */
+	temporary = false;
 	constructor(kind: SmtpErrorKind, detail: string | null = null, message: string = KIND_MESSAGES[kind]) {
 		super(message);
 		this.name = "SmtpError";
 		this.kind = kind;
 		this.detail = detail;
 	}
+}
+
+/** Meldung zu einer gespeicherten Fehlerart (Übersicht); null = unbekannte Art */
+export function kindMessage(kind: string, temporary = false): string | null {
+	return temporary && kind === "connection" ? NOT_NOW_MESSAGE : (KIND_MESSAGES[kind as SmtpErrorKind] ?? null);
 }
 
 const MAX_DETAIL = 300;
@@ -93,7 +103,7 @@ export function classifySmtpError(error: unknown): SmtpError {
 	if (SENDER.test(raw)) return new SmtpError("sender", detail);
 	if (AUTH.test(raw)) return new SmtpError("auth", detail);
 	if (RECIPIENT.test(raw)) return new SmtpError("recipient", detail);
-	if (TEMPORARY.test(raw)) return new SmtpError("connection", detail, "Der Mailserver nimmt die Mail gerade nicht an. Bitte später noch einmal versuchen.");
+	if (NOT_NOW.test(raw)) return Object.assign(new SmtpError("connection", detail, NOT_NOW_MESSAGE), { temporary: true });
 	if (MESSAGE.test(raw)) return new SmtpError("message", detail);
 	if (CONNECTION.test(raw)) return new SmtpError("connection", detail);
 	return new SmtpError("unknown", detail);

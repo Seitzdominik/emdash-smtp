@@ -35,19 +35,19 @@ const SCHEDULED_MAX = 50;
 
 export const MCP_TOOLS = {
 	emails_list: {
-		description: "Alle Mails mit Plugin, Titel, Empfänger und Status je Anrede (Standard, angepasst mit Version, veraltet, Fehler).",
+		description: "Alle Mails mit Plugin, Titel, Empfänger und Status je Anrede (Standard, angepasst mit Version, veraltet, Fehler; vorschlag: eine Fassung wartet auf einen Menschen).",
 		route: "mails/list",
 		input: z.object({}),
 	},
 	emails_get: {
 		description:
-			"Eine Mail zum Bearbeiten: aktueller Inhalt (content), Standardtext, Platzhalter mit Beispielen ({kunde.vorname}, {undt.*}, {seite.*}), Pflichtbausteine (bausteine), Versionen und revision für emails_update. aufbau beschreibt jeden Baustein (Text, Liste, Bild, Button, Hinweis, Schritte, Video, Trennlinie) mit Feldern, Pflichtangaben und Beispiel.",
+			"Eine Mail zum Bearbeiten: aktueller Inhalt (content), Standardtext, Platzhalter mit Beispielen ({kunde.vorname}, {undt.*}, {seite.*}), Pflichtbausteine (bausteine), Versionen und revision für emails_update. aufbau beschreibt jeden Baustein (Text, Liste, Bild, Button, Hinweis, Schritte, Video, Trennlinie) mit Feldern, Pflichtangaben und Beispiel. vorschlag ist eine gespeicherte Fassung, die noch nicht gilt, weil ein Mensch sie erst übernehmen muss (neu nennt die Gründe); zum Verbessern ihren content nehmen und mit emails_update speichern.",
 		route: "mails/get",
 		input: z.object({ id, anrede }),
 	},
 	emails_update: {
 		description:
-			"Eigene Fassung speichern (neue Version). Vorher mit emails_preview prüfen. Pflichtbausteine ({type:'required', id}, id = name aus bausteine) müssen genau einmal enthalten bleiben, sonst sind Bausteine und Reihenfolge frei; nur Platzhalter aus emails_get. Bilder: https-Adresse oder der Pfad aus der Medienbibliothek (/_emdash/api/media/file/…), ohne Platzhalter. Aussehen, Schrift, Farben und Fußzeile kommen aus der Vorlage und lassen sich nicht ändern. Links: Einmal-Links (secret in emails_get) nur als ganze Button-/Link-Adresse, nie im Text; andere Platzhalter in Links nur hinter {seite.url}/. EmDash-Mails (emdash.*) darf nur ein Admin ändern (sonst 403). Bei Konflikt (CONFLICT) emails_get erneut lesen.",
+			"Eigene Fassung speichern (neue Version). Vorher mit emails_preview prüfen. Enthält die Mail neue fremde Links oder Bilder, E-Mail-Adressen, Telefonnummern oder Kontodaten, wird die ganze Fassung nur ein Vorschlag (gespeichertAls: vorschlag, gilt: false, Gründe in wartet): Sie gilt erst, wenn ein Mensch sie im Admin übernimmt, ein neuer Vorschlag ersetzt den alten. Adressen der eigenen Website, Bilder aus der Medienbibliothek und Kontaktdaten aus den Firmendaten gelten sofort. Pflichtbausteine ({type:'required', id}, id = name aus bausteine) müssen genau einmal enthalten bleiben, sonst sind Bausteine und Reihenfolge frei; nur Platzhalter aus emails_get. Bilder: https-Adresse oder der Pfad aus der Medienbibliothek (/_emdash/api/media/file/…), ohne Platzhalter. Aussehen, Schrift, Farben und Fußzeile kommen aus der Vorlage und lassen sich nicht ändern. Links: Einmal-Links (secret in emails_get) nur als ganze Button-/Link-Adresse, nie im Text; andere Platzhalter in Links nur hinter {seite.url}/. EmDash-Mails (emdash.*) darf nur ein Admin ändern (sonst 403). Bei Konflikt (CONFLICT) emails_get erneut lesen.",
 		route: "mails/save",
 		input: z.object({ id, anrede, content, revision }),
 		destructive: false,
@@ -64,19 +64,19 @@ export const MCP_TOOLS = {
 		input: z.object({ id, anrede, version: z.number().int().positive() }),
 	},
 	emails_restore: {
-		description: "Frühere Version wiederherstellen (als neue Version).",
+		description: "Frühere Version wiederherstellen (als neue Version). Enthält sie Fremdes, das gerade nicht in der Mail steht, wird daraus wie bei emails_update nur ein Vorschlag.",
 		route: "mails/restore",
 		input: z.object({ id, anrede, version: z.number().int().positive(), revision }),
 		destructive: false,
 	},
 	emails_preview: {
 		description:
-			"Vorschau mit Beispieldaten: Betreff, Vorschautext und Textfassung (ohne HTML). Mit content wird ein Entwurf geprüft, ohne die gespeicherte Fassung. Fehler kommen als issues mit Pfad.",
+			"Vorschau mit Beispieldaten: Betreff, Vorschautext und Textfassung (ohne HTML). Mit content wird ein Entwurf geprüft, ohne die gespeicherte Fassung; wartet nennt, was beim Speichern erst ein Mensch übernehmen müsste. Fehler kommen als issues mit Pfad.",
 		route: "mcp/preview",
 		input: z.object({ id, anrede, content: content.optional() }),
 	},
 	emails_test: {
-		description: "Testmail mit Beispieldaten an die eigene Adresse des angemeldeten Kontos (andere Adressen sind nicht möglich, höchstens 10 pro Stunde).",
+		description: "Testmail mit Beispieldaten an die eigene Adresse des angemeldeten Kontos (andere Adressen sind nicht möglich, höchstens 10 pro Stunde). Entwürfe mit etwas, das auf einen Menschen wartet, werden nicht verschickt.",
 		route: "mails/test",
 		input: z.object({ id, anrede, content: content.optional() }),
 		destructive: false,

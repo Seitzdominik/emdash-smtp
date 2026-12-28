@@ -138,11 +138,11 @@ describe("Bilder aus der Medienbibliothek", () => {
 	it("Speichern ergänzt die Adresse der Website, auch beim Vorschaubild eines Videos; die Eingabe bleibt unverändert", async () => {
 		const { ctx } = fakeCtx({ role: 40, token: true });
 		const mail = await tool<Mail>("emails_get", ctx, { id: ORDER.id, anrede: "du" });
-		const video: Block = { type: "video", url: "https://example.org/v", thumbnail: PATH, title: "Video" };
-		const content = { ...mail.content, bloecke: [image(PATH), video, image("https://cdn.example.com/a.png"), ...mail.content.bloecke] };
+		const video: Block = { type: "video", url: "https://example.com/v", thumbnail: PATH, title: "Video" };
+		const content = { ...mail.content, bloecke: [image(PATH), video, image("https://example.com/a.png"), ...mail.content.bloecke] };
 		const before = JSON.stringify(content);
 		const saved = await tool<Mail>("emails_update", ctx, { id: ORDER.id, anrede: "du", content, revision: mail.revision });
-		expect(saved.content.bloecke.slice(0, 3)).toEqual([image(`https://example.com${PATH}`), { ...video, thumbnail: `https://example.com${PATH}` }, image("https://cdn.example.com/a.png")]);
+		expect(saved.content.bloecke.slice(0, 3)).toEqual([image(`https://example.com${PATH}`), { ...video, thumbnail: `https://example.com${PATH}` }, image("https://example.com/a.png")]);
 		expect(saved.content.bloecke.slice(3)).toEqual(mail.content.bloecke);
 		expect(JSON.stringify(content)).toBe(before);
 	});

@@ -1,6 +1,6 @@
 /**
- * Bankverbindungen (ab 0.6.1) und Zeichen für die Schreibrichtung (ab 0.6.5) in Mail-Inhalten finden. Eine KI darf Texte
- * frei ändern, aber beides nicht neu hineinschreiben.
+ * Bankverbindungen (ab 0.6.1) und Zeichen für die Schreibrichtung (ab 0.6.5) in Mail-Inhalten finden. Schreibt eine KI eine
+ * neue Bankverbindung, wartet die Mail auf einen Menschen (ab 0.7.0); die Zeichen darf sie nicht hineinschreiben.
  *
  * Gesucht wird in allen Texten zusammen und in jedem Feld einzeln, damit auch verteilte Textstücke eine IBAN nicht
  * verstecken. Was als Bankverbindung zählt, steht in iban.ts.
@@ -51,12 +51,10 @@ export function ibansOf(content: unknown): Map<string, string> {
 	return found;
 }
 
-export const BANK_MESSAGE = "Bankverbindungen stehen nicht im Mailtext, dafür gibt es den Platzhalter.";
-
 /** IBANs, die `after` neu enthält. Was schon in `before` stand, zählt nicht. */
-export function newIbans(before: MailContent, after: MailContent): { at: string; message: string }[] {
+export function newIbans(before: MailContent, after: MailContent): { at: string; iban: string }[] {
 	const known = ibansOf(before);
-	return [...ibansOf(after)].filter(([iban]) => !known.has(iban)).map(([, at]) => ({ at, message: BANK_MESSAGE }));
+	return [...ibansOf(after)].filter(([iban]) => !known.has(iban)).map(([iban, at]) => ({ at, iban }));
 }
 
 /**

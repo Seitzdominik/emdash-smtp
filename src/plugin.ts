@@ -15,7 +15,7 @@ import type { PluginContext, ResolvedPlugin } from "emdash";
 import { audit, recent, savedMessage } from "./engine/audit";
 import { encryptionKeyStatus } from "emdash-secrets";
 import { adminView, buildStored, passwordOnOldKey, resolveConfig, secretsView } from "./engine/config";
-import { classifySmtpError, KIND_MESSAGES, SmtpError } from "./engine/errors";
+import { classifySmtpError, KIND_MESSAGES, kindMessage, SmtpError } from "./engine/errors";
 import { MICROSOFT_365_NOTE, PRESETS } from "./engine/presets";
 import { TEST_LIMIT_PER_HOUR, TEST_RATE_KEY, takeSlot, testMail } from "./engine/testmail";
 import { createSession, HOOK_TIMEOUT_MS } from "./engine/transport";
@@ -32,7 +32,7 @@ import { editorOnly, optoutChange, optoutState, productMailApprove, productMailP
 import { runQueue, type RunDeps } from "./queue/run";
 import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
-import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest } from "./mails";
+import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest, proposalAccept, proposalDiscard, proposalPreview } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
 import { asTemplateSettings, getManifest, getTrigger, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, registerTriggers, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
@@ -195,7 +195,7 @@ function statsView(stats: StatsSummary) {
 	return {
 		...stats,
 		topMails: stats.topMails.map((m) => ({ ...m, titel: statsTitle(m.mailId) })),
-		lastError: stats.lastError && { ...stats.lastError, titel: statsTitle(stats.lastError.mailId), message: KIND_MESSAGES[stats.lastError.kind as keyof typeof KIND_MESSAGES] ?? null },
+		lastError: stats.lastError && { ...stats.lastError, titel: statsTitle(stats.lastError.mailId), message: kindMessage(stats.lastError.kind, stats.lastError.temporary) },
 	};
 }
 
@@ -325,7 +325,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 						await session.send({ to: message.to, cc: message.cc, replyTo: message.replyTo, subject: message.subject, text: message.text, html: message.html });
 						await recordSend({ store: ctx.storage.stats, log: ctx.log }, statsId, true);
 					} catch (error) {
-						await recordSend({ store: ctx.storage.stats, log: ctx.log }, statsId, false, error instanceof SmtpError ? error.kind : "unknown");
+						await recordSend({ store: ctx.storage.stats, log: ctx.log }, statsId, false, error instanceof SmtpError ? error.kind : "unknown", error instanceof SmtpError && error.temporary);
 						throw error;
 					} finally {
 						await session.close();
@@ -343,6 +343,10 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 			"mails/reset": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailReset) },
 			"mails/version": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailVersion) },
 			"mails/restore": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailRestore) },
+			// Vorschlag der KI (ab 0.7.0): kein Werkzeug, also nie mit einem Token
+			"mails/proposal-preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(proposalPreview) },
+			"mails/proposal-accept": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(proposalAccept) },
+			"mails/proposal-discard": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(proposalDiscard) },
 			"mails/preview": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailPreview) },
 			"mails/test": { permission: PERMISSION_EDITOR, methods: ["POST"], handler: editorRoute(mailTest) },
 			// Produktfeld „E-Mails“ (Widget im Produkt-Editor)
@@ -445,7 +449,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 					} catch (error) {
 						const e = classifySmtpError(error);
 						await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${id} fehlgeschlagen: ${e.message}`, source: resolved.source, kind: e.kind, ms: Date.now() - t0 });
-						return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail };
+						return { ok: false, error: "SEND_FAILED", kind: e.kind, temporary: e.temporary, message: e.message, detail: e.detail };
 					} finally {
 						await session.close();
 					}
@@ -514,7 +518,7 @@ export function createPlugin(options: PluginOptions = {}): ResolvedPlugin {
 						const e = classifySmtpError(error);
 						const totalMs = Date.now() - t0;
 						await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail fehlgeschlagen: ${e.message}`, source: resolved.source, kind: e.kind, ms: totalMs });
-						return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail, source: resolved.source, totalMs };
+						return { ok: false, error: "SEND_FAILED", kind: e.kind, temporary: e.temporary, message: e.message, detail: e.detail, source: resolved.source, totalMs };
 					} finally {
 						await session.close();
 					}

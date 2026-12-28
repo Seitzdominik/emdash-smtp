@@ -34,13 +34,15 @@ import {
 	type VersionStore,
 } from "./templates/custom";
 import { asTemplateSettings, getManifest, KV_TEMPLATE_SETTINGS, listManifests, rejectedManifests } from "./templates/registry";
-import { newDirectionMarks, newIbans } from "./templates/iban-mail";
-import { LAYOUT_VERSION } from "./templates/render";
+import { eigenesBild, neuesFremde, type Fremd } from "./templates/fremd";
+import { newDirectionMarks } from "./templates/iban-mail";
+import { escapeHtml, LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import { SYSTEM_PLUGIN } from "./templates/system";
 import { EDITOR_BLOCK_TYPES, type Anrede, type MailContent, type MailManifest, type MailVariable } from "./templates/types";
 import { bausteinAufbau } from "./templates/aufbau";
 import { completeMedia, validateContent, type Issue } from "./templates/validate";
+import { offenerVorschlag, offeneVorschlaege, vorschlagLoeschen, vorschlagSpeichern, zaehlen } from "./vorschlag";
 
 export function versionStore(ctx: PluginContext): VersionStore {
 	return (ctx.storage as unknown as { versions: VersionStore }).versions;
@@ -77,6 +79,11 @@ function assertCanEdit(ctx: RouteContext, manifest: MailManifest) {
 const CONFLICT = { ok: false, error: "CONFLICT", message: "Jemand hat diese Mail inzwischen geändert. Bitte neu laden; deine Änderungen bleiben bis dahin im Editor." } as const;
 const UNKNOWN = { ok: false, error: "NOT_FOUND", message: "Diese Mail ist nicht registriert." } as const;
 
+/** Inhalt, der gerade rausgeht: die eigene Fassung, wenn sie zur Vorlage passt, sonst der Standardtext (wie beim Versand) */
+function geltend(manifest: MailManifest, o: MailOverride | undefined, anrede: Anrede, undtKeys: string[] | null): MailContent {
+	return o?.content && !validateContent(o.content, manifest, { undtKeys }).length ? o.content : standardContent(manifest, anrede);
+}
+
 function statusOf(manifest: MailManifest, o: MailOverride | undefined, undtKeys: string[] | null) {
 	const custom = Boolean(o?.content);
 	const problem = o?.content ? validateContent(o.content, manifest, { undtKeys })[0] ?? null : null;
@@ -98,10 +105,13 @@ function statusOf(manifest: MailManifest, o: MailOverride | undefined, undtKeys:
 export async function mailsList(ctx: RouteContext) {
 	const brand = await brandFor(ctx);
 	const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));
+	const wartet = await offeneVorschlaege(ctx);
 	const mails = [];
 	for (const m of listManifests()) {
 		if (m.id === SAMPLE_ID) continue;
 		const { overrides } = await loadOverrides(ctx, m.id);
+		/** `vorschlag`: Eine KI-Fassung wartet auf einen Menschen (ab 0.7.0) */
+		const status = (a: Anrede) => ({ ...statusOf(m, overrides[a], brand.undtKeys), vorschlag: wartet(m.id, a, overrides[a]?.content ?? standardContent(m, a)) });
 		mails.push({
 			id: m.id,
 			plugin: m.plugin,
@@ -113,7 +123,7 @@ export async function mailsList(ctx: RouteContext) {
 			empfaenger: m.empfaenger,
 			version: m.version,
 			formen: m.standard.sie ? (["du", "sie"] as Anrede[]) : (["du"] as Anrede[]),
-			status: { du: statusOf(m, overrides.du, brand.undtKeys), sie: m.standard.sie ? statusOf(m, overrides.sie, brand.undtKeys) : null },
+			status: { du: status("du"), sie: m.standard.sie ? status("sie") : null },
 		});
 	}
 	return { ok: true as const, isAdmin: isAdmin(ctx), layoutVersion: LAYOUT_VERSION, anrede: settings.anrede, mails, rejected: isAdmin(ctx) ? rejectedManifests() : [] };
@@ -135,6 +145,7 @@ export async function mailGet(ctx: RouteContext, idValue: unknown, anredeValue: 
 	const custom = customContent(overrides, anrede);
 	const standard = standardContent(manifest, anrede);
 	const other: Anrede = anrede === "du" ? "sie" : "du";
+	const offen = await offenerVorschlag(ctx, manifest.id, anrede, custom?.content ?? standard);
 	return {
 		ok: true as const,
 		isAdmin: isAdmin(ctx),
@@ -154,8 +165,21 @@ export async function mailGet(ctx: RouteContext, idValue: unknown, anredeValue: 
 		aufbau: bausteinAufbau(),
 		content: custom?.content ?? standard,
 		standard,
-		custom: custom ? { version: custom.version, updatedAt: custom.updatedAt, updatedBy: custom.updatedBy, ki: custom.ki === true, manifestVersion: custom.manifestVersion } : null,
+		custom: custom ? { version: custom.version, updatedAt: custom.updatedAt, updatedBy: custom.updatedBy, ki: custom.ki === true, uebernommenVon: custom.uebernommenVon ?? null, manifestVersion: custom.manifestVersion } : null,
+		/** Fassung der KI, die auf einen Menschen wartet (ab 0.7.0). `neu` immer gegen die Fassung, die gerade gilt. */
+		vorschlag: offen && {
+			kennung: offen.vorschlag.kennung,
+			at: offen.vorschlag.at,
+			by: offen.vorschlag.by,
+			from: offen.vorschlag.from ?? null,
+			neu: neuesFremde(geltend(manifest, overrides[anrede], anrede, brand.undtKeys), offen.vorschlag.content, manifest, brand),
+			/** Die Mail wurde nach dem Vorschlag geändert */
+			veraltet: offen.vorschlag.basis !== (overrides[anrede]?.version ?? 0),
+			content: offen.vorschlag.content,
+		},
 		status: statusOf(manifest, overrides[anrede], brand.undtKeys),
+		/** In der anderen Anrede wartet ein Vorschlag der KI (ab 0.7.0) */
+		otherVorschlag: manifest.standard.sie ? Boolean(await offenerVorschlag(ctx, manifest.id, other, customContent(overrides, other)?.content ?? standardContent(manifest, other))) : false,
 		otherCustom: manifest.standard.sie ? Boolean(customContent(overrides, other)) : false,
 		revision,
 		versions: versions.map(versionMeta),
@@ -172,34 +196,58 @@ interface WriteInput {
 	version?: unknown;
 }
 
-/** Eine KI darf keine neue Bankverbindung (ab 0.6.1) und keine Zeichen für die Schreibrichtung (ab 0.6.5) in eine Mail schreiben. Im Admin gilt das nicht. */
-function kiProblem(ctx: RouteContext, before: MailContent, after: MailContent) {
-	const issues = isTokenCall(ctx) ? [...newDirectionMarks(before, after), ...newIbans(before, after)] : [];
+/** Zeichen für die Schreibrichtung darf eine KI nicht in eine Mail schreiben (ab 0.6.5). Im Admin gilt das nicht. */
+function kiProblem(before: MailContent, after: MailContent) {
+	const issues = newDirectionMarks(before, after);
 	return issues.length ? ({ ok: false, error: "INVALID", message: issues[0]!.message, issues } as const) : null;
 }
 
-/** Neue Fassung schreiben (Speichern, Zurücksetzen, Wiederherstellen), mit Version und Protokoll */
-async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: Anrede, revisionInput: unknown, next: MailContent | null, action: VersionAction, from?: number) {
+const WARTET = "Neue fremde Links, Bilder, E-Mail-Adressen, Telefonnummern und Kontodaten übernimmt ein Mensch im Admin.";
+
+const mailName = (manifest: MailManifest, anrede: Anrede) => `Mail „${manifest.titel} (${anrede === "sie" ? "Sie" : "Du"})“`;
+
+/** Übernommener Vorschlag: Die Fassung stammt vom Konto des Tokens, übernommen hat sie der Mensch am Browser */
+interface Uebernahme {
+	von: string | null;
+}
+
+/** Neue Fassung schreiben (Speichern, Zurücksetzen, Wiederherstellen, Übernehmen), mit Version und Protokoll */
+async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: Anrede, revisionInput: unknown, next: MailContent | null, action: VersionAction, from?: number, uebernahme?: Uebernahme) {
 	const { overrides, revision } = await loadOverrides(ctx, manifest.id);
 	if ((revisionInput ?? null) !== revision) return CONFLICT;
 	const previous = overrides[anrede];
 	const before = previous?.content ?? standardContent(manifest, anrede);
 	const after = next ?? standardContent(manifest, anrede);
-	const problem = next && kiProblem(ctx, before, next);
-	if (problem) return problem;
-	const ki = isTokenCall(ctx) ? { ki: true as const } : {};
+	if (next && isTokenCall(ctx)) {
+		const problem = kiProblem(before, next);
+		if (problem) return problem;
+		const brand = await brandFor(ctx);
+		const neu = neuesFremde(geltend(manifest, previous, anrede, brand.undtKeys), next, manifest, brand);
+		if (neu.length) {
+			const gespeichert = await vorschlagSpeichern(ctx, manifest.id, anrede, { content: next, basis: previous?.version ?? 0, by: by(ctx), ...(from ? { from } : {}) });
+			if (gespeichert) await audit(logStore(ctx), { action: "mail_proposed", by: by(ctx), message: `KI: Vorschlag für ${mailName(manifest, anrede)}: ${zaehlen(neu)}` });
+			const state = await mailGet(ctx, manifest.id, anrede);
+			return { ...(state as MailEditorState), gespeichertAls: "vorschlag" as const, gilt: false as const, message: `Nur als Vorschlag gespeichert, gilt noch nicht: ${zaehlen(neu)}. ${WARTET} Bis dahin geht die bisherige Mail raus.`, wartet: neu };
+		}
+	}
+	const ki = isTokenCall(ctx) || uebernahme ? { ki: true as const } : {};
+	const person = uebernahme ? { uebernommenVon: by(ctx) } : {};
+	const autor = uebernahme ? uebernahme.von : by(ctx);
 	const changes = action === "reset" ? ["auf Standard zurückgesetzt"] : action === "restored" ? [`Version ${from} wiederhergestellt`, ...describeChanges(before, after)] : describeChanges(before, after);
 	if (action === "saved" && !changes.length && previous?.content) return { ok: false, error: "UNCHANGED", message: "Keine Änderung zum Speichern." } as const;
 	const version = (previous?.version ?? 0) + 1;
 	const at = new Date().toISOString();
-	const override: MailOverride = { version, content: next, manifestVersion: manifest.version, updatedAt: at, updatedBy: by(ctx), ...ki };
+	const override: MailOverride = { version, content: next, manifestVersion: manifest.version, updatedAt: at, updatedBy: autor, ...ki, ...person };
 	const write = await ctx.kv.compareAndSet(kvMailKey(manifest.id), revision, { ...overrides, [anrede]: override });
 	if (!write.applied) return CONFLICT;
-	const entry: VersionEntry = { templateId: manifest.id, anrede, key: `${manifest.id}:${anrede}`, version, action, content: next, manifestVersion: manifest.version, at, by: by(ctx), changes, ...(from ? { from } : {}), ...ki };
+	const entry: VersionEntry = { templateId: manifest.id, anrede, key: `${manifest.id}:${anrede}`, version, action, content: next, manifestVersion: manifest.version, at, by: autor, changes, ...(from ? { from } : {}), ...ki, ...person };
 	await addVersion(versionStore(ctx), entry);
-	const label = `${manifest.titel} (${anrede === "sie" ? "Sie" : "Du"})`;
-	const message = action === "reset" ? `Mail „${label}“ auf Standard zurückgesetzt` : action === "restored" ? `Mail „${label}“: Version ${from} wiederhergestellt` : `Mail „${label}“ geändert: ${changes.join(", ")}`;
-	await audit(logStore(ctx), { action: action === "saved" ? "mail_saved" : action === "reset" ? "mail_reset" : "mail_restored", by: by(ctx), message: ki.ki ? `KI: ${message}` : message });
+	const name = mailName(manifest, anrede);
+	if (uebernahme) await audit(logStore(ctx), { action: "mail_proposal_accepted", by: by(ctx), message: `Vorschlag der KI für ${name} übernommen: ${changes.join(", ")}` });
+	else {
+		const message = action === "reset" ? `${name} auf Standard zurückgesetzt` : action === "restored" ? `${name}: Version ${from} wiederhergestellt` : `${name} geändert: ${changes.join(", ")}`;
+		await audit(logStore(ctx), { action: action === "saved" ? "mail_saved" : action === "reset" ? "mail_reset" : "mail_restored", by: by(ctx), message: ki.ki ? `KI: ${message}` : message });
+	}
 	return mailGet(ctx, manifest.id, anrede);
 }
 
@@ -256,6 +304,68 @@ export async function mailRestore(ctx: RouteContext, input: WriteInput) {
 	return writeVersion(ctx, manifest, anrede, input.revision, entry.content ? cloneContent(entry.content) : null, entry.content ? "restored" : "reset", n);
 }
 
+// ------------------------------------------------------------------ Vorschlag der KI (ab 0.7.0)
+
+const VORSCHLAG_WEG = { ok: false, error: "CONFLICT", message: "Der Vorschlag oder die Mail hat sich inzwischen geändert. Hier steht jetzt der aktuelle Stand." } as const;
+
+/** Mail und Vorschlag mit genau der angezeigten Kennung; wirft 403 für Tokens und fehlende Rechte */
+async function angezeigterVorschlag(ctx: RouteContext, input: ProposalInput) {
+	if (isTokenCall(ctx)) throw routeError("TOKEN_NOT_ALLOWED", "Das geht nur im Admin nach der Anmeldung, nicht mit einem Token.", 403);
+	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
+	if (!manifest || manifest.id === SAMPLE_ID) return UNKNOWN;
+	assertCanEdit(ctx, manifest);
+	const anrede = anredeOf(input.anrede, manifest);
+	const { overrides } = await loadOverrides(ctx, manifest.id);
+	const offen = await offenerVorschlag(ctx, manifest.id, anrede, overrides[anrede]?.content ?? standardContent(manifest, anrede));
+	if (!offen || offen.vorschlag.kennung !== input.kennung) return VORSCHLAG_WEG;
+	return { ok: true as const, manifest, anrede, overrides, ...offen };
+}
+
+interface ProposalInput extends WriteInput {
+	kennung?: unknown;
+}
+
+/** Vorschlag als neue Version übernehmen: genau den angezeigten, und nur, wenn die Mail noch die angezeigte ist */
+export async function proposalAccept(ctx: RouteContext, input: ProposalInput) {
+	const v = await angezeigterVorschlag(ctx, input);
+	if (!v.ok) return v;
+	const brand = await brandFor(ctx);
+	const issues = validateContent(v.vorschlag.content, v.manifest, { undtKeys: brand.undtKeys });
+	if (issues.length) return { ok: false, error: "INVALID", message: `Der Vorschlag passt nicht mehr zur aktuellen Vorlage: ${issues[0]!.message}` } as const;
+	const r = await writeVersion(ctx, v.manifest, v.anrede, input.revision, v.vorschlag.content, v.vorschlag.from ? "restored" : "saved", v.vorschlag.from, { von: v.vorschlag.by });
+	// writeVersion hat den Vorschlag über mailGet schon aufgeräumt, weil er jetzt der geltenden Fassung gleicht
+	return r.ok || r.error !== "CONFLICT" ? r : VORSCHLAG_WEG;
+}
+
+export async function proposalDiscard(ctx: RouteContext, input: ProposalInput) {
+	const v = await angezeigterVorschlag(ctx, input);
+	if (!v.ok) return v;
+	if (!(await vorschlagLoeschen(ctx, v.manifest.id, v.anrede, v.revision))) return VORSCHLAG_WEG;
+	await audit(logStore(ctx), { action: "mail_proposal_discarded", by: by(ctx), message: `Vorschlag der KI für ${mailName(v.manifest, v.anrede)} verworfen` });
+	return mailGet(ctx, v.manifest.id, v.anrede);
+}
+
+/** Fremde Bilder durch einen Kasten mit der Adresse ersetzen und dem Browser nur Bilder der eigenen Website erlauben */
+export function ohneFremdeBilder(html: string, brand: Pick<MailBrand, "origin" | "logo" | "logoDark">): string {
+	const logos = [brand.logo?.url, brand.logoDark?.url].filter((u): u is string => Boolean(u) && !/[\s;,]/.test(u!));
+	const quellen = ["data:", brand.origin, ...logos].filter(Boolean).join(" ");
+	return html
+		.replace(/<img [^>]*?src="([^"]*)"[^>]*>/g, (img, src: string) => {
+			const url = src.replace(/&(amp|lt|gt|quot|#39);/g, (_, z: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[z] as string);
+			if (url.startsWith("data:") || logos.includes(url) || eigenesBild(url, brand.origin)) return img;
+			return `<span style="display:block;padding:16px;border:1px dashed #8a8a8a;border-radius:8px;font-size:13px;line-height:1.45;word-break:break-all">Fremdes Bild, in der Vorschau nicht geladen:<br>${escapeHtml(url)}</span>`;
+		})
+		.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${escapeHtml(quellen)}; font-src ${brand.origin ?? "data:"}; style-src 'unsafe-inline'">`);
+}
+
+/** Vorschau des Vorschlags. Fremde Bilder lädt sie nicht. */
+export async function proposalPreview(ctx: RouteContext, input: ProposalInput) {
+	const v = await angezeigterVorschlag(ctx, input);
+	if (!v.ok) return v;
+	const r = await mailPreview(ctx, { id: v.manifest.id, anrede: v.anrede, content: v.vorschlag.content });
+	return r.ok ? { ...r, html: ohneFremdeBilder(r.html, await brandFor(ctx)) } : r;
+}
+
 /** Vorschau eines Entwurfs (oder der gespeicherten Fassung) mit Beispieldaten */
 export async function mailPreview(ctx: RouteContext, input: WriteInput) {
 	const manifest = typeof input.id === "string" ? getManifest(input.id) : null;
@@ -263,17 +373,22 @@ export async function mailPreview(ctx: RouteContext, input: WriteInput) {
 	const anrede = anredeOf(input.anrede, manifest);
 	const [brand, { overrides }] = await Promise.all([brandFor(ctx), loadOverrides(ctx, manifest.id)]);
 	let draft: MailContent | undefined;
+	let wartet: { wartet?: Fremd[]; hinweis?: string } = {};
 	if (input.content !== undefined) {
 		const { content, issues } = checkInput(input.content, manifest, brand);
 		draft = content;
 		if (issues.length) return { ok: false, error: "INVALID", message: "Die Vorschau zeigt die Mail, sobald die markierten Stellen stimmen.", issues } as const;
-		const problem = kiProblem(ctx, overrides[anrede]?.content ?? standardContent(manifest, anrede), content);
-		if (problem) return problem;
+		if (isTokenCall(ctx)) {
+			const problem = kiProblem(overrides[anrede]?.content ?? standardContent(manifest, anrede), content);
+			if (problem) return problem;
+			const neu = neuesFremde(geltend(manifest, overrides[anrede], anrede, brand.undtKeys), content, manifest, brand);
+			wartet = { wartet: neu, ...(neu.length ? { hinweis: `Beim Speichern wird daraus nur ein Vorschlag: ${zaehlen(neu)}. ${WARTET}` } : {}) };
+		}
 	}
 	try {
 		const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));
 		const r = await previewTemplate(manifest.id, { manifest, brand, settings, anrede, overrides, draft, log: ctx.log });
-		return { ok: true as const, subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, bytes: new TextEncoder().encode(r.html).length, templateVersion: r.templateVersion, layoutVersion: r.layoutVersion, anrede: r.anrede };
+		return { ok: true as const, subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, bytes: new TextEncoder().encode(r.html).length, templateVersion: r.templateVersion, layoutVersion: r.layoutVersion, anrede: r.anrede, ...wartet };
 	} catch (error) {
 		const e = classifySmtpError(error);
 		return { ok: false, error: "PREVIEW_FAILED", message: e.detail ? `${e.message} (${e.detail})` : e.message } as const;
@@ -288,6 +403,7 @@ export async function mailTest(ctx: RouteContext, input: WriteInput) {
 	if (!to) return { ok: false, error: "INVALID", message: "Dein Konto hat keine E-Mail-Adresse." } as const;
 	const preview = await mailPreview(ctx, input);
 	if (!preview.ok) return preview;
+	if (preview.wartet?.length) return { ok: false, error: "WAITS", message: `Keine Testmail: Der Entwurf enthält Neues, das auf einen Menschen wartet (${zaehlen(preview.wartet)}). ${WARTET} Mit emails_update wird daraus ein Vorschlag.`, wartet: preview.wartet } as const;
 	if (!(await takeTestSlot(ctx))) return RATE_LIMITED;
 	const active = await activeConfig(ctx);
 	if (!active.config) return { ok: false, error: "SEND_FAILED", kind: "config", message: active.message } as const;
@@ -302,7 +418,7 @@ export async function mailTest(ctx: RouteContext, input: WriteInput) {
 	} catch (error) {
 		const e = classifySmtpError(error);
 		await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${label} fehlgeschlagen: ${e.message}`, source: active.source, kind: e.kind, ms: Date.now() - t0 });
-		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, ...serverDetail(ctx, e) } as const;
+		return { ok: false, error: "SEND_FAILED", kind: e.kind, temporary: e.temporary, message: e.message, ...serverDetail(ctx, e) } as const;
 	} finally {
 		await session.close();
 	}
@@ -387,7 +503,7 @@ export async function productTest(ctx: RouteContext, input: ProductInput) {
 	} catch (error) {
 		const e = classifySmtpError(error);
 		await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${label} fehlgeschlagen: ${e.message}`, source: active.source, kind: e.kind, ms: Date.now() - t0 });
-		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, ...serverDetail(ctx, e) } as const;
+		return { ok: false, error: "SEND_FAILED", kind: e.kind, temporary: e.temporary, message: e.message, ...serverDetail(ctx, e) } as const;
 	} finally {
 		await session.close();
 	}

@@ -55,7 +55,7 @@ export interface RunResult {
 	ohneZugang?: boolean;
 }
 
-type Outcome = { status: QueueStatus; art?: "info" | "werbung"; note?: string; error?: string; retry?: boolean; templateVersion?: string; layoutVersion?: string };
+type Outcome = { status: QueueStatus; art?: "info" | "werbung"; note?: string; error?: string; /** nur vorübergehend abgelehnt (4xx) */ temporary?: boolean; retry?: boolean; templateVersion?: string; layoutVersion?: string };
 
 export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?: number } = {}): Promise<RunResult> {
 	const now = deps.now ?? (() => new Date());
@@ -112,7 +112,7 @@ export async function runQueue(deps: RunDeps, opts: { limit?: number; budgetMs?:
 						if (deps.stats) await recordSend({ store: deps.stats, log: deps.log }, statsIdOf(entry), true);
 					} else if (status === "fehlgeschlagen") {
 						result.fehlgeschlagen++;
-						if (deps.stats) await recordSend({ store: deps.stats, log: deps.log }, statsIdOf(entry), false, out.error ?? null);
+						if (deps.stats) await recordSend({ store: deps.stats, log: deps.log }, statsIdOf(entry), false, out.error ?? null, out.temporary);
 					}
 					else if (status === "pruefen") result.pruefen++;
 					else result.uebersprungen++;
@@ -212,7 +212,7 @@ async function processEntryInner(
 		return { status: "versendet", templateVersion: `produkt:${(await productMailHash(mail)).slice(0, 10)}`, layoutVersion: rendered.layoutVersion };
 	} catch (error) {
 		const e = classifySmtpError(error);
-		const failed = { status: "fehlgeschlagen", error: e.kind, note: e.message.slice(0, 200) } as const;
+		const failed = { status: "fehlgeschlagen", error: e.kind, temporary: e.temporary, note: e.message.slice(0, 200) } as const;
 		if (e.handover === "before") return { ...failed, retry: e.kind !== "unknown" };
 		if (e.handover === "refused") return { ...failed, retry: false };
 		return { status: "pruefen", retry: false, error: e.kind, note: UNCLEAR_NOTE };

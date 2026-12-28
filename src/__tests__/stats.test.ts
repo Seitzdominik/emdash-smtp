@@ -28,7 +28,7 @@ describe("Tageszähler", () => {
 		await countSend(store as never, "commerce.order-confirmation", false, "auth", NOW);
 		const row = (await store.get("2026-12-20|commerce.order-confirmation")) as unknown as StatEntry;
 		expect(row).toMatchObject({ day: "2026-12-20", mailId: "commerce.order-confirmation", sent: 2, failed: 1, lastErrorKind: "auth", lastErrorAt: NOW.toISOString(), purgeAt: "2028-01-24" });
-		expect(Object.keys(row).sort()).toEqual(["day", "failed", "lastErrorAt", "lastErrorKind", "mailId", "purgeAt", "sent"]);
+		expect(Object.keys(row).sort()).toEqual(["day", "failed", "lastErrorAt", "lastErrorKind", "lastErrorTemporary", "mailId", "purgeAt", "sent"]);
 	});
 
 	it("ungültige Mail-ID wird „andere“; Fehler beim Zählen verhindern nie etwas", async () => {

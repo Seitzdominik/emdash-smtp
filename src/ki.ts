@@ -74,7 +74,7 @@ export function serverDetail(ctx: RouteContext, error: { detail: string | null }
 }
 
 /** Felder mit Namen oder Adressen aus dem Team (wer hat geändert, eigene Adresse der Testmail) */
-const STAFF_KEYS: ReadonlySet<string> = new Set(["updatedBy", "by", "to"]);
+const STAFF_KEYS: ReadonlySet<string> = new Set(["updatedBy", "by", "to", "uebernommenVon"]);
 /** Mail-Texte bleiben unverändert, sonst passte der gelesene Inhalt nicht mehr zum gespeicherten */
 const CONTENT_KEYS: ReadonlySet<string> = new Set(["content", "standard"]);
 
