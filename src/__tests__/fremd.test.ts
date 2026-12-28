@@ -198,6 +198,59 @@ describe("Kontodaten", () => {
 	});
 });
 
+describe("Textstücke und unsichtbare Zeichen", () => {
+	const fett = (t: string) => ({ text: t, bold: true });
+	const stuecke = (...content: unknown[]) => mit({ type: "text", content });
+	const eigen = "https://shop.example/";
+
+	it("eine fremde Adresse direkt hinter einem anderen Stück wartet", () => {
+		const cases: [unknown[], string][] = [
+			[[{ text: eigen, link: "{seite.url}/" }, { text: "fremd.example/zahlen" }], "link fremd.example/zahlen"],
+			[[{ text: "{seite.url}/", link: "{seite.url}/" }, { text: "hilfe@fremd.example" }], "mail hilfe@fremd.example"],
+			[[{ text: eigen }, fett("https://fremd.example/x")], "link https://fremd.example/x"],
+			// Gleich formatiert oder nur durch einen Link getrennt: Die Mail gibt es am Stück aus
+			[[fett(eigen), { text: "fremd." }, { text: "example/x" }], "link fremd.example/x"],
+			[[{ text: eigen, link: eigen }, { text: "fremd." }, fett("example")], "link fremd.example"],
+			[[{ text: "Tel" }, fett("0800 1234567")], "telefon 0800 1234567"],
+			[[{ text: "Wähle 1" }, fett("0800 1234567")], "telefon 0800 1234567"],
+		];
+		for (const [content, ziel] of cases) {
+			expect(ziele(stuecke(...content)), JSON.stringify(content)).toContain(ziel);
+			expect(ziele(mit({ type: "list", items: [content] })), JSON.stringify(content)).toContain(ziel);
+			// Steht es schon in der Mail, ist es nicht neu
+			expect(ziele(stuecke(...content), stuecke(...content))).toEqual([]);
+		}
+	});
+
+	it("unsichtbare Zeichen zwischen zwei Adressen", () => {
+		for (const z of ["\u200b", "\u00ad", "\u2060", "\ufeff"]) {
+			expect(ziele(mit(text(`${eigen}${z}https://fremd.example`))), z.charCodeAt(0).toString(16)).toContain("link https://fremd.example");
+			expect(ziele(mit(text(`${eigen}${z}fremd.example`)))).toContain("link fremd.example");
+			expect(neu(mit(text(`fremd${z}.example`)))).toHaveLength(1);
+			expect(neu(mit(text(`Tel${z}0800 1234567`)))).toMatchObject([{ art: "telefon" }]);
+			expect(neu(mit(text(`Guten${z}berg, ${eigen}${z}kurse`)))).toEqual([]);
+		}
+	});
+
+	it("eine weitere Adresse im Pfad der eigenen", () => {
+		for (const t of ["→https://fremd.example", "·fremd.example", "–fremd.example", "`fremd.example`", "😀fremd.example", "?u=https://fremd.example", "\u3164https://fremd.example"]) expect(neu(mit(text(eigen + t))), t).not.toEqual([]);
+		expect(neu(mit(link(`${eigen}?u=https://fremd.example`)))).toHaveLength(1);
+	});
+
+	it("kein Fehlalarm bei Fettdruck, Satzzeichen und eigenen Links", () => {
+		const cases: unknown[][] = [
+			[{ text: "Deine Bestellnummer: " }, fett("0012345678"), { text: "." }],
+			[{ text: "Rechnung " }, fett("RE-0012345"), { text: ", bezahlt am " }, fett("01.01.2027"), { text: "." }],
+			[{ text: "Zum " }, { text: "Kurs", link: "{kurs.url}" }, { text: ". " }, fett("Bis bald")],
+			[{ text: "(" }, { text: eigen, link: eigen }, { text: ")." }],
+			[{ text: "Infos: " }, { text: "shop.example/", link: eigen }, fett("kurse"), { text: "!" }],
+			[{ text: "{seite.url}/" }, fett("agb"), { text: " und " }, { text: "info@shop.example", link: "mailto:info@shop.example" }, { text: "." }],
+			[{ text: "Termin " }, fett("01.01.2027"), { text: "–" }, fett("05.01.2027"), { text: ", " }, fett("10:00"), { text: " Uhr" }],
+		];
+		for (const content of cases) expect(ziele(stuecke(...content)), JSON.stringify(content)).toEqual([]);
+	});
+});
+
 describe("lange Texte", () => {
 	// Die Zeit darf nur mit der Länge wachsen. Die Grenze ist weit, weil der Rechner der Action langsam ist.
 	const lang = ["a", "a.", "0 ", "@", "a@", "-", "+", "https:", "0123456 x ", "a@b.example,", "b.example ", "b.example,", "https://b.example ", "https://shop.example/(", "shop.example/,", "{seite.name} b.example "];

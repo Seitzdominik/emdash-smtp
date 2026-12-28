@@ -10,7 +10,7 @@ import { BAUSTEINE, MEDIA_PATH_RE, SCHRITT, TEXTSTUECK, type Feld, type FeldArt 
 import type { MailBrand } from "./brand";
 import { ibansIn } from "./iban";
 import { ibansOf, newIbans } from "./iban-mail";
-import type { Block, MailContent, MailManifest } from "./types";
+import type { Block, MailContent, MailManifest, Span } from "./types";
 import { catalogOf, PLACEHOLDER_RE, placeholdersIn, textOf, type VarCatalog } from "./vars";
 
 export type FremdArt = "link" | "bild" | "mail" | "telefon" | "konto";
@@ -82,15 +82,50 @@ function stelleVon(o: Record<string, unknown>): string {
 interface Besuch {
 	link(url: string, at: string, stelle: string): void;
 	bild(url: string, at: string, stelle: string): void;
-	text(text: string, at: string, stelle: string): void;
+	/** `ab`: wenn `text` nur ein Teil des Textes an dieser Stelle ist */
+	text(text: string, at: string, stelle: string, ab?: Ausschnitt): void;
+}
+
+interface Ausschnitt {
+	von: number;
+	/** Was mit Abstand davor steht, z. B. „Bestellnummer: “ */
+	davor: string;
+}
+
+const ABSTAND = /[^\S\uFEFF]/;
+
+/**
+ * Teile, die in der Mail für sich stehen: gleich formatierte Stücke hintereinander und alles zwischen zwei Links. Was
+ * ringsum Abstand hat, liest schon der ganze Text richtig.
+ */
+function ausschnitte(stuecke: readonly Partial<Span>[], ganz: string): (Ausschnitt & { text: string })[] {
+	const out = new Map<string, Ausschnitt & { text: string }>();
+	for (const format of [(s: Partial<Span>) => `${Boolean(s.bold)} ${Boolean(s.italic)}`, () => ""]) {
+		let von = 0;
+		let bis = 0;
+		stuecke.forEach((s, i) => {
+			bis += s.text!.length;
+			const danach = stuecke[i + 1];
+			if (danach && !s.link && !danach.link && format(s) === format(danach)) return;
+			const vorn = von === 0 || ABSTAND.test(ganz[von - 1]!);
+			const hinten = bis === ganz.length || ABSTAND.test(ganz[bis]!);
+			if (bis > von && !(vorn && hinten)) out.set(`${von} ${bis}`, { von, text: ganz.slice(von, bis), davor: vorn ? ganz.slice(Math.max(0, von - 40), von) : "" });
+			von = bis;
+		});
+	}
+	return [...out.values()];
 }
 
 function besuche(value: unknown, at: string, besuch: Besuch, stelle = "Text"): void {
 	if (Array.isArray(value)) {
-		// Textstücke stehen in der Mail direkt hintereinander und werden deshalb zusammen gelesen
+		// Textstücke stehen in der Mail direkt hintereinander: zusammen lesen und so, wie Links und Fettdruck sie trennen
 		const texte = value.map((v) => (v && typeof v === "object" ? (v as { text?: unknown }).text : null));
 		const zusammen = value.length > 1 && texte.every((t) => typeof t === "string");
-		if (zusammen) besuch.text(texte.join(""), at, stelle);
+		if (zusammen) {
+			const ganz = texte.join("");
+			besuch.text(ganz, at, stelle);
+			for (const { text, ...ab } of ausschnitte(value as Partial<Span>[], ganz)) besuch.text(text, at, stelle, ab);
+		}
 		value.forEach((v, i) => besuche(zusammen ? { ...(v as object), text: undefined, [STELLE]: stelleVon(v as Record<string, unknown>) } : v, `${at}[${i}]`, besuch, stelle));
 		return;
 	}
@@ -162,7 +197,9 @@ function webZiel(roh: string, u: Umfeld): Treffer {
 	}
 	const url = parse(roh.trim());
 	if (!url) return { art: "link", key: roh.trim().toLowerCase(), eigen: false, domain: null, technisch: null };
-	return { art: "link", key: url.href, eigen: eigeneAdresse(roh, url, u.host), ...domainVon(roh, url) };
+	// Steht dahinter noch eine Adresse, ist das Ziel nicht sicher
+	const weitere = /(?:https?|ftp):|:\/\//i.test(url.pathname + url.search + url.hash);
+	return { art: "link", key: url.href, eigen: !weitere && eigeneAdresse(roh, url, u.host), ...domainVon(roh, url) };
 }
 
 // ------------------------------------------------------------------ Bloßer Text, den Mailprogramme verlinken
@@ -223,10 +260,10 @@ function imWort(wort: string, start: number, u: Umfeld, out: Stueck[]): void {
 }
 
 function teilLesen({ wort, start, ohneSchema, tiefe }: Offen, u: Umfeld, out: Stueck[], offen: Offen[]): void {
-	/** Manche Programme lassen eine Adresse an Klammern oder Kommas enden und lesen dahinter neu. Fremde warten ohnehin. */
+	/** Manche Programme lassen eine Adresse an Klammern, Kommas oder Symbolen enden und lesen dahinter neu. Fremde warten ohnehin. */
 	const dazu = (adresse: string, treffer: Treffer, von: number) => {
-		const rest = treffer.eigen ? /[()[\]{},;|*'’]/.exec(adresse) : null;
-		if (rest && tiefe < MAX_TIEFE) offen.push({ wort: adresse.slice(rest.index + 1), start: von + rest.index + 1, tiefe: tiefe + 1 });
+		const rest = treffer.eigen ? /[^\p{L}\p{M}\p{N}/?#=&%._~:@$+-]/u.exec(adresse) : null;
+		if (rest && tiefe < MAX_TIEFE) offen.push({ wort: adresse.slice(rest.index + rest[0].length), start: von + rest.index + rest[0].length, tiefe: tiefe + 1 });
 		// Zu verschachtelt, um sie sicher einzuordnen: wartet
 		out.push({ von, bis: von + adresse.length, treffer: rest && tiefe >= MAX_TIEFE ? { ...treffer, eigen: false } : treffer });
 	};
@@ -291,19 +328,19 @@ const ziffern = (text: string) =>
 		return String(n % 10);
 	});
 
-function telefonnummern(roh: string, u: Umfeld, out: Stueck[]): void {
+function telefonnummern(roh: string, u: Umfeld, out: Stueck[], kontext: string): void {
 	const text = ziffern(roh);
 	for (const m of text.matchAll(TELEFON)) {
 		const n = nummer(m[0]);
 		if (n.replace(/\D/g, "").length < 7 || /^\(?000/.test(m[0]) || NUR_ZEIT.test(m[0])) continue;
-		const davor = text.slice(Math.max(0, m.index - 40), m.index);
+		const davor = (m.index < 40 ? kontext : "") + text.slice(Math.max(0, m.index - 40), m.index);
 		if (/^[\d/]+$/.test(m[0]) && (ANDERE_NUMMER.test(davor) || KUERZEL.test(davor))) continue;
 		out.push({ von: m.index, bis: m.index + m[0].length, treffer: { art: "telefon", key: `tel:${n}`, eigen: u.telefone.has(n), domain: null, technisch: null } });
 	}
 }
 
-/** Adressen und Nummern in einem fertigen Text */
-function imText(text: string, u: Umfeld): Stueck[] {
+/** Adressen und Nummern in einem fertigen Text; `davor` steht mit Abstand davor */
+function imText(text: string, u: Umfeld, davor = ""): Stueck[] {
 	const out: Stueck[] = [];
 	for (const m of text.matchAll(/[^\s<>"„“”«»‹›\u0001]+/g)) imWort(m[0], m.index, u, out);
 	out.sort((a, b) => a.von - b.von);
@@ -313,7 +350,7 @@ function imText(text: string, u: Umfeld): Stueck[] {
 		if (s.von > rest.length) rest += text.slice(rest.length, s.von);
 		if (s.bis > rest.length) rest += "\u0001".repeat(s.bis - rest.length);
 	}
-	telefonnummern(rest + text.slice(rest.length), u, out);
+	telefonnummern(rest + text.slice(rest.length), u, out, davor);
 	return out;
 }
 
@@ -325,8 +362,8 @@ interface Eingesetzt {
 	teile: { von: number; bis: number; quelle: number; laenge: number; wert: boolean }[];
 }
 
-/** Platzhalter durch `wert(name)` ersetzen und unsichtbare Zeichen weglassen, mit Rückweg zum ursprünglichen Text */
-function einsetzen(text: string, wert: (name: string) => string): Eingesetzt {
+/** Platzhalter durch `wert(name)` und unsichtbare Zeichen durch `unsichtbar` ersetzen, mit Rückweg zum ursprünglichen Text */
+function einsetzen(text: string, wert: (name: string) => string, unsichtbar = ""): Eingesetzt {
 	const teile: Eingesetzt["teile"] = [];
 	let out = "";
 	const dazu = (s: string, quelle: number, laenge: number, istWert: boolean) => {
@@ -337,7 +374,7 @@ function einsetzen(text: string, wert: (name: string) => string): Eingesetzt {
 	let ende = 0;
 	for (const m of text.matchAll(new RegExp(`${PLACEHOLDER_RE.source}|\\p{Cf}+`, "gu"))) {
 		dazu(text.slice(ende, m.index), ende, m.index - ende, false);
-		dazu(m[1] ? wert(m[1]) : "", m.index, m[0].length, true);
+		dazu(m[1] ? wert(m[1]) : unsichtbar, m.index, m[0].length, true);
 		ende = m.index + m[0].length;
 	}
 	dazu(text.slice(ende), ende, text.length - ende, false);
@@ -429,18 +466,20 @@ function sammle(content: MailContent, u: Umfeld): { feld: Fund[]; text: Fund[] }
 	besuche(content, "", {
 		link: (url, at, stelle) => feld.push({ ...linkFund(url, u), at, stelle }),
 		bild: (url, at, stelle) => feld.push({ ...bildFund(url, u), at, stelle }),
-		text: (t, at, stelle) => {
+		text: (t, at, stelle, ab) => {
 			// Platzhalter können leer sein: einmal mit und einmal ohne Wert lesen
 			const voll = werte(u);
-			for (const wert of [voll, (name: string) => (name === "seite.url" ? voll(name) : "")]) {
-				const e = einsetzen(t, wert);
-				for (const s of imText(e.text, u)) {
+			const leer = (name: string) => (name === "seite.url" ? voll(name) : "");
+			// Unsichtbare Zeichen verbinden in manchen Programmen und trennen in anderen
+			const lesarten = (/\p{Cf}/u.test(t) ? ["", " "] : [""]).flatMap((z) => [einsetzen(t, voll, z), einsetzen(t, leer, z)]);
+			for (const e of lesarten) {
+				for (const s of imText(e.text, u, ab?.davor)) {
 					const quelle = urspruenglich(t, e, s);
 					if (!quelle) continue;
 					const { domain, technisch } = s.treffer;
 					// Eine Domain, in der ein Beispielwert steckt, nicht als Ziel ausgeben
 					const steht = domain !== null && quelle.text.toLowerCase().includes(domain.toLowerCase());
-					text.push({ ...s.treffer, domain: steht ? domain : null, technisch: steht ? technisch : null, ziel: quelle.text, stelle, at, wo: `${at} ${quelle.von}` });
+					text.push({ ...s.treffer, domain: steht ? domain : null, technisch: steht ? technisch : null, ziel: quelle.text, stelle, at, wo: `${at} ${(ab?.von ?? 0) + quelle.von}` });
 				}
 			}
 		},
