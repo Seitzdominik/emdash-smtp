@@ -208,7 +208,11 @@ describe("Textstücke und unsichtbare Zeichen", () => {
 			[[{ text: eigen, link: "{seite.url}/" }, { text: "fremd.example/zahlen" }], "link fremd.example/zahlen"],
 			[[{ text: "{seite.url}/", link: "{seite.url}/" }, { text: "hilfe@fremd.example" }], "mail hilfe@fremd.example"],
 			[[{ text: eigen }, fett("https://fremd.example/x")], "link https://fremd.example/x"],
-			// Gleich formatiert oder nur durch einen Link getrennt: Die Mail gibt es am Stück aus
+			// Jedes fette Stück bekommt ein eigenes Tag, einfacher Text dazwischen nicht
+			[[fett(eigen), fett("fremd.example")], "link fremd.example"],
+			[[fett("fremd.example"), fett("7a")], "link fremd.example"],
+			[[fett("3704"), fett("0800 1234567")], "telefon 0800 1234567"],
+			// Gleich formatiert oder nur durch einen Link getrennt
 			[[fett(eigen), { text: "fremd." }, { text: "example/x" }], "link fremd.example/x"],
 			[[{ text: eigen, link: eigen }, { text: "fremd." }, fett("example")], "link fremd.example"],
 			[[{ text: "Tel" }, fett("0800 1234567")], "telefon 0800 1234567"],
@@ -233,8 +237,24 @@ describe("Textstücke und unsichtbare Zeichen", () => {
 	});
 
 	it("eine weitere Adresse im Pfad der eigenen", () => {
-		for (const t of ["→https://fremd.example", "·fremd.example", "–fremd.example", "`fremd.example`", "😀fremd.example", "?u=https://fremd.example", "\u3164https://fremd.example"]) expect(neu(mit(text(eigen + t))), t).not.toEqual([]);
+		for (const t of ["→https://fremd.example", "·fremd.example", "–fremd.example", "`fremd.example`", "😀fremd.example", "?u=https://fremd.example", "\u3164https://fremd.example", ",0800 1234567", "kurse(0800 1234567)"]) expect(neu(mit(text(eigen + t))), t).not.toEqual([]);
 		expect(neu(mit(link(`${eigen}?u=https://fremd.example`)))).toHaveLength(1);
+	});
+
+	it("geschweifte Klammern sind nur als Platzhalter in einem Textstück ein Platzhalter", () => {
+		const cases: [unknown[], string][] = [
+			[[{ text: "Schau: {fremd" }, { text: ".example} jetzt" }], "link fremd.example"],
+			[[{ text: "Schau: " }, fett("{fremd"), fett(".example}"), { text: " jetzt" }], "link fremd.example"],
+			[[{ text: "{www.fremd" }, { text: ".example}" }], "link www.fremd.example"],
+			[[{ text: "{" }, fett("fremd.example"), { text: "}" }], "link fremd.example"],
+			[[{ text: "{DE89 3704}" }, { text: " 0044 0532 0130 00" }], "konto DE89 3704 0044 0532 0130 00"],
+			[[{ text: "Konto {532013000 }, BLZ" }, { text: " 37040044" }], "konto DE89 3704 0044 0532 0130 00"],
+		];
+		for (const [content, ziel] of cases) {
+			expect(ziele(stuecke(...content)), JSON.stringify(content)).toContain(ziel);
+			expect(ziele(mit({ type: "list", items: [content] })), JSON.stringify(content)).toContain(ziel);
+		}
+		expect(ziele(stuecke({ text: "Hallo {kunde.vorname}, " }, fett("{seite.name}"), { text: " {sagt} Danke" }))).toEqual([]);
 	});
 
 	it("kein Fehlalarm bei Fettdruck, Satzzeichen und eigenen Links", () => {

@@ -7,6 +7,7 @@
  */
 import { directionMarksIn, ibansIn } from "./iban";
 import type { MailContent } from "./types";
+import { PLACEHOLDER_RE } from "./vars";
 
 /** Felder, die in der Mail als Text stehen. Alle anderen, auch unbekannte, unterbrechen den gelesenen Text nicht. */
 const VISIBLE: ReadonlySet<string> = new Set(["betreff", "vorschau", "text", "label", "title", "alt"]);
@@ -44,8 +45,8 @@ export function ibansOf(content: unknown): Map<string, string> {
 	walk(parsed(content), "", "", (at, text, isVisible) => {
 		add(at, text);
 		add(at, decoded(text));
-		// Platzhalter können leer sein und trennen dann nicht
-		if (isVisible) visible += `${text.replace(/\{[^{}]*\}/g, "")} `;
+		// Platzhalter können leer sein und trennen dann nicht. Andere Klammern stehen so in der Mail.
+		if (isVisible) visible += `${text.replace(PLACEHOLDER_RE, "")} `;
 	});
 	add("", visible);
 	return found;

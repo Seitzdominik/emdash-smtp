@@ -82,8 +82,8 @@ function stelleVon(o: Record<string, unknown>): string {
 interface Besuch {
 	link(url: string, at: string, stelle: string): void;
 	bild(url: string, at: string, stelle: string): void;
-	/** `ab`: wenn `text` nur ein Teil des Textes an dieser Stelle ist */
-	text(text: string, at: string, stelle: string, ab?: Ausschnitt): void;
+	/** `ab`: wenn `text` nur ein Teil des Textes an dieser Stelle ist. `grenzen`: wo im ganzen Text ein Textstück endet */
+	text(text: string, at: string, stelle: string, ab?: Ausschnitt, grenzen?: ReadonlySet<number>): void;
 }
 
 interface Ausschnitt {
@@ -94,19 +94,21 @@ interface Ausschnitt {
 
 const ABSTAND = /[^\S\uFEFF]/;
 
-/**
- * Teile, die in der Mail für sich stehen: gleich formatierte Stücke hintereinander und alles zwischen zwei Links. Was
- * ringsum Abstand hat, liest schon der ganze Text richtig.
- */
+type Trennt = (a: Partial<Span>, b: Partial<Span>) => boolean;
+const formatiert = (s: Partial<Span>) => Boolean(s.bold || s.italic);
+/** Wo ein Programm neu zu lesen beginnt: an jedem Tag, wo sich das Aussehen ändert oder nur an Links */
+const TRENNER: readonly Trennt[] = [(a, b) => formatiert(a) || formatiert(b), (a, b) => Boolean(a.bold) !== Boolean(b.bold) || Boolean(a.italic) !== Boolean(b.italic), () => false];
+
+/** Teile, die in der Mail für sich stehen können. Was ringsum Abstand hat, liest schon der ganze Text richtig. */
 function ausschnitte(stuecke: readonly Partial<Span>[], ganz: string): (Ausschnitt & { text: string })[] {
 	const out = new Map<string, Ausschnitt & { text: string }>();
-	for (const format of [(s: Partial<Span>) => `${Boolean(s.bold)} ${Boolean(s.italic)}`, () => ""]) {
+	for (const trennt of TRENNER) {
 		let von = 0;
 		let bis = 0;
 		stuecke.forEach((s, i) => {
 			bis += s.text!.length;
 			const danach = stuecke[i + 1];
-			if (danach && !s.link && !danach.link && format(s) === format(danach)) return;
+			if (danach && !s.link && !danach.link && !trennt(s, danach)) return;
 			const vorn = von === 0 || ABSTAND.test(ganz[von - 1]!);
 			const hinten = bis === ganz.length || ABSTAND.test(ganz[bis]!);
 			if (bis > von && !(vorn && hinten)) out.set(`${von} ${bis}`, { von, text: ganz.slice(von, bis), davor: vorn ? ganz.slice(Math.max(0, von - 40), von) : "" });
@@ -123,8 +125,10 @@ function besuche(value: unknown, at: string, besuch: Besuch, stelle = "Text"): v
 		const zusammen = value.length > 1 && texte.every((t) => typeof t === "string");
 		if (zusammen) {
 			const ganz = texte.join("");
-			besuch.text(ganz, at, stelle);
-			for (const { text, ...ab } of ausschnitte(value as Partial<Span>[], ganz)) besuch.text(text, at, stelle, ab);
+			let ende = 0;
+			const grenzen = new Set(texte.map((t) => (ende += (t as string).length)));
+			besuch.text(ganz, at, stelle, undefined, grenzen);
+			for (const { text, ...ab } of ausschnitte(value as Partial<Span>[], ganz)) besuch.text(text, at, stelle, ab, grenzen);
 		}
 		value.forEach((v, i) => besuche(zusammen ? { ...(v as object), text: undefined, [STELLE]: stelleVon(v as Record<string, unknown>) } : v, `${at}[${i}]`, besuch, stelle));
 		return;
@@ -265,7 +269,8 @@ function teilLesen({ wort, start, ohneSchema, tiefe }: Offen, u: Umfeld, out: St
 		const rest = treffer.eigen ? /[^\p{L}\p{M}\p{N}/?#=&%._~:@$+-]/u.exec(adresse) : null;
 		if (rest && tiefe < MAX_TIEFE) offen.push({ wort: adresse.slice(rest.index + rest[0].length), start: von + rest.index + rest[0].length, tiefe: tiefe + 1 });
 		// Zu verschachtelt, um sie sicher einzuordnen: wartet
-		out.push({ von, bis: von + adresse.length, treffer: rest && tiefe >= MAX_TIEFE ? { ...treffer, eigen: false } : treffer });
+		if (rest && tiefe >= MAX_TIEFE) out.push({ von, bis: von + adresse.length, treffer: { ...treffer, eigen: false } });
+		else out.push({ von, bis: von + (rest ? rest.index : adresse.length), treffer });
 	};
 	const schema = ohneSchema ? null : /(?:https?|ftp):(?=[^.,;:!?)])|[a-z][a-z0-9+-]{0,30}:\/\/|(?:mailto|tel|sms|callto|facetime|whatsapp|skype|sips?):(?=.)/i.exec(wort);
 	if (schema) {
@@ -363,7 +368,7 @@ interface Eingesetzt {
 }
 
 /** Platzhalter durch `wert(name)` und unsichtbare Zeichen durch `unsichtbar` ersetzen, mit Rückweg zum ursprünglichen Text */
-function einsetzen(text: string, wert: (name: string) => string, unsichtbar = ""): Eingesetzt {
+function einsetzen(text: string, wert: (name: string) => string, unsichtbar = "", geteilt = (_von: number, _bis: number) => false): Eingesetzt {
 	const teile: Eingesetzt["teile"] = [];
 	let out = "";
 	const dazu = (s: string, quelle: number, laenge: number, istWert: boolean) => {
@@ -373,6 +378,8 @@ function einsetzen(text: string, wert: (name: string) => string, unsichtbar = ""
 	};
 	let ende = 0;
 	for (const m of text.matchAll(new RegExp(`${PLACEHOLDER_RE.source}|\\p{Cf}+`, "gu"))) {
+		// Die Mail ersetzt Platzhalter je Textstück, alles andere bleibt als Text stehen
+		if (m[1] && geteilt(m.index, m.index + m[0].length)) continue;
 		dazu(text.slice(ende, m.index), ende, m.index - ende, false);
 		dazu(m[1] ? wert(m[1]) : unsichtbar, m.index, m[0].length, true);
 		ende = m.index + m[0].length;
@@ -466,12 +473,16 @@ function sammle(content: MailContent, u: Umfeld): { feld: Fund[]; text: Fund[] }
 	besuche(content, "", {
 		link: (url, at, stelle) => feld.push({ ...linkFund(url, u), at, stelle }),
 		bild: (url, at, stelle) => feld.push({ ...bildFund(url, u), at, stelle }),
-		text: (t, at, stelle, ab) => {
+		text: (t, at, stelle, ab, grenzen) => {
+			const geteilt = (von: number, bis: number) => {
+				if (grenzen) for (let i = von + 1; i < bis; i++) if (grenzen.has((ab?.von ?? 0) + i)) return true;
+				return false;
+			};
 			// Platzhalter können leer sein: einmal mit und einmal ohne Wert lesen
 			const voll = werte(u);
 			const leer = (name: string) => (name === "seite.url" ? voll(name) : "");
 			// Unsichtbare Zeichen verbinden in manchen Programmen und trennen in anderen
-			const lesarten = (/\p{Cf}/u.test(t) ? ["", " "] : [""]).flatMap((z) => [einsetzen(t, voll, z), einsetzen(t, leer, z)]);
+			const lesarten = (/\p{Cf}/u.test(t) ? ["", " "] : [""]).flatMap((z) => [einsetzen(t, voll, z, geteilt), einsetzen(t, leer, z, geteilt)]);
 			for (const e of lesarten) {
 				for (const s of imText(e.text, u, ab?.davor)) {
 					const quelle = urspruenglich(t, e, s);
