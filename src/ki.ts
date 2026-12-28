@@ -68,6 +68,11 @@ export function isTokenCall(ctx: Pick<RouteContext, "request">): boolean {
 	return /^\s*bearer\b/i.test(headers.get("authorization") ?? "");
 }
 
+/** Technische Antwort des Mailservers (kann Servernamen und Konten nennen): nur für Admins im Browser (ab 0.6.5) */
+export function serverDetail(ctx: RouteContext, error: { detail: string | null }): { detail?: string | null } {
+	return isAdmin(ctx) && !isTokenCall(ctx) ? { detail: error.detail } : {};
+}
+
 /** Felder mit Namen oder Adressen aus dem Team (wer hat geändert, eigene Adresse der Testmail) */
 const STAFF_KEYS: ReadonlySet<string> = new Set(["updatedBy", "by", "to"]);
 /** Mail-Texte bleiben unverändert, sonst passte der gelesene Inhalt nicht mehr zum gespeicherten */

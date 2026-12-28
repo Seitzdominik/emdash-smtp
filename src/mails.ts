@@ -12,7 +12,7 @@ import { audit } from "./engine/audit";
 import { classifySmtpError } from "./engine/errors";
 import { createSession } from "./engine/transport";
 import { activeConfig, AUTH_MAIL_MESSAGE, by, EDITOR_ONLY, isAdmin, isEditor, logStore, RATE_LIMITED, routeError, takeTestSlot } from "./context";
-import { isTokenCall } from "./ki";
+import { isTokenCall, serverDetail } from "./ki";
 import { previewTemplate } from "./templates/api";
 import { asProductEmails, PRODUCT_VARIABLES, validateProductEmails, withProductVars } from "./templates/product";
 import { loadBrand, type MailBrand } from "./templates/brand";
@@ -302,7 +302,7 @@ export async function mailTest(ctx: RouteContext, input: WriteInput) {
 	} catch (error) {
 		const e = classifySmtpError(error);
 		await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${label} fehlgeschlagen: ${e.message}`, source: active.source, kind: e.kind, ms: Date.now() - t0 });
-		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail } as const;
+		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, ...serverDetail(ctx, e) } as const;
 	} finally {
 		await session.close();
 	}
@@ -387,7 +387,7 @@ export async function productTest(ctx: RouteContext, input: ProductInput) {
 	} catch (error) {
 		const e = classifySmtpError(error);
 		await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${label} fehlgeschlagen: ${e.message}`, source: active.source, kind: e.kind, ms: Date.now() - t0 });
-		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail } as const;
+		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, ...serverDetail(ctx, e) } as const;
 	} finally {
 		await session.close();
 	}

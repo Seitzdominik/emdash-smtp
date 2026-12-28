@@ -11,6 +11,7 @@ import { activeConfig, ADMIN_ONLY, by, EDITOR_ONLY, isAdmin, isEditor, logStore,
 import { audit } from "../engine/audit";
 import { classifySmtpError } from "../engine/errors";
 import { createSession } from "../engine/transport";
+import { serverDetail } from "../ki";
 import { loadBrand } from "../templates/brand";
 import { productMailHash, productMailManifest, validateProductMail, type ProductMail } from "../templates/product";
 import { asTemplateSettings, getTrigger, KV_TEMPLATE_SETTINGS, listTriggers } from "../templates/registry";
@@ -230,7 +231,7 @@ export async function productMailTest(ctx: RouteContext, input: Input) {
 	} catch (error) {
 		const e = classifySmtpError(error);
 		await audit(logStore(ctx), { action: "test_failed", by: by(ctx), message: `Testmail ${label} fehlgeschlagen: ${e.message}`, source: active.source, kind: e.kind });
-		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, detail: e.detail } as const;
+		return { ok: false, error: "SEND_FAILED", kind: e.kind, message: e.message, ...serverDetail(ctx, e) } as const;
 	} finally {
 		await session.close();
 	}
