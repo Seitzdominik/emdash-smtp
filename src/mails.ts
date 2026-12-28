@@ -34,7 +34,7 @@ import {
 	type VersionStore,
 } from "./templates/custom";
 import { asTemplateSettings, getManifest, KV_TEMPLATE_SETTINGS, listManifests, rejectedManifests } from "./templates/registry";
-import { BANK_MESSAGE, newIbans } from "./templates/iban-mail";
+import { newDirectionMarks, newIbans } from "./templates/iban-mail";
 import { LAYOUT_VERSION } from "./templates/render";
 import { SAMPLE_ID } from "./templates/sample";
 import { SYSTEM_PLUGIN } from "./templates/system";
@@ -172,10 +172,10 @@ interface WriteInput {
 	version?: unknown;
 }
 
-/** Eine KI darf keine neue Bankverbindung in eine Mail schreiben (ab 0.6.1). Im Admin gilt das nicht. */
-function bankProblem(ctx: RouteContext, before: MailContent, after: MailContent) {
-	const issues = isTokenCall(ctx) ? newIbans(before, after) : [];
-	return issues.length ? ({ ok: false, error: "INVALID", message: BANK_MESSAGE, issues } as const) : null;
+/** Eine KI darf keine neue Bankverbindung (ab 0.6.1) und keine Zeichen für die Schreibrichtung (ab 0.6.5) in eine Mail schreiben. Im Admin gilt das nicht. */
+function kiProblem(ctx: RouteContext, before: MailContent, after: MailContent) {
+	const issues = isTokenCall(ctx) ? [...newDirectionMarks(before, after), ...newIbans(before, after)] : [];
+	return issues.length ? ({ ok: false, error: "INVALID", message: issues[0]!.message, issues } as const) : null;
 }
 
 /** Neue Fassung schreiben (Speichern, Zurücksetzen, Wiederherstellen), mit Version und Protokoll */
@@ -185,8 +185,8 @@ async function writeVersion(ctx: RouteContext, manifest: MailManifest, anrede: A
 	const previous = overrides[anrede];
 	const before = previous?.content ?? standardContent(manifest, anrede);
 	const after = next ?? standardContent(manifest, anrede);
-	const bank = next && bankProblem(ctx, before, next);
-	if (bank) return bank;
+	const problem = next && kiProblem(ctx, before, next);
+	if (problem) return problem;
 	const ki = isTokenCall(ctx) ? { ki: true as const } : {};
 	const changes = action === "reset" ? ["auf Standard zurückgesetzt"] : action === "restored" ? [`Version ${from} wiederhergestellt`, ...describeChanges(before, after)] : describeChanges(before, after);
 	if (action === "saved" && !changes.length && previous?.content) return { ok: false, error: "UNCHANGED", message: "Keine Änderung zum Speichern." } as const;
@@ -267,8 +267,8 @@ export async function mailPreview(ctx: RouteContext, input: WriteInput) {
 		const { content, issues } = checkInput(input.content, manifest, brand);
 		draft = content;
 		if (issues.length) return { ok: false, error: "INVALID", message: "Die Vorschau zeigt die Mail, sobald die markierten Stellen stimmen.", issues } as const;
-		const bank = bankProblem(ctx, overrides[anrede]?.content ?? standardContent(manifest, anrede), content);
-		if (bank) return bank;
+		const problem = kiProblem(ctx, overrides[anrede]?.content ?? standardContent(manifest, anrede), content);
+		if (problem) return problem;
 	}
 	try {
 		const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));

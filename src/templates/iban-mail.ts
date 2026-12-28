@@ -1,10 +1,11 @@
 /**
- * Bankverbindungen in Mail-Inhalten finden (ab 0.6.1). Eine KI darf Texte frei ändern, aber keine neue hineinschreiben.
+ * Bankverbindungen (ab 0.6.1) und Zeichen für die Schreibrichtung (ab 0.6.5) in Mail-Inhalten finden. Eine KI darf Texte
+ * frei ändern, aber beides nicht neu hineinschreiben.
  *
  * Gesucht wird in allen Texten zusammen und in jedem Feld einzeln, damit auch verteilte Textstücke eine IBAN nicht
  * verstecken. Was als Bankverbindung zählt, steht in iban.ts.
  */
-import { ibansIn } from "./iban";
+import { directionMarksIn, ibansIn } from "./iban";
 import type { MailContent } from "./types";
 
 /** Felder, die in der Mail als Text stehen. Alle anderen, auch unbekannte, unterbrechen den gelesenen Text nicht. */
@@ -61,4 +62,22 @@ export const BANK_MESSAGE = "Bankverbindungen stehen nicht im Mailtext, dafür g
 export function newIbans(before: MailContent, after: MailContent): { at: string; message: string }[] {
 	const known = ibansOf(before);
 	return [...ibansOf(after)].filter(([iban]) => !known.has(iban)).map(([, at]) => ({ at, message: BANK_MESSAGE }));
+}
+
+/**
+ * Zeichen für die Schreibrichtung, die `after` zusätzlich enthält. Gezählt wird je Zeichen: Eines, das schon in `before`
+ * stand, darf bleiben, ein weiteres kommt nicht dazu.
+ */
+export function newDirectionMarks(before: unknown, after: unknown): { at: string; message: string }[] {
+	const known = new Map<string, number>();
+	walk(parsed(before), "", "", (_, text) => directionMarksIn(text).forEach((mark) => known.set(mark, (known.get(mark) ?? 0) + 1)));
+	const issues: { at: string; message: string }[] = [];
+	walk(parsed(after), "", "", (at, text) => {
+		for (const mark of directionMarksIn(text)) {
+			const left = known.get(mark) ?? 0;
+			if (left) known.set(mark, left - 1);
+			else issues.push({ at, message: `Das unsichtbare Zeichen ${mark} ist nicht erlaubt. Es ändert die Schreibrichtung.` });
+		}
+	});
+	return issues;
 }

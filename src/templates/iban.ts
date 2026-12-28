@@ -5,8 +5,9 @@
  * in emdash-smtp. Sie importiert deshalb nichts.
  *
  * Als IBAN zählt nur, was Land, Länge, Aufbau und Prüfsumme erfüllt. Gelesen wird so, wie es Menschen in der Mail sehen:
- * ohne Trennzeichen, mit ähnlich aussehenden Zeichen, mit O als 0 und in der angezeigten Schreibrichtung. Es bleibt eine
- * Hürde, keine Garantie: Ein ausgeschriebenes „null null“, ein Bild oder ein Zahlungslink fällt hier nicht auf.
+ * ohne Trennzeichen, mit ähnlich aussehenden Zeichen und mit O als 0. Zeichen, die die Schreibrichtung ändern, findet
+ * `directionMarksIn`. Es bleibt eine Hürde, keine Garantie: Kontonummern ohne das Wort BLZ, ausgeschriebene Zahlen, Bilder
+ * und Zahlungslinks (PayPal) fallen hier nicht auf.
  */
 
 /** Aufbau nach Land und Prüfziffern: n = Ziffern, a = Buchstaben, c = beides (IBAN-Register) */
@@ -181,112 +182,19 @@ function germanAccounts(spaced: string): string[] {
 	return found;
 }
 
-const RTL = /[\u0590-\u08ff\u200f\u202a-\u202e\u2066-\u2069\ufb1d-\ufdff\ufe70-\ufefe\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
-
-type Bidi = "L" | "R" | "AL" | "EN" | "AN" | "ES" | "CS" | "ET" | "N";
-function bidiType(ch: string): Bidi {
-	if (/[0-9\u06f0-\u06f9]/.test(ch)) return "EN";
-	if (/[\u0660-\u0669\u066b\u066c]/.test(ch)) return "AN";
-	if (/[+-]/.test(ch)) return "ES";
-	if (/[,./:\u00a0\u202f]/.test(ch)) return "CS";
-	if (/[#$%°€£¥]/.test(ch)) return "ET";
-	if (/[\u061c\u0600-\u07bf\u0860-\u08ff\ufb50-\ufdff\ufe70-\ufefe\u{1ec70}-\u{1eeff}]/u.test(ch) && !/\p{P}/u.test(ch)) return "AL";
-	if (ch === "\u200f" || (RTL.test(ch) && /[\p{L}\p{N}\p{P}]/u.test(ch))) return "R";
-	return ch === "\u200e" || /[\p{L}\p{Nd}]/u.test(ch) ? "L" : "N";
-}
-
-/** Richtung nach dem ersten Buchstaben in den nächsten 500 Zeichen, ohne innere Isolate (für U+2068) */
-function startsRtl(chars: string[], from: number): boolean {
-	for (let i = from, depth = 0; i < Math.min(chars.length, from + 500) && depth >= 0; i++) {
-		if (/[\u2066-\u2068]/.test(chars[i]!)) depth++;
-		else if (chars[i] === "\u2069") depth--;
-		else if (!depth && /^(?:L|R|AL)$/.test(bidiType(chars[i]!))) return bidiType(chars[i]!) !== "L";
-	}
-	return false;
-}
+/**
+ * Hebräische und arabische Buchstaben kehren die Reihenfolge der Zifferngruppen dahinter um: „DE89 א 00 0130 …“ zeigt die
+ * Mail als „DE89 … 0130 00 א“. Deshalb werden diese Gruppen zusätzlich von hinten gelesen.
+ */
+const RTL_RUN = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}](?:[^\p{L}\n]|[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}])*/gu;
+const groupsReversed = (text: string): string => text.replace(RTL_RUN, (run) => ` ${(run.match(/\p{Nd}+|\p{L}+/gu) ?? []).reverse().join(" ")} `);
 
 /**
- * Ein Absatz in der Reihenfolge, in der ihn Mailprogramme anzeigen (Unicode-Regeln für die Schreibrichtung, UAX 9, ohne
- * Sonderregeln für Klammern). Zeichen wie U+202E drehen den Text um, schon U+200F vertauscht Zifferngruppen.
+ * Unsichtbare Zeichen, die die Schreibrichtung ändern, z. B. „U+202E“; jedes Vorkommen einzeln. Damit zeigt ein Text etwas
+ * anderes, als gespeichert ist. `ibansIn` rechnet das nicht nach: Wer Texte einer KI prüft, lehnt neue solche Zeichen ab.
  */
-function displayed(paragraph: string, base: 0 | 1): string {
-	type Item = { ch: string; type: Bidi; level: number };
-	type Run = { level: number; sos: number; eos: number; items: Item[] };
-	const all: Item[] = [];
-	const runs: Run[] = [];
-	// Ein Rahmen je Isolat (U+2066 bis U+2069): Was darin steht, unterbricht den Text außen herum nicht
-	const stack: { level: number; force: Bidi | null; isolate: boolean; frame: { run?: Run } }[] = [{ level: base, force: null, isolate: false, frame: {} }];
-	const put = (ch: string, type: Bidi) => {
-		const { level, force, frame } = stack.at(-1)!;
-		const last = frame.run;
-		if (last?.level !== level) {
-			if (last) last.eos = Math.max(last.level, level);
-			frame.run = { level, sos: Math.max(level, last?.level ?? base), eos: level, items: [] };
-			runs.push(frame.run);
-		}
-		const item = { ch, type: force ?? type, level };
-		frame.run!.items.push(item);
-		all.push(item);
-	};
-	const chars = [...paragraph];
-	chars.forEach((ch, i) => {
-		const top = stack.at(-1)!;
-		const push = (rtl: boolean, force: Bidi | null, isolate: boolean) => {
-			const level = rtl ? (top.level + 1) | 1 : (top.level + 2) & ~1;
-			if (level <= 125) stack.push({ level, force, isolate, frame: isolate ? {} : top.frame });
-		};
-		if (/[\u202a\u202b\u202d\u202e]/.test(ch)) push(/[\u202b\u202e]/.test(ch), ch === "\u202d" ? "L" : ch === "\u202e" ? "R" : null, false);
-		else if (ch === "\u202c") {
-			if (stack.length > 1 && !top.isolate) stack.pop();
-		} else if (/[\u2066-\u2068]/.test(ch)) {
-			put(ch, "N");
-			push(ch === "\u2067" || (ch === "\u2068" && startsRtl(chars, i + 1)), null, true);
-		} else if (ch === "\u2069") {
-			if (stack.some((e) => e.isolate)) while (!stack.pop()!.isolate);
-			put(ch, "N");
-		} else if (/[\u200e\u200f\u061c]/.test(ch) || !/[\p{M}\p{Cf}]/u.test(ch)) put(ch, bidiType(ch));
-	});
-	for (const { level, sos, eos, items } of runs) {
-		const side = (l: number): Bidi => (l & 1 ? "R" : "L");
-		let strong = side(sos);
-		for (const it of items) {
-			if (it.type === "L" || it.type === "R" || it.type === "AL") strong = it.type;
-			else if (it.type === "EN" && strong === "AL") it.type = "AN";
-			if (it.type === "AL") it.type = "R";
-		}
-		items.forEach((it, i) => {
-			const [a, b] = [items[i - 1]?.type, items[i + 1]?.type];
-			if (a === b && ((a === "EN" && (it.type === "ES" || it.type === "CS")) || (a === "AN" && it.type === "CS"))) it.type = a;
-		});
-		for (const list of [items, [...items].reverse()]) list.forEach((it, i) => it.type === "ET" && list[i - 1]?.type === "EN" && (it.type = "EN"));
-		strong = side(sos);
-		for (const it of items) {
-			if (it.type === "L" || it.type === "R") strong = it.type;
-			else if (it.type === "EN" && strong === "L") it.type = "L";
-			else if (it.type !== "EN" && it.type !== "AN") it.type = "N";
-		}
-		const dir = (t: Bidi | undefined, edge: number): Bidi => (t === undefined ? side(edge) : t === "L" ? "L" : "R");
-		for (let i = 0; i < items.length; i++) {
-			if (items[i]!.type !== "N") continue;
-			let end = i;
-			while (items[end]?.type === "N") end++;
-			const before = dir(items[i - 1]?.type, sos);
-			const type = before === dir(items[end]?.type, eos) ? before : side(level);
-			for (; i < end; i++) items[i]!.type = type;
-			i--;
-		}
-		for (const it of items) it.level += it.type === "R" ? (level & 1 ? 0 : 1) : it.type === "L" ? (level & 1 ? 1 : 0) : level & 1 ? 1 : 2;
-	}
-	const order = [...all];
-	for (let level = all.reduce((max, it) => Math.max(max, it.level), 0); level > 0; level--) {
-		for (let i = 0; i < order.length; i++) {
-			let end = i;
-			while (end < order.length && order[end]!.level >= level) end++;
-			for (let a = i, b = end - 1; a < b; a++, b--) [order[a], order[b]] = [order[b]!, order[a]!];
-			i = end;
-		}
-	}
-	return order.map((it) => it.ch).join("");
+export function directionMarksIn(text: string): string[] {
+	return [...text.matchAll(/[\u061c\u200f\u202a-\u202e\u2066-\u2069]/g)].map(([ch]) => `U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
 }
 
 /**
@@ -296,7 +204,8 @@ function displayed(paragraph: string, base: 0 | 1): string {
 export function ibansIn(text: string): string[] {
 	const found = new Set<string>();
 	const read = [text];
-	if (RTL.test(text)) for (const base of [0, 1] as const) read.push(text.split(/[\n\r\u2029]/).map((p) => displayed(p, base)).join("\n"));
+	const reversed = groupsReversed(text);
+	if (reversed !== text) read.push(reversed);
 	// Ein kleines l sieht aus wie ein großes I
 	for (const t of [...read]) if (t.includes("l")) read.push(t.replaceAll("l", "I"));
 	for (const t of new Set(read)) {

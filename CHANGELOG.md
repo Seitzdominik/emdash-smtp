@@ -7,9 +7,11 @@
   Mail ankam, steht sie unter „Geplant“ auf „Prüfen“. Für andere Plugins: `SmtpError` hat dafür das Feld `handover`.
 - **Adressen mit Apostroph** (o'neil@example.com) werden beschrieben. Bisher lehnte der Versand sie ab. Einplanen und Versand
   prüfen Adressen jetzt gleich.
-- **Bankverbindungen durch die KI:** Die Sperre erkennt eine IBAN auch in umgedrehter Schreibrichtung, mit weiteren ähnlich
-  aussehenden Zeichen, mit O statt 0 und mit Wörtern dazwischen, dazu Kontonummer mit Bankleitzahl. Texte wie
-  „vom 18.12.2026“ oder „Euro 39 sichern“ gelten nicht mehr als IBAN.
+- **Bankverbindungen durch die KI:** Die Sperre erkennt eine IBAN auch mit weiteren ähnlich aussehenden Zeichen, mit
+  O statt 0 und mit Wörtern dazwischen, dazu Kontonummer mit Bankleitzahl. Texte wie „vom 18.12.2026“ oder
+  „Euro 39 sichern“ gelten nicht mehr als IBAN.
+- **Unsichtbare Zeichen für die Schreibrichtung** (z. B. U+202E) darf eine KI nicht mehr in Mails schreiben. Damit lassen sich
+  Texte und Links anders anzeigen, als sie gespeichert sind.
 - **Antwort des Mailservers bei Testmails** sehen nur noch Admins. Redaktion und KI bekommen die verständliche Meldung.
 - **Seitenkopf für andere Plugins:** Der Hauptbutton kann einen Pfeil mit Menü haben (`primary.menu`, `primary.menuLabel`).
 - Nach dem Schließen eines Dialogs, der aus einem Menü geöffnet wurde, steht der Fokus wieder auf dem Menü-Button.

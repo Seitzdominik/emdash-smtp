@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MCP_TOOLS } from "../mcp";
 import { createPlugin } from "../plugin";
-import { ibansIn } from "../templates/iban";
-import { ibansOf, newIbans } from "../templates/iban-mail";
+import { directionMarksIn, ibansIn } from "../templates/iban";
+import { ibansOf, newDirectionMarks, newIbans } from "../templates/iban-mail";
 import { registerManifests } from "../templates/registry";
 import type { Block, MailContent } from "../templates/types";
 import { ORDER } from "./fixtures";
@@ -95,19 +95,17 @@ describe("IBAN erkennen", () => {
 		expect(ibansIn("lT60 X054 2811 1010 0000 0123 456")).toEqual(["IT60X0542811101000000123456"]);
 	});
 
-	it("Schreibrichtung: gelesen wird, was die Mail anzeigt", () => {
-		const spaced = "DE89 3704 0044 0532 0130 00";
-		const back = (t: string) => [...t].reverse().join("");
-		const shown: Record<string, string> = {
-			"ganz umgedreht (U+202E)": `Bitte an IBAN \u202e${back(spaced)}\u202c überweisen`,
-			"nur ein Teil umgedreht": `DE89 3704 \u2066\u202e${back("0044 0532")}\u202c\u2069 0130 00`,
-			"Gruppen vertauscht (U+202B)": "\u202b00 0130 0532 0044 3704\u202c DE89 \u202b00 0130 0532 0044 3704\u202c",
-			"Gruppen vertauscht (U+200F, unsichtbar)": "DE89 \u200f00 0130 0532 0044 3704",
-			"im Isolat (U+2067)": "DE89 \u206700 0130 0532 0044 3704\u2069",
-		};
-		for (const [name, t] of Object.entries(shown)) expect(ibansIn(t), name).toEqual([DE]);
-		// Umgedreht gespeichert ohne Steuerzeichen zeigt die Mail auch rückwärts
-		expect(ibansIn(back(spaced))).toEqual([]);
+	it("Zeichen für die Schreibrichtung werden einzeln gemeldet, andere unsichtbare Zeichen nicht", () => {
+		for (const code of [0x061c, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
+			const name = `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
+			expect(directionMarksIn(`a${String.fromCharCode(code)}b${String.fromCharCode(code)}`), name).toEqual([name, name]);
+		}
+		// Weiches Trennzeichen, geschütztes Leerzeichen, Emoji mit Verbinder, Umlaute, normaler hebräischer Text
+		expect(directionMarksIn("Ver\u00adsand 10\u00a0€ 👩\u200d💻 Größe\u200b\u200e שלום 12.12.2026")).toEqual([]);
+	});
+
+	it("hebräische und arabische Buchstaben kehren Zifferngruppen auch ohne Steuerzeichen um", () => {
+		for (const t of ["DE89 א 00 0130 0532 0044 3704", "DE89 א00 0130 0532 0044 3704 Danke", "IBAN: DE89 ا 00 0130 0532 0044 3704"]) expect(ibansIn(t), t).toEqual([DE]);
 	});
 
 	it("Wörter zwischen den Ziffern", () => {
@@ -193,6 +191,19 @@ describe("Mail-Inhalt", () => {
 	});
 });
 
+describe("Zeichen für die Schreibrichtung im Mail-Inhalt", () => {
+	it("nennt Zeichen und Ort; was schon da stand, bleibt erlaubt, ein weiteres nicht", () => {
+		const message = "Das unsichtbare Zeichen U+202E ist nicht erlaubt. Es ändert die Schreibrichtung.";
+		expect(newDirectionMarks(base, { ...base, betreff: "Neu \u202eabc" })).toEqual([{ at: "betreff", message }]);
+		const before = mit(text("Tel. \u202e123"));
+		expect(newDirectionMarks(before, mit(text("Telefon \u202e123")))).toEqual([]);
+		expect(newDirectionMarks(before, mit(text("Tel. \u202e123", "\u202e")))).toEqual([{ at: `bloecke[${base.bloecke.length}].content[1].text`, message }]);
+		expect(newDirectionMarks(before, mit(text("Tel. \u202e123\u200f")))[0]!.message).toContain("U+200F");
+		for (const leer of [null, undefined, "", {}]) expect(newDirectionMarks(leer, base)).toEqual([]);
+		expect(newDirectionMarks(null, JSON.stringify({ zusatz: { du: [text("\u2067")] } }))).toMatchObject([{ at: "zusatz.du[0].content[0].text" }]);
+	});
+});
+
 describe("Speichern mit und ohne Token", () => {
 	let restore: () => void;
 	beforeEach(() => {
@@ -211,6 +222,20 @@ describe("Speichern mit und ohne Token", () => {
 			expect(ki.kv.size).toBe(0);
 			expect(ki.logs).toEqual([]);
 		}
+	});
+
+	it("KI: Zeichen für die Schreibrichtung abgelehnt, die Meldung nennt das Zeichen und keine Bankverbindung", async () => {
+		const { mensch, ki } = pair(50);
+		const content = mit(text(`Bitte an \u202e${[..."DE89 3704 0044 0532 0130 00"].reverse().join("")}\u202c`));
+		for (const route of [MCP_TOOLS.emails_update.route, MCP_TOOLS.emails_preview.route, MCP_TOOLS.emails_test.route]) {
+			const r = await call(route, ki, { content, revision: null });
+			expect(r, route).toMatchObject({ ok: false, error: "INVALID", message: expect.stringContaining("U+202E"), issues: [{ message: expect.stringContaining("U+202E") }, { message: expect.stringContaining("U+202C") }] });
+			expect(JSON.stringify(r)).not.toContain("Bankverbindung");
+		}
+		expect(ki.kv.size).toBe(0);
+		// Im Admin gilt die Sperre nicht; danach darf die KI den Rest ändern
+		expect(await call("mails/save", mensch, { content, revision: null })).toMatchObject({ ok: true });
+		expect(await call("mails/save", ki, { content: { ...content, betreff: "Neu" }, revision: await revision(mensch) })).toMatchObject({ ok: true });
 	});
 
 	it("Mensch darf; danach ändert die KI den Rest, aber nicht die IBAN", async () => {

@@ -333,8 +333,11 @@ EmDash fast alles, auch in anderen Plugins. Damit lassen sich zum Beispiel Einla
 `emails_update` sie ganz ab, `emails_preview`, `emails_test` und `emails_restore` ebenso. Leerzeichen, Punkte oder verteilte
 Textstücke ändern daran nichts. Eine IBAN, die schon in der aktuellen Fassung steht, darf bleiben. Im Admin gibt es diese
 Grenze nicht. Links und Bilder ändert die KI weiter frei. Für die eigene Bankverbindung gibt es den Platzhalter
-`{undt.bank_iban}` aus den Firmendaten. Als Bankverbindung zählt ab 0.6.5 auch eine deutsche Kontonummer mit Bankleitzahl. Nicht erkannt werden ausgeschriebene Zahlen, Zahlungslinks (z. B. PayPal) und eine IBAN in einem Bild. Das
-Produktfeld „E-Mails“ speichert EmDash selbst, dort greift die Sperre nicht.
+`{undt.bank_iban}` aus den Firmendaten. Als Bankverbindung zählt ab 0.6.5 auch eine deutsche Kontonummer mit Bankleitzahl.
+**Bewusst nicht erkannt** werden Kontonummern ohne das Wort BLZ oder Bankleitzahl, ausgeschriebene Zahlen („null null“),
+Zahlungslinks und PayPal-Adressen und eine IBAN in einem Bild. Ebenso abgelehnt werden ab 0.6.5 neue unsichtbare Zeichen für
+die Schreibrichtung (U+061C, U+200F, U+202A bis U+202E, U+2066 bis U+2069), weil die Mail damit etwas anderes zeigt, als
+gespeichert ist. Das Produktfeld „E-Mails“ speichert EmDash selbst, dort greift die Sperre nicht.
 
 **Fassungen der KI erkennen (ab 0.6.1):** In der Liste und im Editor steht „von KI“, bei den Versionen „KI über das Konto …“,
 im Protokoll beginnt der Eintrag mit „KI:“. Als KI gilt jeder Aufruf mit einem Token. Speichert danach ein Mensch, fällt der
@@ -495,6 +498,9 @@ const neu = [...ibansOf(entwurf.emails)].filter(([iban]) => !vorher.has(iban)); 
   Der Ort ist leer, wenn die IBAN über mehrere Felder verteilt ist. Ein leeres Feld ergibt eine leere Map.
 - `ibansIn(text)` durchsucht einen einzelnen Text.
 - Kontonummer mit Bankleitzahl kommt als die IBAN zurück, die daraus entsteht (ab 0.6.5).
+- `newDirectionMarks(vorher, nachher)` (ab 0.6.5) nennt neue Zeichen für die Schreibrichtung mit Ort und Meldung,
+  `directionMarksIn(text)` alle in einem Text. `ibansIn` rechnet die Schreibrichtung nicht nach: Wer Texte einer KI prüft,
+  braucht beides.
 - Beide liefern nur IBANs mit gültiger Prüfsumme, ohne Trennzeichen. Selten ist ein Fund Zufall, wenn auf ein Länderkürzel eine
   lange Ziffernfolge folgt. Deshalb besser einen Hinweis zeigen als sperren.
 
