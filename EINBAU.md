@@ -313,8 +313,8 @@ gehen nur an die Adresse des Kontos, dessen Token genutzt wird. Ablauf für Agen
 
 **Mails durch die KI gestalten (ab 0.6.0):** `emails_get` liefert unter `aufbau` je Baustein (Text, Liste, Bild, Button,
 Hinweis, Schritte, Video, Trennlinie) die Felder, Pflichtangaben und ein gültiges Beispiel. Aussehen, Schrift, Farben und
-Fußzeile kommen aus der Vorlage und lassen sich über die KI nicht ändern. `emails_update` gilt sofort für die nächste Mail;
-frühere Fassungen holt `emails_restore` zurück.
+Fußzeile kommen aus der Vorlage und lassen sich über die KI nicht ändern. `emails_update` gilt sofort für die nächste Mail,
+außer es kommt Fremdes dazu (siehe „Vorschlag der KI“); frühere Fassungen holt `emails_restore` zurück.
 
 **Bilder aus der Medienbibliothek (ab 0.6.0):** Der Pfad, den EmDash liefert (`/_emdash/api/media/file/…`), darf direkt als
 Bildadresse stehen, auch beim Vorschaubild eines Videos. Beim Speichern kommt die Adresse der Website davor, im Produktfeld
@@ -323,21 +323,35 @@ Bildadressen ziehen bei einem Wechsel der Domain nicht mit: Mails mit Bildern er
 gestalten oder die Bilder danach neu einsetzen. Am besten JPG, PNG oder GIF verwenden.
 
 **Nach einem Update mit geänderten Werkzeugen ist der Zugriff aus**, bis ein Admin ihn dort neu bestätigt. Das gilt auch
-für das Update auf 0.6.0.
+für die Updates auf 0.6.0 und 0.7.0.
 
 **Token für die KI:** nur mit dem Bereich `mcp:tools:smtp-mailer`, **nie mit `admin`**. Soll die KI auch Bilder auswählen,
 zusätzlich `media:read`, zum Hochladen `media:write`. Ein Token mit `admin` darf bei
 EmDash fast alles, auch in anderen Plugins. Damit lassen sich zum Beispiel Einladungen und Anmeldungen anlegen.
 
-**Keine Bankverbindung durch die KI (ab 0.6.1):** Enthält eine Änderung der KI eine neue IBAN mit gültiger Prüfsumme, lehnt
-`emails_update` sie ganz ab, `emails_preview`, `emails_test` und `emails_restore` ebenso. Leerzeichen, Punkte oder verteilte
-Textstücke ändern daran nichts. Eine IBAN, die schon in der aktuellen Fassung steht, darf bleiben. Im Admin gibt es diese
-Grenze nicht. Links und Bilder ändert die KI weiter frei. Für die eigene Bankverbindung gibt es den Platzhalter
-`{undt.bank_iban}` aus den Firmendaten. Als Bankverbindung zählt ab 0.6.5 auch eine deutsche Kontonummer mit Bankleitzahl.
-**Bewusst nicht erkannt** werden Kontonummern ohne das Wort BLZ oder Bankleitzahl, ausgeschriebene Zahlen („null null“),
-Zahlungslinks und PayPal-Adressen und eine IBAN in einem Bild. Ebenso abgelehnt werden ab 0.6.5 neue unsichtbare Zeichen für
-die Schreibrichtung (U+061C, U+200F, U+202A bis U+202E, U+2066 bis U+2069), weil die Mail damit etwas anderes zeigt, als
-gespeichert ist. Das Produktfeld „E-Mails“ speichert EmDash selbst, dort greift die Sperre nicht.
+**Vorschlag der KI (ab 0.7.0):** Kommt durch eine KI etwas davon neu in eine Mail, wird die ganze Fassung nur ein Vorschlag. Bis
+ein Mensch ihn im Admin übernimmt, geht die bisherige Mail raus:
+
+- Links auf fremde Adressen, auch als bloßer Text wie `beispiel.de`
+- Bilder von fremden Adressen
+- E-Mail-Adressen und Telefonnummern
+- IBAN sowie Kontonummer mit Bankleitzahl
+
+Verglichen wird mit der Fassung, die gerade gilt, je Mail und Anrede. Es zählt die ganze Adresse: Ein anderer Pfad auf einer
+schon verlinkten fremden Website wartet auch. **Sofort gelten** die eigene Website (mit und ohne `www.`, `{seite.url}`), die eigene
+Medienbibliothek, die Kontaktdaten aus den Firmendaten und die Links, die eine Vorlage selbst mitbringt. Eine Subdomain zählt als
+fremd. Kontodaten warten immer; für die eigenen gibt es den Platzhalter `{undt.bank_iban}`.
+
+Die KI bekommt bei `emails_update` und `emails_restore` die Antwort `gespeichertAls: "vorschlag"`, `gilt: false` und unter `wartet`
+die Gründe. `emails_preview` nennt sie vorab, `emails_test` verschickt so einen Entwurf nicht. Je Mail und Anrede gibt es
+höchstens einen Vorschlag, ein neuer ersetzt den alten. Übernehmen und Verwerfen geht nur im Browser mit dem Recht, die Mail zu
+bearbeiten. Übernommen wird genau der angezeigte Vorschlag; hat sich inzwischen etwas geändert, lädt der Editor den neuen Stand.
+Vorschlag, Übernehmen und Verwerfen stehen im Protokoll, ohne die Adressen selbst.
+
+Die Prüfung liest Texte und Adressen, keine Bilder. Schau dir Fassungen der KI deshalb trotzdem an. Ganz abgelehnt werden ab
+0.6.5 neue unsichtbare Zeichen für die Schreibrichtung (U+061C, U+200F, U+202A bis U+202E, U+2066 bis U+2069), weil die Mail
+damit etwas anderes zeigt, als gespeichert ist. Im Admin gibt es diese Grenzen nicht.
+Das Produktfeld „E-Mails“ speichert EmDash selbst; dort gibt es keinen Vorschlag, Produkte veröffentlicht nur ein Mensch.
 
 **Fassungen der KI erkennen (ab 0.6.1):** In der Liste und im Editor steht „von KI“, bei den Versionen „KI über das Konto …“,
 im Protokoll beginnt der Eintrag mit „KI:“. Als KI gilt jeder Aufruf mit einem Token. Speichert danach ein Mensch, fällt der
@@ -345,7 +359,8 @@ Hinweis weg. Fassungen von vor 0.6.1 sind nicht gekennzeichnet.
 
 | Was | Über MCP |
 | --- | --- |
-| Mail-Texte lesen, prüfen, ändern, zurückholen (mit Versionen) | ja, `emdash.*`-Mails ändern nur Admins |
+| Mail-Texte lesen, prüfen, ändern, zurückholen (mit Versionen) | ja, `emdash.*`-Mails ändern nur Admins; Fremdes und Kontodaten nur als Vorschlag |
+| Vorschlag übernehmen oder verwerfen | nie, nur im Admin |
 | Testmail an das eigene Konto | ja, höchstens 10 pro Stunde, zusammen mit den Testmails im Admin |
 | Versand und Fehler in Zahlen (`sending_overview`), Warteschlange als Anzahl je Status (`scheduled_list`) | ja |
 | Einzelne Einträge der Warteschlange (`scheduled_list`) | nur mit „KI darf Kundendaten lesen“, Adressen nur für Admins |

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 (2026-12-28)
+
+- **Vorschlag der KI:** Schreibt eine KI einen neuen fremden Link, ein fremdes Bild, eine neue E-Mail-Adresse oder
+  Telefonnummer oder Kontodaten in eine Mail, gilt die Fassung erst, wenn du sie übernimmst. Bis dahin geht die bisherige Mail
+  raus. In der Liste steht „KI-Vorschlag“, in der Mail zeigt eine Karte jede neue Adresse ganz, mit Vorschau, Verwerfen und
+  Übernehmen. Alles andere, was die KI ändert, gilt weiter sofort.
+- **Kontodaten durch die KI** werden damit zum Vorschlag. Bisher wurden sie abgelehnt. Die Karte zeigt, ob sie in deinen
+  Firmendaten stehen.
+- Übernehmen und Verwerfen geht nur im Admin, nie mit einem Token. Die Versionen zeigen, wer übernommen hat.
+- Eine KI kann einen Entwurf mit so einer neuen Adresse nicht mehr als Testmail verschicken.
+- **Vorübergehende Absage des Mailservers:** Bei der Testmail und als letzter Fehler in der Übersicht steht nicht mehr „Keine
+  Verbindung“ und „Server und Port prüfen“, sondern dass der Server die Mail gerade nicht annimmt.
+- **Die Werkzeuge haben sich geändert.** Der KI-Zugriff ist nach dem Update aus, bis ein Admin ihn unter Plugins neu bestätigt.
+
 ## 0.6.6 (2026-12-28)
 
 - **Vorübergehende Absage des Mailservers:** Lehnt der Server eine Produktmail nach der Übertragung nur vorübergehend ab (zum
