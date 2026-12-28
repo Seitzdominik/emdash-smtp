@@ -108,7 +108,7 @@ describe("Status im Dashboard", () => {
 });
 
 describe("Mail-Liste", () => {
-	const st = (p: Partial<{ custom: boolean; ki: boolean; outdated: boolean; problem: string | null }> = {}) => ({ custom: false, ki: false, outdated: false, problem: null, version: null, updatedAt: null, updatedBy: null, ...p });
+	const st = (p: Partial<{ custom: boolean; ki: boolean; vorschlag: boolean; outdated: boolean; problem: string | null }> = {}) => ({ custom: false, ki: false, vorschlag: false, outdated: false, problem: null, version: null, updatedAt: null, updatedBy: null, ...p });
 
 	it("Badges nur für Abweichungen", () => {
 		expect(mailBadges({ formen: ["du", "sie"], status: { du: st(), sie: st() } })).toEqual([]);
@@ -117,6 +117,8 @@ describe("Mail-Liste", () => {
 		expect(mailBadges({ formen: ["du"], status: { du: st({ custom: true, outdated: true }), sie: null } }).map((b) => b.text)).toEqual(["angepasst", "Vorlage neu"]);
 		expect(mailBadges({ formen: ["du", "sie"], status: { du: st({ custom: true }), sie: st({ custom: true, ki: true }) } }).map((b) => b.text)).toEqual(["angepasst", "von KI (Sie)"]);
 		expect(mailBadges({ formen: ["du"], status: { du: st({ custom: true, ki: true }), sie: null } }).map((b) => b.text)).toEqual(["angepasst", "von KI"]);
+		expect(mailBadges({ formen: ["du", "sie"], status: { du: st(), sie: st({ vorschlag: true }) } }).map((b) => b.text)).toEqual(["KI-Vorschlag (Sie)"]);
+		expect(mailBadges({ formen: ["du"], status: { du: st({ custom: true, vorschlag: true }), sie: null } }).map((b) => b.text)).toEqual(["KI-Vorschlag", "angepasst"]);
 		const err = mailBadges({ formen: ["du", "sie"], status: { du: st(), sie: st({ custom: true, outdated: true, problem: "betreff: fehlt" }) } });
 		expect(err.map((b) => b.text)).toEqual(["Fehler", "angepasst (Sie)"]);
 		expect(err[0]!.title).toContain("Sie-Fassung");

@@ -19,7 +19,7 @@ const TEST_TO_ID = "sm-test-to";
 
 type TestResult =
 	| { ok: true; source: "admin" | "secrets"; host: string; port: number; connectMs: number; sendMs: number; totalMs: number }
-	| { ok: false; error: string; kind?: string; message: string; detail?: string | null; totalMs?: number };
+	| { ok: false; error: string; kind?: string; temporary?: boolean; message: string; detail?: string | null; totalMs?: number };
 
 const SOURCE_LABEL = { admin: "Eingabe im Admin", secrets: "Secrets (SMTP_*)" } as const;
 
@@ -482,7 +482,7 @@ function TestOutcome({ result }: { result: TestResult }) {
 	}
 	return (
 		<div className="sm-notice sm-notice--error">
-			<strong>{(result.kind && KIND_TITLE[result.kind]) || "Nicht gesendet"}</strong>
+			<strong>{result.temporary ? "Gerade nicht angenommen" : (result.kind && KIND_TITLE[result.kind]) || "Nicht gesendet"}</strong>
 			<span>{result.message}</span>
 			{result.detail && (
 				<span>

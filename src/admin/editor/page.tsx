@@ -12,6 +12,7 @@ import { rootCrumb, type SectionProps } from "../sections/types";
 import { Button, Card, Chip, Icon, MainAside, PageHeader, Segmented, useConfirm, useGuard, type MenuItem } from "../ui";
 import { BlockList, type BlockIssue, type Variable } from "./blocks";
 import { PlaceholderRows } from "./placeholders";
+import { ProposalCard, type ProposalPreviewData } from "./proposal";
 import { PlainField, TargetContext, type InsertTarget } from "./richtext";
 
 type Failure = Omit<ApiFailure, "issues"> & { issues?: BlockIssue[] };
@@ -46,7 +47,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 	const [tab, setTab] = React.useState<"html" | "text">("html");
 	const [width, setWidth] = React.useState<"desktop" | "mobile">("desktop");
 	const [scheme, setScheme] = React.useState<"light" | "dark">("light");
-	const [busy, setBusy] = React.useState<null | "save" | "test" | "reset" | "restore">(null);
+	const [busy, setBusy] = React.useState<null | "save" | "test" | "reset" | "restore" | "accept" | "discard">(null);
 	const [notice, setNotice] = React.useState<{ tone: "ok" | "error" | "warn"; text: string } | null>(null);
 	const target = React.useRef<InsertTarget | null>(null);
 	const versionsRef = React.useRef<HTMLDivElement>(null);
@@ -146,6 +147,35 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 		}
 	};
 
+	// Vorschlag der KI: immer mit der angezeigten Kennung und dem angezeigten Stand der Mail
+	const proposal = state.vorschlag;
+	const decide = async (was: "accept" | "discard") => {
+		if (!proposal) return;
+		if (was === "accept" && dirty && !(await ask({ title: "Ungespeicherte Änderungen verwerfen?", text: "Danach gilt der Vorschlag der KI.", confirmLabel: "Verwerfen und übernehmen", tone: "danger" }))) return;
+		setBusy(was);
+		setNotice(null);
+		try {
+			const r = await call<MailEditorState>(`mails/proposal-${was}`, { id, anrede, kennung: proposal.kennung, revision: state.revision });
+			const stand = r.ok ? r : r.error === "CONFLICT" ? await call<MailEditorState>("mails/get", { id, anrede }) : null;
+			// Ein eigener Entwurf bleibt beim Verwerfen stehen, mit seinem alten Stand der Mail
+			if (stand?.ok) was === "discard" && dirty ? setState({ ...state, vorschlag: stand.vorschlag }) : apply(stand);
+			if (r.ok) setNotice({ tone: "ok", text: was === "accept" ? "Übernommen. Ab jetzt verschickt die Website diese Fassung." : "Vorschlag verworfen. Die Mail bleibt, wie sie ist." });
+			else setNotice({ tone: r.error === "CONFLICT" ? "warn" : "error", text: r.message ?? r.error });
+		} catch (e) {
+			setNotice({ tone: "error", text: errorText(e) });
+		} finally {
+			setBusy(null);
+		}
+	};
+	const previewProposal = async (): Promise<ProposalPreviewData | string> => {
+		try {
+			const r = await call<ProposalPreviewData & { ok: true }>("mails/proposal-preview", { id, anrede, kennung: proposal?.kennung });
+			return r.ok ? r : (r.message ?? r.error);
+		} catch (e) {
+			return errorText(e);
+		}
+	};
+
 	const loadVersion = async (version: number) => {
 		if (dirty && !(await ask({ title: "Ungespeicherte Änderungen ersetzen?", text: `Version ${version} wird in den Editor geladen.`, confirmLabel: "Ersetzen", tone: "danger" }))) return;
 		const r: { ok: true; content: MailContent } | Failure = await call<{ ok: true; content: MailContent }>("mails/version", { id, anrede, version });
@@ -211,7 +241,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 						<Segmented<Anrede>
 							label="Fassung bearbeiten"
 							value={anrede}
-							options={(state.mail.formen as Anrede[]).map((a) => ({ value: a, label: ANREDE_LABEL[a], badge: a !== anrede && state.otherCustom ? "angepasst" : undefined }))}
+							options={(state.mail.formen as Anrede[]).map((a) => ({ value: a, label: ANREDE_LABEL[a], badge: a === anrede ? undefined : state.otherVorschlag ? "KI-Vorschlag" : state.otherCustom ? "angepasst" : undefined }))}
 							onChange={(a) => a !== anrede && guard(() => go({ section: "mails", mail: { id, anrede: a } }))}
 						/>
 						<span className="sm-sub">
@@ -226,6 +256,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 					{notice.text}
 				</p>
 			)}
+			{proposal && <ProposalCard key={proposal.kennung} proposal={proposal} canEdit={state.canEdit} busy={busy === null || busy === "accept" || busy === "discard" ? busy : "other"} onAccept={() => void decide("accept")} onDiscard={() => void decide("discard")} onPreview={previewProposal} />}
 			{!state.canEdit && <p className="sm-notice sm-notice--warn">Diese Mail enthält einen Einmal-Link von EmDash. Anpassen darf sie nur ein Admin; du kannst sie ansehen und als Testmail schicken.</p>}
 			{state.status.problem && <p className="sm-notice sm-notice--error">Diese Fassung passt nicht mehr zur Vorlage, deshalb geht der Standardtext raus: {state.status.problem}</p>}
 			{state.otherCustom && <p className="sm-sub">Die {anrede === "du" ? "Sie" : "Du"}-Fassung dieser Mail ist ebenfalls angepasst. Änderungen hier gelten nur für die {ANREDE_LABEL[anrede]}-Fassung.</p>}
@@ -316,7 +347,7 @@ function StatusChips({ state }: { state: MailEditorState }) {
 				<Chip>Standardtext</Chip>
 			)}
 			{state.custom?.ki && (
-				<span title="Diese Fassung hat eine KI gespeichert.">
+				<span title={`Diese Fassung hat eine KI geschrieben${state.custom.uebernommenVon ? `, übernommen von ${state.custom.uebernommenVon}` : ""}.`}>
 					<Chip tone="info">von KI</Chip>
 				</span>
 			)}
@@ -361,6 +392,7 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 								<span className="sm-sub">
 									{dateTime(v.at)}
 									{v.by ? ` · ${v.ki ? "KI über das Konto " : ""}${v.by}` : v.ki ? " · KI" : ""}
+									{v.uebernommenVon ? ` · übernommen von ${v.uebernommenVon}` : ""}
 								</span>
 							</span>
 							<span>

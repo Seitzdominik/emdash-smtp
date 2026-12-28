@@ -71,6 +71,27 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-details[open] summary{margin-bottom:8px}
 .sm-version{grid-template-columns:150px 1fr !important}
 .sm-version .sm-badge{margin-left:6px}
+.sm-vorschlag-kopf,.sm-vorschlag li{display:flex;gap:12px;align-items:flex-start}
+.sm-vorschlag svg{flex:none}
+.sm-vorschlag-kopf>svg{color:var(--sm-warn)}
+.sm-vorschlag p{margin:0}
+.sm-vorschlag-neu{border-top:1px solid var(--sm-line);padding-top:14px;display:grid;gap:10px}
+.sm-vorschlag ul{list-style:none;margin:0;padding:0}
+.sm-vorschlag li{padding:12px 0;border-top:1px solid var(--sm-line)}
+.sm-vorschlag li:first-child{border-top:0;padding-top:0}
+.sm-vorschlag li:last-child{padding-bottom:0}
+.sm-vorschlag li>svg{color:var(--sm-sub);margin-top:1px}
+.sm-vorschlag li>div{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.sm-vorschlag li strong{font-weight:500}
+.sm-ziel{color:var(--sm-text)}
+.sm-vorschlag-fuss{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;border-top:1px solid var(--sm-line);padding-top:14px}
+.sm-vorschlag-fuss>:first-child{margin-right:auto}
+dialog.sm-vorschau{position:fixed;inset:0;margin:auto;width:min(760px,calc(100vw - 32px));height:fit-content;max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;padding:18px;border:1px solid var(--sm-line);border-radius:12px;background:var(--sm-bg);color:var(--sm-text)}
+dialog.sm-vorschau[open]{display:flex;flex-direction:column;gap:12px}
+dialog.sm-vorschau::backdrop{background:rgb(0 0 0/.45)}
+.sm-vorschau h3{margin:0;font-size:15px;font-weight:600}
+.sm-vorschau .eda-seg{align-self:flex-start}
+.sm-vorschau .sm-frame{height:min(640px,60dvh);box-sizing:border-box}
 .sm-modal{position:fixed;inset:0;z-index:50;background:rgb(0 0 0 / .45);display:flex;align-items:center;justify-content:center;padding:20px}
 .sm-modal-box{background:var(--sm-bg);color:var(--sm-text);border-radius:12px;padding:18px;width:min(860px,100%);max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .sm-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}

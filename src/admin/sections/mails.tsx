@@ -23,10 +23,12 @@ export function mailBadges(m: Pick<Mail, "formen" | "status">): { tone: "ok" | "
 	const out: { tone: "ok" | "warn" | "error" | "info"; text: string; title?: string }[] = [];
 	const problem = st.find(([, s]) => s.problem);
 	if (problem) out.push({ tone: "error", text: "Fehler", title: `${problem[0] === "du" ? "Du" : "Sie"}-Fassung passt nicht mehr, es geht der Standardtext raus: ${problem[1].problem}` });
+	const vorschlag = st.filter(([, s]) => s.vorschlag).map(([a]) => a);
+	if (vorschlag.length) out.push({ tone: "warn", text: vorschlag.length === forms.length ? "KI-Vorschlag" : `KI-Vorschlag (${vorschlag[0] === "du" ? "Du" : "Sie"})`, title: "Diese Fassung gilt erst, wenn du sie in der Mail übernimmst." });
 	const custom = st.filter(([, s]) => s.custom).map(([a]) => a);
 	const ki = st.filter(([, s]) => s.custom && s.ki).map(([a]) => a);
 	if (custom.length) out.push({ tone: "info", text: custom.length === forms.length || forms.length === 1 ? "angepasst" : `angepasst (${custom[0] === "du" ? "Du" : "Sie"})` });
-	if (ki.length) out.push({ tone: "info", text: ki.length === forms.length ? "von KI" : `von KI (${ki[0] === "du" ? "Du" : "Sie"})`, title: "Diese Fassung hat eine KI gespeichert." });
+	if (ki.length) out.push({ tone: "info", text: ki.length === forms.length ? "von KI" : `von KI (${ki[0] === "du" ? "Du" : "Sie"})`, title: "Diese Fassung hat eine KI geschrieben." });
 	if (st.some(([, s]) => s.outdated && !s.problem)) out.push({ tone: "warn", text: "Vorlage neu", title: "Die Vorlage wurde aktualisiert; die eigene Fassung passt weiter." });
 	return out;
 }
@@ -61,12 +63,22 @@ export function bySubgroup<T extends { untergruppe: string | null }>(list: T[]):
 	return [...map.entries()].sort((a, b) => subgroupOrder(a[0]) - subgroupOrder(b[0]) || String(a[0]).localeCompare(String(b[0]))).map(([title, l]) => ({ title, list: l }));
 }
 
-/** Filter der Mail-Liste: Herkunft (aus den geladenen Mails) und „angepasst“ */
-export function mailFilters(mails: Pick<Mail, "herkunft">[]): FilterDef[] {
+type MitVorschlag = { status?: { [a in Anrede]?: { custom: boolean; vorschlag?: boolean } | null } };
+const hatVorschlag = (m: MitVorschlag) => Boolean(m.status?.du?.vorschlag || m.status?.sie?.vorschlag);
+
+/** Welche Fassung beim Öffnen: die verschickte, außer nur in der anderen wartet ein Vorschlag */
+export function openForm(m: Pick<Mail, "formen" | "status">, anrede: Anrede): Anrede {
+	const forms = m.formen as Anrede[];
+	const start = forms.includes(anrede) ? anrede : "du";
+	return m.status[start]?.vorschlag ? start : (forms.find((a) => m.status[a]?.vorschlag) ?? start);
+}
+
+/** Filter der Mail-Liste: Herkunft (aus den geladenen Mails), „angepasst“ und, wenn etwas wartet, „KI-Vorschlag“ */
+export function mailFilters(mails: (Pick<Mail, "herkunft"> & MitVorschlag)[]): FilterDef[] {
 	const herkunft = new Map<string, { label: string; order: number }>();
 	for (const m of mails) herkunft.set(m.herkunft.key, { label: m.herkunft.label, order: m.herkunft.order });
 	const options = [...herkunft.entries()].sort((a, b) => a[1].order - b[1].order || a[1].label.localeCompare(b[1].label)).map(([value, h]) => ({ value, label: h.label }));
-	return [{ key: "herkunft", label: "Herkunft", options }, { key: "angepasst", label: "angepasst" }];
+	return [{ key: "herkunft", label: "Herkunft", options }, { key: "angepasst", label: "angepasst" }, ...(mails.some(hatVorschlag) ? [{ key: "vorschlag", label: "KI-Vorschlag" }] : [])];
 }
 
 /** Mails nach Suche und Filtern */
@@ -76,7 +88,8 @@ export function filterMails<T extends Pick<Mail, "titel" | "beschreibung" | "id"
 		(m) =>
 			(!query || `${m.titel} ${m.beschreibung} ${m.id}`.toLowerCase().includes(query)) &&
 			(!filters.herkunft || m.herkunft.key === filters.herkunft) &&
-			(!filters.angepasst || Boolean(m.status.du?.custom || m.status.sie?.custom)),
+			(!filters.angepasst || Boolean(m.status.du?.custom || m.status.sie?.custom)) &&
+			(!filters.vorschlag || hatVorschlag(m)),
 	);
 }
 
@@ -152,7 +165,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 		groups.set(m.herkunft.key, g);
 	}
 	const sorted = [...groups.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
-	const open = (m: Mail) => go({ section: "mails", mail: { id: m.id, anrede: (m.formen as Anrede[]).includes(data.anrede) ? data.anrede : "du" } });
+	const open = (m: Mail) => go({ section: "mails", mail: { id: m.id, anrede: openForm(m, data.anrede) } });
 
 	return (
 		<>
@@ -163,7 +176,7 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 				info={
 					<>
 						<p>Eine Zeile anklicken, um die Vorlage zu bearbeiten. Verschickt wird die {data.anrede === "sie" ? "Sie" : "Du"}-Fassung{data.isAdmin ? "; die Anrede stellst du unter Einstellungen um" : ""}.</p>
-						<p>Badges zeigen nur Abweichungen: „angepasst“ (eigener Text), „von KI“ (die KI hat ihn gespeichert), „Vorlage neu“ (die Vorlage wurde aktualisiert) und „Fehler“ (es geht der Standardtext raus).</p>
+						<p>Badges zeigen nur Abweichungen: „angepasst“ (eigener Text), „von KI“ (die KI hat ihn geschrieben), „KI-Vorschlag“ (gilt erst, wenn du ihn übernimmst), „Vorlage neu“ (die Vorlage wurde aktualisiert) und „Fehler“ (es geht der Standardtext raus).</p>
 					</>
 				}
 			/>

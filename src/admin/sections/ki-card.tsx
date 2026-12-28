@@ -56,7 +56,7 @@ export function KiCard() {
 			intro="Was KI-Programme über MCP lesen dürfen."
 			info={
 				<>
-					<p>Den Zugriff selbst schaltest du unter Plugins bei „SMTP-Versand“ ein. KI-Programme können dann Mail-Texte bearbeiten und Zahlen zum Versand lesen.</p>
+					<p>Den Zugriff selbst schaltest du unter Plugins bei „SMTP-Versand“ ein. KI-Programme können dann Mail-Texte bearbeiten und Zahlen zum Versand lesen. Neue fremde Links, Bilder und Kontodaten gelten erst, wenn du sie in der Mail übernimmst.</p>
 					<p>Zugangsdaten, Freigaben und Abmeldungen erreicht eine KI nie. E-Mail-Adressen sieht sie nur, wenn der Schalter an ist und sie das Konto eines Admins nutzt.</p>
 				</>
 			}
