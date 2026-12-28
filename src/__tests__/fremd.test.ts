@@ -198,8 +198,20 @@ describe("Kontodaten", () => {
 	});
 });
 
-it("lange Texte ohne Treffer bleiben schnell", () => {
-	const t0 = Date.now();
-	for (const s of ["a".repeat(200_000), "a.".repeat(100_000), "0 ".repeat(100_000), "@".repeat(200_000), "a@".repeat(50_000), "-".repeat(200_000), "+".repeat(200_000), "https:".repeat(20_000), "0123456 x ".repeat(20_000)]) neu({ ...base, betreff: s });
-	expect(Date.now() - t0).toBeLessThan(8000);
+describe("lange Texte", () => {
+	// Die Zeit darf nur mit der Länge wachsen. Die Grenze ist weit, weil der Rechner der Action langsam ist.
+	const lang = ["a", "a.", "0 ", "@", "a@", "-", "+", "https:", "0123456 x ", "a@b.example,", "b.example ", "b.example,", "https://b.example ", "https://shop.example/(", "shop.example/,", "{seite.name} b.example "];
+	it.each(lang)("viele „%s“ bleiben schnell und brechen nicht ab", { timeout: 30_000 }, (s) => {
+		const t0 = Date.now();
+		neu({ ...base, betreff: s.repeat(Math.floor(200_000 / s.length)) });
+		expect(Date.now() - t0).toBeLessThan(6000);
+	});
+
+	it("eine fremde Adresse am Ende vieler eigener wartet, auch wenn alles aneinanderhängt", () => {
+		for (const n of [1, 19, 20, 21, 500]) {
+			for (const eigen of ["https://shop.example/(", "shop.example/,", "info@shop.example,"]) {
+				expect(neu(mit(text(`${eigen.repeat(n)}https://fremd.example`))).length, `${n} ${eigen}`).toBeGreaterThan(0);
+			}
+		}
+	});
 });

@@ -204,21 +204,37 @@ interface Stueck {
 
 const SATZENDE = /[.,;:!?'’)\]}*_…]+$/;
 
-/** Manche Programme lassen eine Adresse an Klammern oder Kommas enden und lesen dahinter neu. Fremde warten ohnehin. */
-function dahinter(adresse: string, treffer: Treffer, start: number, u: Umfeld, out: Stueck[]): void {
-	const rest = treffer.eigen ? /[()[\]{},;|*'’]/.exec(adresse) : null;
-	if (rest) imWort(adresse.slice(rest.index + 1), start + rest.index + 1, u, out);
+/** Ein Teil eines Worts, der noch zu lesen ist */
+interface Offen {
+	wort: string;
+	start: number;
+	/** Hier steht sicher keine Adresse mit „https:“ und Ähnlichem mehr */
+	ohneSchema?: boolean;
+	/** So oft ging es schon hinter einer eigenen Adresse weiter */
+	tiefe: number;
 }
+const MAX_TIEFE = 20;
 
 /** Ein Wort ohne Leerzeichen nach Adressen absuchen */
 function imWort(wort: string, start: number, u: Umfeld, out: Stueck[]): void {
-	const schema = /(?:https?|ftp):(?=[^.,;:!?)])|[a-z][a-z0-9+-]{0,30}:\/\/|(?:mailto|tel|sms|callto|facetime|whatsapp|skype|sips?):(?=.)/i.exec(wort);
+	// Eine Liste statt Rekursion: Ein Wort kann aus sehr vielen Adressen bestehen
+	const offen: Offen[] = [{ wort, start, tiefe: 0 }];
+	for (let teil = offen.pop(); teil; teil = offen.pop()) teilLesen(teil, u, out, offen);
+}
+
+function teilLesen({ wort, start, ohneSchema, tiefe }: Offen, u: Umfeld, out: Stueck[], offen: Offen[]): void {
+	/** Manche Programme lassen eine Adresse an Klammern oder Kommas enden und lesen dahinter neu. Fremde warten ohnehin. */
+	const dazu = (adresse: string, treffer: Treffer, von: number) => {
+		const rest = treffer.eigen ? /[()[\]{},;|*'’]/.exec(adresse) : null;
+		if (rest && tiefe < MAX_TIEFE) offen.push({ wort: adresse.slice(rest.index + 1), start: von + rest.index + 1, tiefe: tiefe + 1 });
+		// Zu verschachtelt, um sie sicher einzuordnen: wartet
+		out.push({ von, bis: von + adresse.length, treffer: rest && tiefe >= MAX_TIEFE ? { ...treffer, eigen: false } : treffer });
+	};
+	const schema = ohneSchema ? null : /(?:https?|ftp):(?=[^.,;:!?)])|[a-z][a-z0-9+-]{0,30}:\/\/|(?:mailto|tel|sms|callto|facetime|whatsapp|skype|sips?):(?=.)/i.exec(wort);
 	if (schema) {
-		imWort(wort.slice(0, schema.index), start, u, out);
+		offen.push({ wort: wort.slice(0, schema.index), start, ohneSchema: true, tiefe });
 		const adresse = wort.slice(schema.index).replace(SATZENDE, "");
-		const treffer = webZiel(adresse, u);
-		out.push({ von: start + schema.index, bis: start + schema.index + adresse.length, treffer });
-		dahinter(adresse, treffer, start + schema.index, u, out);
+		dazu(adresse, webZiel(adresse, u), start + schema.index);
 		return;
 	}
 	const at = wort.indexOf("@");
@@ -230,8 +246,7 @@ function imWort(wort: string, start: number, u: Umfeld, out: Stueck[]): void {
 			const von = at - lokal.length;
 			const bis = at + 1 + domain;
 			out.push({ von: start + von, bis: start + bis, treffer: mailZiel(wort.slice(von, bis), u) });
-			imWort(wort.slice(0, von), start, u, out);
-			imWort(wort.slice(bis), start + bis, u, out);
+			offen.push({ wort: wort.slice(0, von), start, ohneSchema: true, tiefe }, { wort: wort.slice(bis), start: start + bis, ohneSchema: true, tiefe });
 			return;
 		}
 	}
@@ -247,9 +262,7 @@ function imWort(wort: string, start: number, u: Umfeld, out: Stueck[]): void {
 			if (laenge) {
 				const pfad = ort + laenge === m.index + m[0].length ? (/^(?::\d+)?(?:[/?#].*)?/s.exec(wort.slice(ort + laenge))![0].replace(SATZENDE, "")) : "";
 				const roh = teil.slice(0, laenge) + pfad;
-				const treffer = webZiel(`https://${roh}`, u);
-				out.push({ von: start + ort, bis: start + ort + roh.length, treffer });
-				dahinter(roh, treffer, start + ort, u, out);
+				dazu(roh, webZiel(`https://${roh}`, u), start + ort);
 				bisher = ort + roh.length;
 			}
 			ort += teil.length;
@@ -293,9 +306,14 @@ function telefonnummern(roh: string, u: Umfeld, out: Stueck[]): void {
 function imText(text: string, u: Umfeld): Stueck[] {
 	const out: Stueck[] = [];
 	for (const m of text.matchAll(/[^\s<>"„“”«»‹›\u0001]+/g)) imWort(m[0], m.index, u, out);
-	let rest = text;
-	for (const s of out) rest = rest.slice(0, s.von) + "\u0001".repeat(s.bis - s.von) + rest.slice(s.bis);
-	telefonnummern(rest, u, out);
+	out.sort((a, b) => a.von - b.von);
+	// Gefundene Adressen ausblenden, darin steckt keine eigene Telefonnummer
+	let rest = "";
+	for (const s of out) {
+		if (s.von > rest.length) rest += text.slice(rest.length, s.von);
+		if (s.bis > rest.length) rest += "\u0001".repeat(s.bis - rest.length);
+	}
+	telefonnummern(rest + text.slice(rest.length), u, out);
 	return out;
 }
 
@@ -328,7 +346,16 @@ function einsetzen(text: string, wert: (name: string) => string): Eingesetzt {
 
 /** Ursprünglicher Text einer Fundstelle; null, wenn sie ganz aus dem Wert eines Platzhalters kommt */
 function urspruenglich(text: string, e: Eingesetzt, s: Stueck): { von: number; text: string } | null {
-	const dabei = e.teile.filter((t) => t.bis > s.von && t.von < s.bis);
+	// Die Stücke sind sortiert: das erste suchen, das hinter dem Anfang endet
+	let ab = 0;
+	for (let bis = e.teile.length; ab < bis; ) {
+		const mitte = (ab + bis) >> 1;
+		if (e.teile[mitte]!.bis > s.von) bis = mitte;
+		else ab = mitte + 1;
+	}
+	let nach = ab;
+	while (nach < e.teile.length && e.teile[nach]!.von < s.bis) nach++;
+	const dabei = e.teile.slice(ab, nach);
 	if (dabei.length === 1 && dabei[0]!.wert) return null;
 	const von = dabei[0]!;
 	const bis = dabei[dabei.length - 1]!;
