@@ -10,13 +10,14 @@
  *
  * Gestaltung gern an die Website anpassen (Layout, Schriften). Bitte beibehalten:
  * - keine Analytics-, Tracking- oder Fremd-Skripte auf dieser Seite (der Token steht in der Adresse)
- * - die Kopfzeilen unten (noindex, kein Cache, Referrer nur auf der eigenen Website)
- *
- * Warum `Referrer-Policy: same-origin` und nicht `no-referrer` (ab 0.3.3): Mit `no-referrer` schicken Browser beim
- * Absenden des Formulars `Origin: null`; die CSRF-Prüfung von EmDash lehnt das mit 403 CSRF_REJECTED ab.
- * `same-origin` lässt den Origin beim eigenen POST stehen und gibt die Adresse mit Token trotzdem nie an andere
- * Websites weiter. Nicht auf `no-referrer` zurückstellen.
+ * - die Kopfzeilen unten (noindex, kein Cache, Referrer ohne Pfad und Token)
  * - den Token nicht loggen und nicht weitergeben, nur an das Formular
+ * Hat die Website eine Liste geschützter Seiten (im Starter PROTECTED_PREFIXES in src/utils/csp.ts), gehört /abmelden
+ * hinein: Das hält Statistik und fremde Skripte fern.
+ *
+ * Warum `Referrer-Policy: strict-origin` (ab 0.7.2): Browser nennen damit überall nur die Domain, auch der nächsten Seite
+ * der eigenen Website, und der Origin beim Absenden des Formulars bleibt stehen. Nicht auf `no-referrer` stellen: Damit
+ * schicken Browser `Origin: null`, und die CSRF-Prüfung von EmDash lehnt das mit 403 CSRF_REJECTED ab.
  */
 export const prerender = false;
 
@@ -33,7 +34,7 @@ const action = token ? `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=${encodeU
 const NEWSLETTER = "Bekommst du außerdem einen Newsletter, melde ihn bitte über den Link in der Newsletter-Mail ab.";
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
-Astro.response.headers.set("Referrer-Policy", "same-origin");
+Astro.response.headers.set("Referrer-Policy", "strict-origin");
 Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 ---
 
@@ -43,7 +44,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="robots" content="noindex, nofollow" />
-		<meta name="referrer" content="same-origin" />
+		<meta name="referrer" content="strict-origin" />
 		<title>Werbung abbestellen</title>
 		<style>
 			body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; padding: 48px 20px; color: #171717; background: #fafafa; }

@@ -2,8 +2,8 @@
  * Vorlage der Abmeldeseite (vorlagen/src/pages/abmelden.astro) und die CSRF-Prüfung von EmDash.
  *
  * Fund aus dem Ende-zu-Ende-Test von 0.3.2: Mit `Referrer-Policy: no-referrer` schickt Chrome beim Formular-POST
- * `Origin: null`, EmDash antwortet 403 CSRF_REJECTED. Die Vorlage muss deshalb `same-origin` setzen. Der zweite
- * Teil prüft an der installierten EmDash-Version, dass genau diese Origins so behandelt werden.
+ * `Origin: null`, EmDash antwortet 403 CSRF_REJECTED. Die Vorlage setzt deshalb `strict-origin` (bis 0.7.1 `same-origin`).
+ * Der zweite Teil prüft an der installierten EmDash-Version, dass genau diese Origins so behandelt werden.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,9 +16,9 @@ const page = readFileSync(join(here, "../../vorlagen/src/pages/abmelden.astro"),
 const code = page.replace(/\/\*\*[\s\S]*?\*\//g, "");
 
 describe("Vorlage Abmeldeseite", () => {
-	it("Referrer nur auf der eigenen Website (Kopfzeile und meta), nie no-referrer", () => {
-		expect(code).toMatch(/headers\.set\("Referrer-Policy", "same-origin"\)/);
-		expect(code).toMatch(/<meta name="referrer" content="same-origin" \/>/);
+	it("Referrer nennt nur die Domain (Kopfzeile und meta), nie no-referrer", () => {
+		expect(code).toMatch(/headers\.set\("Referrer-Policy", "strict-origin"\)/);
+		expect(code).toMatch(/<meta name="referrer" content="strict-origin" \/>/);
 		expect(code).not.toContain("no-referrer");
 	});
 
@@ -49,7 +49,7 @@ describe("CSRF-Prüfung von EmDash für öffentliche Routen", () => {
 	const url = new URL("https://shop.example/_emdash/api/plugins/smtp-mailer/unsubscribe?t=x");
 	const post = (origin?: string) => new Request(url, { method: "POST", headers: origin ? { Origin: origin } : {}, body: "bestaetigt=1" });
 
-	it("Origin null (no-referrer) wird abgelehnt: deshalb same-origin in der Vorlage", async () => {
+	it("Origin null (no-referrer) wird abgelehnt: deshalb strict-origin in der Vorlage", async () => {
 		const check = await load();
 		expect(check(post("null"), url)?.status).toBe(403);
 	});

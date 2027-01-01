@@ -605,19 +605,20 @@ Mailprogramme und Virenscanner rufen Links vorab auf; das würde Empfänger:inne
 
 1. Vorlage `node_modules/emdash-smtp/vorlagen/src/pages/abmelden.astro` nach `src/pages/abmelden.astro` der
    Website kopieren (Gestaltung anpassbar; keine Analytics- oder Fremd-Skripte, Kopfzeilen beibehalten).
+   `/abmelden` gehört außerdem in `PROTECTED_PREFIXES` der Website (im Starter `src/utils/csp.ts`).
 2. In `astro.config`: `smtpMailer({ ..., unsubscribePage: "/abmelden" })`. Erlaubt ist nur ein Pfad der eigenen
    Website (führendes `/`, kein `//`, keine Query); sonst Warnung beim Start und das bisherige Verhalten.
 
 Dann gilt: Der Link (GET) trägt nichts ein, sondern leitet mit dem Token auf `/abmelden?t=…`. Die Seite
-(`noindex`, `Cache-Control: private, no-store`, `Referrer-Policy: same-origin`) zeigt einen Knopf, der POST an
+(`noindex`, `Cache-Control: private, no-store`, `Referrer-Policy: strict-origin`) zeigt einen Button, der POST an
 emdash-smtp schickt; danach geht es zurück auf `/abmelden?status=abgemeldet` (ohne Token). Die Ein-Klick-Abmeldung
 im Mailprogramm (POST mit `List-Unsubscribe=One-Click`) meldet weiterhin sofort ab. Ein ungültiger Token ergibt
 400 ohne Weiterleitung.
 
-Wichtig: Die Seite muss `Referrer-Policy: same-origin` setzen, nicht `no-referrer`. Mit `no-referrer` schicken
-Browser beim Absenden `Origin: null`, und EmDash lehnt den Knopf mit 403 `CSRF_REJECTED` ab (Fund im Test von
-0.3.2). `same-origin` gibt die Adresse mit Token trotzdem nie an fremde Websites weiter. Wer die Vorlage aus 0.3.2
-schon kopiert hat: beide Stellen (Kopfzeile und `<meta name="referrer">`) ändern.
+Wichtig: Die Seite muss `Referrer-Policy: strict-origin` setzen (ab 0.7.2, vorher `same-origin`). Browser nennen damit
+überall nur die Domain, auch der nächsten Seite der eigenen Website. Nicht `no-referrer` nehmen: Damit schicken Browser beim
+Absenden `Origin: null`, und EmDash lehnt den Button mit 403 `CSRF_REJECTED` ab. Wer die Vorlage schon kopiert hat: beide
+Stellen (Kopfzeile und `<meta name="referrer">`) ändern.
 
 **Fehler in der Einrichtung (ab 0.3.3).** Scheitert eine Mail an der Einrichtung (z. B. Werbung ohne Website-URL,
 Auslöser nicht angemeldet, SMTP-Anmeldung oder Absender abgelehnt), zeigt „Geplant“ den Grund und den Knopf

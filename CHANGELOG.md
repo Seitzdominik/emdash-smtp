@@ -1,5 +1,11 @@
 # Changelog
 
+## Noch ohne Version
+
+- **Abmeldeseite (Vorlage):** `Referrer-Policy: strict-origin` statt `same-origin`, als Kopfzeile und als meta. Wer die Vorlage
+  schon kopiert hat, ändert beide Stellen in der eigenen `src/pages/abmelden.astro` und trägt `/abmelden` in
+  `PROTECTED_PREFIXES` der Website ein.
+
 ## 0.7.1 (2026-12-28)
 
 - **Vorschlag der KI:** Nach „Übernehmen“ und „Verwerfen“ steht der Fokus auf der Meldung. Bisher ging er verloren, und mit der
