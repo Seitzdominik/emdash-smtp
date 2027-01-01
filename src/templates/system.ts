@@ -14,7 +14,7 @@ export const SYSTEM_SOURCE = "system";
 export const SYSTEM_PLUGIN = "emdash";
 const VERSION = "emdash-1.7";
 
-/** Linkpfade der EmDash-Systemmails (Stand EmDash 1.7.0, @emdash-cms/auth) */
+/** Linkpfade der EmDash-Systemmails (geprüft mit EmDash 1.7.0 und 1.8.0, @emdash-cms/auth) */
 export const SYSTEM_LINKS = [
 	{ id: "emdash.login-link", path: "/_emdash/api/auth/magic-link/verify" },
 	{ id: "emdash.invite", path: "/admin/invite/accept" },
