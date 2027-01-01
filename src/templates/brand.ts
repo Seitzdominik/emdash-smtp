@@ -237,6 +237,18 @@ function logoOf(asset: { url?: string; alt?: string; width?: number | null; heig
 	return { url, alt: asset.alt || siteName, width, height };
 }
 
+/** Adresse der Website (https://…), ohne Angabe aus den EmDash-Einstellungen; null = keine oder nicht lesbar */
+export async function siteOrigin(given?: string | null): Promise<string | null> {
+	const origin = cleanOrigin(given);
+	if (origin) return origin;
+	try {
+		const { getSiteSettings } = await import("emdash");
+		return cleanOrigin(((await getSiteSettings()) as { url?: string } | null)?.url);
+	} catch {
+		return null;
+	}
+}
+
 let cache: { key: string; at: number; brand: MailBrand } | null = null;
 const CACHE_MS = 60_000;
 

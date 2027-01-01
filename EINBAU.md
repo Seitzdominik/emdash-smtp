@@ -594,6 +594,45 @@ const { lifted, optout } = await liftOptout({ address: email, consentAt: bestaet
 - Vor 0.5.13 merkte sich ein bestätigter Eintrag spätere Aufrufe des Abmeldelinks nicht. `liftOptout` kann sie deshalb nicht
   berücksichtigen (nur Websites ohne `unsubscribePage`).
 
+**Werbung direkt verschicken (ab 0.8.0).** Für reine Werbemails, die ein Plugin selbst mit `sendTemplate` schickt:
+
+```ts
+import { sendTemplate } from "emdash-smtp/server";
+
+// Vorher im eigenen Plugin prüfen: Liegt eine Einwilligung vor, die diese Mail abdeckt?
+const r = await sendTemplate("commerce.angebot", { to: kunde.email, vars, werbung: true }, { log: ctx.log });
+if (r.status === "widersprochen") {
+	// Nichts gesendet, nicht wiederholen: r.optout = { at, source }
+} else {
+	// r.status === "versendet": Versionen wie sonst, dazu r.contentSha256 zum Nachweis
+}
+```
+
+- **Die Einwilligung prüft das aufrufende Plugin.** emdash-smtp kennt sie nicht und prüft nur die Widerspruchsliste, direkt vor
+  dem Versand. Kein Widerspruch heißt nicht, dass Werbung erlaubt ist.
+- Fußzeile und Kopfzeilen (`List-Unsubscribe`) kommen dazu wie bei den Produktmails.
+- **Genau eine Adresse,** kein `cc`, kein `fallback`: Der Abmeldelink gehört zu einer Person, und ohne ihn geht keine Werbung raus.
+- **Sonst ein `SmtpError`, und nichts wurde gesendet:** `template` (falscher Aufruf, Vorlage passt nicht), `config` (keine
+  Website-URL, kein `EMDASH_ENCRYPTION_KEY`), `unknown` (Widerspruchsliste nicht lesbar). `handover` ist dann `before`. Fehler
+  beim Versand selbst kommen wie bei jeder anderen Mail.
+- `contentSha256` ist der SHA-256 über Betreff, Textfassung und HTML, je mit einer Leerzeile getrennt.
+- Ein Widerspruch zählt im Dashboard weder als versendet noch als fehlgeschlagen.
+- Braucht eingerichtetes SMTP. Über `ctx.email` nie Werbung schicken, dort fehlen die Kopfzeilen.
+
+**Werbeabschnitt in einer anderen Mail (ab 0.8.0),** zum Beispiel in einer Bestellbestätigung:
+
+```ts
+import { optoutAt, unsubscribeLink, unsubscribeNotice } from "emdash-smtp/server";
+
+const link = (await optoutAt(email)) ? null : await unsubscribeLink(email); // null = Abschnitt weglassen
+const { text, linkText } = unsubscribeNotice("du"); // gleicher Wortlaut wie in den Werbemails
+```
+
+- `unsubscribeLink` liefert `null` ohne gültige Adresse, Website-URL oder `EMDASH_ENCRYPTION_KEY`. Dann den Abschnitt weglassen.
+- Den Link nur in eine Mail an genau diese Adresse einsetzen, **nie protokollieren** und auf keiner Seite zeigen: Wer ihn hat,
+  kann die Person abmelden.
+- Einwilligung und Widerspruch prüft auch hier das aufrufende Plugin. Scheitert `optoutAt`, den Abschnitt weglassen.
+
 **Abmeldelink.** Einzige öffentliche Route: `/_emdash/api/plugins/smtp-mailer/unsubscribe?t=…` (GET und POST).
 Der Link enthält nur den Prüfwert und eine Signatur (HMAC mit einem Schlüssel aus `EMDASH_ENCRYPTION_KEY`).
 Alte Links bleiben gültig, solange der alte Schlüssel in der Liste steht (Schlüsselwechsel siehe Abschnitt 4);
@@ -615,7 +654,7 @@ emdash-smtp schickt; danach geht es zurück auf `/abmelden?status=abgemeldet` (o
 im Mailprogramm (POST mit `List-Unsubscribe=One-Click`) meldet weiterhin sofort ab. Ein ungültiger Token ergibt
 400 ohne Weiterleitung.
 
-Wichtig: Die Seite muss `Referrer-Policy: strict-origin` setzen (ab 0.7.2, vorher `same-origin`). Browser nennen damit
+Wichtig: Die Seite muss `Referrer-Policy: strict-origin` setzen (ab 0.8.0, vorher `same-origin`). Browser nennen damit
 überall nur die Domain, auch der nächsten Seite der eigenen Website. Nicht `no-referrer` nehmen: Damit schicken Browser beim
 Absenden `Origin: null`, und EmDash lehnt den Button mit 403 `CSRF_REJECTED` ab. Wer die Vorlage schon kopiert hat: beide
 Stellen (Kopfzeile und `<meta name="referrer">`) ändern.

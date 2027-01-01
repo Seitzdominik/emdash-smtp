@@ -5,7 +5,8 @@
  * sonst der Standardtext aus dem Manifest. Passt die eigene Fassung nicht mehr zum Manifest (z. B. nach einem
  * Update mit neuem Pflichtbaustein), geht der Standardtext raus und das Log nennt den Grund ohne Werte.
  */
-import { SmtpError } from "../engine/errors";
+import { isEmail } from "../engine/config";
+import { classifySmtpError, SmtpError } from "../engine/errors";
 import type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "../engine/transport";
 import { loadBrand, type MailBrand } from "./brand";
 import { getManifest, asTemplateSettings, TEMPLATE_SETTING_KEY } from "./registry";
@@ -16,6 +17,8 @@ import { asOverrides, customContent, MAIL_SETTING_PREFIX, standardContent } from
 import type { Anrede, Block, MailContent, MailManifest, TemplateSettings } from "./types";
 import { validateBlocks, validateContent } from "./validate";
 import { checkVars, exampleVars } from "./vars";
+import { adParts, sha256Hex, unsubscribeToken } from "../queue/optout";
+import { optoutAt, type OptoutItem } from "../queue/optout-list";
 
 export interface TemplateContext {
 	/** Eigenes Manifest des Absenders; sonst das registrierte */
@@ -97,6 +100,11 @@ export interface RenderOptions {
 }
 
 export async function renderTemplate(id: string, vars: unknown, ctx: TemplateContext & RenderOptions = {}): Promise<RenderedTemplate> {
+	return (await render(id, vars, ctx)).mail;
+}
+
+/** `token` nur bei Werbung: Abmeldelink in Fußzeile und Kopfzeilen. Ohne Website-Adresse ein Fehler. */
+async function render(id: string, vars: unknown, ctx: TemplateContext & RenderOptions, token?: string): Promise<{ mail: RenderedTemplate; headers?: Record<string, string> }> {
 	const prepared = await prepare(id, ctx);
 	const { settings, brand, anrede } = prepared;
 	let { manifest, content, templateVersion } = prepared;
@@ -124,8 +132,9 @@ export async function renderTemplate(id: string, vars: unknown, ctx: TemplateCon
 		else extras.push(x);
 	}
 	vs = { ...vs, seite: { name: brand.siteName, url: brand.origin ?? "", ...((vars as { seite?: object }).seite ?? {}) } };
-	const rendered = renderMail({ manifest, content, vars: vs, brand, settings, anrede, extras });
-	return { ...rendered, templateId: id, templateVersion, manifestVersion: manifest.version, layoutVersion: rendered.layoutVersion, anrede };
+	const werbung = token ? adParts(brand.origin, token, anrede) : null;
+	const rendered = renderMail({ manifest, content, vars: vs, brand, settings, anrede, extras, unsubscribe: werbung?.unsubscribe });
+	return { mail: { ...rendered, templateId: id, templateVersion, manifestVersion: manifest.version, layoutVersion: rendered.layoutVersion, anrede }, headers: werbung?.headers };
 }
 
 /** Vorschau mit Beispieldaten aus dem Manifest */
@@ -159,11 +168,92 @@ export interface TemplateSendInput {
 	 * Fallback wird stattdessen SmtpError("template") geworfen.
 	 */
 	fallback?: Pick<MailMessage, "subject" | "text" | "html">;
+	/** Reine Werbemail: siehe `AdTemplateSendInput` */
+	werbung?: false;
+}
+
+/**
+ * Reine Werbemail (ab 0.8.0). Sie geht an genau eine Adresse, weil der Abmeldelink zu einer Person gehört, und nie ohne diesen
+ * Link raus; `cc` und `fallback` gibt es deshalb nicht. Ob eine Einwilligung vorliegt, prüft das aufrufende Plugin.
+ */
+export interface AdTemplateSendInput extends Omit<TemplateSendInput, "to" | "cc" | "fallback" | "werbung"> {
+	to: string;
+	werbung: true;
 }
 
 export interface TemplateSendResult extends SendTiming, TemplateMeta {
 	/** true = die Vorlage ließ sich nicht nutzen, der Fallback ging raus */
 	usedFallback: boolean;
+}
+
+/** Ergebnis bei Werbung (ab 0.8.0). Alles andere ist ein SmtpError. */
+export type AdTemplateSendResult =
+	| (TemplateSendResult & {
+			status: "versendet";
+			/** SHA-256 (hex) der verschickten Mail zum Nachweis: Betreff, Textfassung und HTML, je mit einer Leerzeile getrennt */
+			contentSha256: string;
+	  })
+	/** Nichts gesendet, denn die Person hat Werbung widersprochen. Kein Fehler, nicht wiederholen. */
+	| { status: "widersprochen"; templateId: string; optout: Pick<OptoutItem, "at" | "source"> };
+
+/**
+ * Reine Werbemail rendern und verschicken: Fußzeile und Kopfzeilen mit Abmeldelink, direkt vor dem Versand die
+ * Widerspruchsliste. Scheitert etwas davor, wurde sicher nichts gesendet (`handover` ist dann „before“).
+ */
+export async function sendAdWith(session: SmtpSession, id: string, input: AdTemplateSendInput, ctx: TemplateContext = {}): Promise<AdTemplateSendResult> {
+	let ready: PreparedAd;
+	try {
+		ready = await prepareAd(id, input, ctx);
+	} catch (error) {
+		const e = classifySmtpError(error);
+		e.handover = "before";
+		throw e;
+	}
+	if ("optout" in ready) {
+		ctx.log?.info("Werbung nicht verschickt: Widerspruch", { templateId: id });
+		return { status: "widersprochen", templateId: id, optout: ready.optout };
+	}
+	const { message, mail } = ready;
+	const timing = await session.send(message);
+	return {
+		status: "versendet",
+		...timing,
+		templateId: id,
+		templateVersion: mail.templateVersion,
+		manifestVersion: mail.manifestVersion,
+		layoutVersion: mail.layoutVersion,
+		anrede: mail.anrede,
+		usedFallback: false,
+		contentSha256: await sha256Hex(`${mail.subject}\n\n${mail.text}\n\n${mail.html}`),
+	};
+}
+
+type PreparedAd = { optout: Pick<OptoutItem, "at" | "source"> } | { message: MailMessage; mail: RenderedTemplate };
+
+async function prepareAd(id: string, input: AdTemplateSendInput, ctx: TemplateContext): Promise<PreparedAd> {
+	const wrong = (message: string) => new SmtpError("template", "Werbung: Aufruf ungültig", message);
+	// Nicht nur über die Typen: Auch JavaScript und umgewandelte Werte landen hier
+	const { to, cc, fallback } = input as unknown as TemplateSendInput;
+	const address = typeof to === "string" ? to.trim() : "";
+	if (!isEmail(address)) throw wrong("Werbung geht an genau eine gültige Adresse.");
+	if (cc?.length) throw wrong("Werbung geht nicht in Kopie, denn der Abmeldelink gehört zu einer Person.");
+	if (fallback) throw wrong("Werbung hat keinen Fallback, denn er hätte keinen Abmeldelink.");
+	let token: string;
+	try {
+		token = await unsubscribeToken(address);
+	} catch {
+		throw new SmtpError("config", "Abmeldelink nicht möglich", "Für den Abmeldelink braucht die Website einen gültigen EMDASH_ENCRYPTION_KEY.");
+	}
+	const { mail, headers } = await render(id, input.vars, { ...ctx, extras: input.extras, products: input.products }, token);
+	const message: MailMessage = { to: address, replyTo: input.replyTo, subject: mail.subject, text: mail.text, html: mail.html, attachments: input.attachments, headers };
+	// Zuletzt, damit ein Widerspruch bis kurz vor dem Versand zählt
+	let optout;
+	try {
+		optout = await optoutAt(address);
+	} catch {
+		throw new SmtpError("unknown", "Widerspruchsliste nicht lesbar", "Die Widerspruchsliste ist gerade nicht lesbar. Deshalb wurde keine Werbung verschickt.");
+	}
+	return optout ? { optout } : { message, mail };
 }
 
 /** Vorlage rendern und über die Sitzung verschicken */

@@ -1,11 +1,17 @@
 # Changelog
 
-## Noch ohne Version
+## 0.8.0 (2027-01-01)
 
+- **Werbung direkt aus anderen Plugins:** `sendTemplate` mit `werbung: true` setzt Hinweis und Abmeldelink in die Fußzeile und
+  die Kopfzeilen für die Abmeldung im Mailprogramm. Solche Mails gehen an genau eine Adresse, nie ohne Abmeldelink und nicht
+  an Personen, die Werbung widersprochen haben. Ein Widerspruch kommt als eigenes Ergebnis zurück, nicht als Fehler. Andere
+  Mails ändern sich nicht.
+- Neu für andere Plugins: `unsubscribeLink` und `unsubscribeNotice`, zum Beispiel für einen Werbeabschnitt in einer Bestellmail.
 - **Abmeldeseite (Vorlage):** `Referrer-Policy: strict-origin` statt `same-origin`, als Kopfzeile und als meta. Wer die Vorlage
   schon kopiert hat, ändert beide Stellen in der eigenen `src/pages/abmelden.astro` und trägt `/abmelden` in
   `PROTECTED_PREFIXES` der Website ein.
 - Die Tests laufen gegen EmDash 1.8.0. Erlaubt bleibt EmDash ab 1.7.0.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.7.1 (2026-12-28)
 

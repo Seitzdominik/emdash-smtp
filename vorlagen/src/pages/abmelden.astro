@@ -15,7 +15,7 @@
  * Hat die Website eine Liste geschützter Seiten (im Starter PROTECTED_PREFIXES in src/utils/csp.ts), gehört /abmelden
  * hinein: Das hält Statistik und fremde Skripte fern.
  *
- * Warum `Referrer-Policy: strict-origin` (ab 0.7.2): Browser nennen damit überall nur die Domain, auch der nächsten Seite
+ * Warum `Referrer-Policy: strict-origin` (ab 0.8.0): Browser nennen damit überall nur die Domain, auch der nächsten Seite
  * der eigenen Website, und der Origin beim Absenden des Formulars bleibt stehen. Nicht auf `no-referrer` stellen: Damit
  * schicken Browser `Origin: null`, und die CSRF-Prüfung von EmDash lehnt das mit 403 CSRF_REJECTED ab.
  */

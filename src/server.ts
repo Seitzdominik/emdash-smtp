@@ -24,7 +24,7 @@ import { asStored, resolveConfig, type Env, type Problem, type Source, type Stor
 import { SmtpError } from "./engine/errors";
 import { createSession, type Connect, type MailLog, type MailMessage, type SendTiming, type SmtpSession } from "./engine/transport";
 import { PLUGIN_ID, SETTING_KEY } from "./meta";
-import { sendTemplateWith, type TemplateContext, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
+import { sendAdWith, sendTemplateWith, type AdTemplateSendInput, type AdTemplateSendResult, type TemplateContext, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
 
 export type { MailAttachment, MailLog, MailMessage, SendTiming, SmtpSession } from "./engine/transport";
 export type { Problem, Source } from "./engine/config";
@@ -32,7 +32,7 @@ export { classifySmtpError, SmtpError, type Handover, type SmtpErrorKind } from 
 export { MAX_ATTACHMENT_BYTES } from "./engine/transport";
 
 // Vorlagen (0.2)
-export { previewTemplate, renderTemplate, type RenderedTemplate, type TemplateContext, type TemplateMeta, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
+export { previewTemplate, renderTemplate, type AdTemplateSendInput, type AdTemplateSendResult, type RenderedTemplate, type TemplateContext, type TemplateMeta, type TemplateSendInput, type TemplateSendResult } from "./templates/api";
 export { LAYOUT_VERSION, type ExtraGroup } from "./templates/render";
 export {
 	PRODUCT_FIELD_WIDGET,
@@ -61,7 +61,8 @@ export { directionMarksIn, ibansIn } from "./templates/iban";
 export { ibansOf, newDirectionMarks } from "./templates/iban-mail";
 // Widerspruchsliste für andere Plugins (ab 0.5.12, liftOptout ab 0.5.13)
 export { liftOptout, listOptouts, optoutAt, optoutHash, type LiftOptoutResult, type OptoutItem, type OptoutPage } from "./queue/optout-list";
-export { unsubscribePage, type OptOutSource } from "./queue/optout";
+// Abmeldelink und Hinweis für Werbung in anderen Plugins (ab 0.8.0)
+export { unsubscribeLink, unsubscribeNotice, unsubscribePage, type OptOutSource } from "./queue/optout";
 export { MAX_DELAY_DAYS, MAX_PRODUCT_MAILS, productMailManifest, type ProductMail } from "./templates/product";
 export { validateBlocks, validateContent, validateManifest, type Issue } from "./templates/validate";
 export { exampleVars, checkVars } from "./templates/vars";
@@ -177,13 +178,21 @@ export interface SendTemplateOptions extends SmtpOptions, Omit<TemplateContext, 
  *
  * Passen die Variablen nicht zum Manifest, geht `fallback` raus (Log-Warnung mit Variablennamen, ohne Werte);
  * ohne Fallback wirft die Funktion SmtpError("template").
+ *
+ * Reine Werbung (ab 0.8.0) mit `werbung: true`: Abmeldelink in Fußzeile und Kopfzeilen, genau eine Adresse, kein `cc`, kein
+ * `fallback`. Hat die Person widersprochen, geht nichts raus und `status` ist „widersprochen“. Die Einwilligung prüft das
+ * aufrufende Plugin.
  */
-export async function sendTemplate(id: string, input: TemplateSendInput, options: SendTemplateOptions = {}): Promise<TemplateSendResult> {
+export async function sendTemplate(id: string, input: AdTemplateSendInput, options?: SendTemplateOptions): Promise<AdTemplateSendResult>;
+export async function sendTemplate(id: string, input: TemplateSendInput, options?: SendTemplateOptions): Promise<TemplateSendResult>;
+export async function sendTemplate(id: string, input: TemplateSendInput | AdTemplateSendInput, options: SendTemplateOptions = {}): Promise<TemplateSendResult | AdTemplateSendResult> {
 	const log = options.log === null ? null : (options.log ?? consoleLog);
 	const ctx: TemplateContext = { ...options, log };
 	try {
-		const result = options.session ? await sendTemplateWith(options.session, id, input, ctx) : await withSmtpSession((s) => sendTemplateWith(s, id, input, ctx), options);
-		await recordSend({ log }, id, true);
+		const send = (s: SmtpSession): Promise<TemplateSendResult | AdTemplateSendResult> => (input.werbung ? sendAdWith(s, id, input, ctx) : sendTemplateWith(s, id, input, ctx));
+		const result = options.session ? await send(options.session) : await withSmtpSession(send, options);
+		// Ein Widerspruch ist weder Versand noch Fehler
+		if (!("optout" in result)) await recordSend({ log }, id, true);
 		return result;
 	} catch (error) {
 		// Zählen nur fürs Dashboard; der Fehler geht unverändert an den Aufrufer

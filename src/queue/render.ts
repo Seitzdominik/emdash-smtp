@@ -6,7 +6,7 @@ import { renderMail, type RenderedMail } from "../templates/render";
 import type { Anrede, MailTrigger, TemplateSettings } from "../templates/types";
 import { validateContent } from "../templates/validate";
 import { checkVars } from "../templates/vars";
-import { unsubscribeNotice, unsubscribeUrl } from "./optout";
+import { adParts } from "./optout";
 
 export interface ProductMailRender extends RenderedMail {
 	anrede: Anrede;
@@ -40,15 +40,8 @@ export function renderProductMail(input: {
 	const vars = { ...input.vars, produkt: { titel: input.produkt.titel, url: input.produkt.url ?? "" } };
 	const problems = checkVars(manifest, vars);
 	if (problems.length) throw new SmtpError("template", problems.slice(0, 5).join("; "));
-	let unsubscribe: { text: string; linkText: string; url: string } | undefined;
-	let headers: Record<string, string> | undefined;
-	if (input.werbung) {
-		if (!input.brand.origin) throw new SmtpError("config", "Website-Adresse fehlt", "Für den Abmeldelink braucht die Website eine Adresse (Einstellungen › Website-URL).");
-		const url = unsubscribeUrl(input.brand.origin, input.werbung.token);
-		unsubscribe = { ...unsubscribeNotice(anrede), url };
-		headers = { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
-	}
+	const werbung = input.werbung ? adParts(input.brand.origin, input.werbung.token, anrede) : null;
 	const seite = { name: input.brand.siteName, url: input.brand.origin ?? "" };
-	const rendered = renderMail({ manifest, content, vars: { ...vars, seite }, brand: input.brand, settings: input.settings, anrede, unsubscribe });
-	return { ...rendered, anrede, headers };
+	const rendered = renderMail({ manifest, content, vars: { ...vars, seite }, brand: input.brand, settings: input.settings, anrede, unsubscribe: werbung?.unsubscribe });
+	return { ...rendered, anrede, headers: werbung?.headers };
 }

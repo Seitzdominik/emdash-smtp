@@ -8,6 +8,8 @@
  * So steht nie eine Adresse in einer URL oder im Log.
  */
 import { parseEncryptionKeys, readEncryptionKey } from "emdash-secrets";
+import { isEmail } from "../engine/config";
+import { SmtpError } from "../engine/errors";
 import { PLUGIN_ID } from "../meta";
 
 export const UNSUBSCRIBE_ROUTE = "unsubscribe";
@@ -28,11 +30,12 @@ export interface OptOutEntry {
 	linkAt?: string;
 }
 
-export async function addressHash(address: string): Promise<string> {
-	const bytes = new TextEncoder().encode(address.trim().toLowerCase());
-	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+export async function sha256Hex(text: string): Promise<string> {
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 	return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+export const addressHash = (address: string): Promise<string> => sha256Hex(address.trim().toLowerCase());
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -98,7 +101,6 @@ export function unsubscribeUrl(origin: string, token: string): string {
 	return `${origin.replace(/\/+$/, "")}/_emdash/api/plugins/${PLUGIN_ID}/${UNSUBSCRIBE_ROUTE}?t=${encodeURIComponent(token)}`;
 }
 
-/** Text für Fußzeile (§ 7 Abs. 3 Nr. 4 UWG). Wortlaut prüft Dominik rechtlich. */
 /**
  * Abmeldeseite der Website (ab 0.3.2, Option `unsubscribePage`): nur ein Pfad auf derselben Website, mit führendem
  * „/“, ohne „//“, ohne Query oder Fragment, ohne „..“. Ungültig → null (dann meldet der Link wie bisher direkt ab).
@@ -127,8 +129,45 @@ export function registerUnsubscribePage(value: unknown): string | null {
  */
 export const unsubscribePage = (): string | null => activePage;
 
-export function unsubscribeNotice(anrede: "du" | "sie") {
+/**
+ * Hinweis auf das Widerspruchsrecht und Text des Abmeldelinks (§ 7 Abs. 3 Nr. 4 UWG), für andere Plugins ab 0.8.0: So ist der
+ * Wortlaut in jeder Mail gleich. Den Wortlaut prüft Dominik rechtlich.
+ */
+export function unsubscribeNotice(anrede: "du" | "sie"): { text: string; linkText: string } {
 	return anrede === "sie"
 		? { text: "Sie können der Verwendung Ihrer E-Mail-Adresse für Werbung jederzeit widersprechen, ohne dass dafür andere als die Übermittlungskosten nach den Basistarifen entstehen.", linkText: "Keine Werbung mehr erhalten" }
 		: { text: "Du kannst der Verwendung deiner E-Mail-Adresse für Werbung jederzeit widersprechen, ohne dass dafür andere als die Übermittlungskosten nach den Basistarifen entstehen.", linkText: "Keine Werbung mehr erhalten" };
+}
+
+/**
+ * Was jede Werbemail braucht: Hinweis und Abmeldelink für die Fußzeile, dazu die Kopfzeilen für die Ein-Klick-Abmeldung im
+ * Mailprogramm. Gemeinsam für Warteschlange und `sendTemplate({ werbung: true })`. Ohne Website-Adresse ein Fehler.
+ */
+export function adParts(origin: string | null | undefined, token: string, anrede: "du" | "sie") {
+	if (!origin || !/^https?:\/\/[^\s<>"]+$/i.test(origin) || !URL.canParse(origin)) throw new SmtpError("config", "Website-Adresse fehlt", "Für den Abmeldelink braucht die Website eine Adresse (Einstellungen › Website-URL).");
+	const url = unsubscribeUrl(origin, token);
+	return {
+		unsubscribe: { ...unsubscribeNotice(anrede), url },
+		headers: { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+	};
+}
+
+/**
+ * Abmeldelink für eine Adresse (ab 0.8.0, für andere Plugins), z. B. für einen Werbeabschnitt in einer Mail, die sonst keine
+ * Werbung ist. null = kein Link möglich: keine gültige Adresse, keine Website-URL oder kein EMDASH_ENCRYPTION_KEY. Dann gehört
+ * auch die Werbung nicht in die Mail.
+ *
+ * Der Link gehört zu genau dieser Person: nur in eine Mail an genau diese Adresse einsetzen, nie protokollieren, nicht auf
+ * einer Seite zeigen. Widerspruch und Einwilligung prüft das aufrufende Plugin (`optoutAt`).
+ */
+export async function unsubscribeLink(address: string, options: { /** Ohne Angabe die Website-URL aus EmDash */ origin?: string | null } = {}): Promise<string | null> {
+	if (typeof address !== "string" || !isEmail(address.trim())) return null;
+	const { siteOrigin } = await import("../templates/brand");
+	const origin = await siteOrigin(options.origin);
+	if (!origin) return null;
+	try {
+		return unsubscribeUrl(origin, await unsubscribeToken(address));
+	} catch {
+		return null;
+	}
 }

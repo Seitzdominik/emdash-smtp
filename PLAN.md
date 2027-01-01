@@ -359,6 +359,14 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - [x] LICENSE mit dem richtigen Paketnamen
 - Entschieden (28.12.2026): Ein wartender Vorschlag steht nicht unter „Zu erledigen“ im Dashboard, die Liste der Vorlagen reicht.
 
+## 0.8.0
+
+- [x] `sendTemplate` mit `werbung: true`: Abmeldelink und Kopfzeilen über dieselbe Funktion wie die Warteschlange (`adParts`),
+  genau eine Adresse, kein `cc`, kein `fallback`, Widerspruchsliste direkt vor dem Versand
+- [x] Exporte `unsubscribeLink` und `unsubscribeNotice`
+- [x] Abmeldeseite mit `strict-origin`, Tests gegen EmDash 1.8.0 (statt 0.7.2)
+- Grenze: Die Einwilligung prüft das aufrufende Plugin.
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 und 1.8.0 schreiben selbst die Empfängeradresse ins Log: wenn der Versand scheitert
