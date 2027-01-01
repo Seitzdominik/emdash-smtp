@@ -24,6 +24,7 @@ let stats: ReturnType<typeof memoryCollection<Record<string, unknown>>>;
 let sent: Sent[];
 let log: unknown[];
 let fail: Error | null;
+let onSend: (() => Promise<void>) | null;
 let restore: () => void;
 
 const logger = { info: (...a: unknown[]) => void log.push(a), warn: (...a: unknown[]) => void log.push(a) };
@@ -37,6 +38,7 @@ const session = () =>
 					send: async (m: Sent) => {
 						if (fail) throw fail;
 						sent.push(m);
+						await onSend?.();
 					},
 					close: async () => {},
 				}) as unknown as Mailer,
@@ -53,6 +55,7 @@ beforeEach(() => {
 	sent = [];
 	log = [];
 	fail = null;
+	onSend = null;
 	site.url = ORIGIN;
 	setForeignStores({ optout: optout as unknown as Collection<OptOutEntry> } as QueueStores);
 	setForeignStats(stats as never);
@@ -107,6 +110,41 @@ describe("sendTemplate mit werbung: true", () => {
 		Object.defineProperty(brand, "colors", { get: () => (optout.rows.set(hash, { at: "2026-12-30T10:00:00.000Z", source: "one-click" }), AD.colors) });
 		expect(await ad({}, { brand })).toMatchObject({ status: "widersprochen" });
 		expect(sent).toEqual([]);
+	});
+
+	describe("mehrere Mails gleichzeitig über eine Sitzung", () => {
+		const both = async () => {
+			const s = session();
+			const one = (to: string) => ad({ to }, { session: s });
+			return Promise.allSettled([one("max@example.org"), one(TO), one("ali@example.org")]);
+		};
+		const to = () => sent.map((m) => m.to[0]);
+		/** Solange die erste Mail läuft, sind die anderen gerendert, geprüft und warten */
+		const othersWait = () => new Promise((r) => setTimeout(r, 50));
+
+		it("zählt ein Widerspruch, bis die Mail an der Reihe ist; die anderen gehen raus", async () => {
+			const hash = await optoutHash(TO);
+			onSend = async () => {
+				await othersWait();
+				optout.rows.set(hash, { at: "2026-12-30T10:00:00.000Z", source: "seite" });
+			};
+			const r = await both();
+			expect(r.map((x) => x.status === "fulfilled" && x.value.status)).toEqual(["versendet", "widersprochen", "versendet"]);
+			expect(r[1]).toMatchObject({ value: { optout: { at: "2026-12-30T10:00:00.000Z", source: "seite" } } });
+			expect(to()).toEqual(["max@example.org", "ali@example.org"]);
+			expect(r[2]).toMatchObject({ value: { reused: true } });
+			expect(await counted()).toEqual([{ sent: 2, failed: 0 }]);
+		});
+
+		it("ist die Liste dann nicht mehr lesbar, geht keine weitere raus", async () => {
+			onSend = async () => {
+				await othersWait();
+				setForeignStores({ optout: { get: async () => { throw new Error("D1 weg"); } } } as unknown as QueueStores);
+			};
+			const r = await both();
+			expect(to()).toEqual(["max@example.org"]);
+			for (const x of r.slice(1)) expect(x).toMatchObject({ status: "rejected", reason: { name: "SmtpError", kind: "unknown", handover: "before" } });
+		});
 	});
 
 	it("Liste nicht lesbar: nichts gesendet, sicher nicht angekommen", async () => {

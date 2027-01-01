@@ -608,8 +608,8 @@ if (r.status === "widersprochen") {
 }
 ```
 
-- **Die Einwilligung prüft das aufrufende Plugin.** emdash-smtp kennt sie nicht und prüft nur die Widerspruchsliste, direkt vor
-  dem Versand. Kein Widerspruch heißt nicht, dass Werbung erlaubt ist.
+- **Die Einwilligung prüft das aufrufende Plugin.** emdash-smtp kennt sie nicht und prüft nur die Widerspruchsliste, auch
+  noch einmal, wenn die Mail an der Reihe ist. Kein Widerspruch heißt nicht, dass Werbung erlaubt ist.
 - Fußzeile und Kopfzeilen (`List-Unsubscribe`) kommen dazu wie bei den Produktmails.
 - **Genau eine Adresse,** kein `cc`, kein `fallback`: Der Abmeldelink gehört zu einer Person, und ohne ihn geht keine Werbung raus.
 - **Sonst ein `SmtpError`, und nichts wurde gesendet:** `template` (falscher Aufruf, Vorlage passt nicht), `config` (keine

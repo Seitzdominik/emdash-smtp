@@ -77,7 +77,11 @@ export interface Mailer {
 export type Connect = (config: SmtpConfig) => Promise<Mailer>;
 
 export interface SmtpSession {
-	send(message: MailMessage): Promise<SendTiming>;
+	/**
+	 * Mails gehen nacheinander raus. `whenDue` (ab 0.8.0) läuft, wenn diese Mail an der Reihe ist. Wirft es, geht sie nicht raus,
+	 * der Fehler kommt unverändert zurück, und die Sitzung bleibt nutzbar.
+	 */
+	send(message: MailMessage, whenDue?: () => Promise<void>): Promise<SendTiming>;
 	close(): Promise<void>;
 }
 
@@ -237,7 +241,7 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 		await Promise.race([closing, new Promise((r) => setTimeout(r, 1000))]);
 	};
 
-	const send = (message: MailMessage): Promise<SendTiming> => {
+	const send = (message: MailMessage, whenDue?: () => Promise<void>): Promise<SendTiming> => {
 		const run = queue.then(async (): Promise<SendTiming> => {
 			let to: string[];
 			let cc: string[];
@@ -248,6 +252,7 @@ export function createSession(config: SmtpConfig, options: { log?: MailLog; conn
 				if (error instanceof SmtpError) error.handover = "before";
 				throw error;
 			}
+			await whenDue?.();
 			const t0 = Date.now();
 			const reused = mailer !== null;
 			let t1 = t0;

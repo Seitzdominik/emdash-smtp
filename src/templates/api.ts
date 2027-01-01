@@ -194,11 +194,11 @@ export type AdTemplateSendResult =
 			contentSha256: string;
 	  })
 	/** Nichts gesendet, denn die Person hat Werbung widersprochen. Kein Fehler, nicht wiederholen. */
-	| { status: "widersprochen"; templateId: string; optout: Pick<OptoutItem, "at" | "source"> };
+	| { status: "widersprochen"; templateId: string; optout: OptoutOf };
 
 /**
- * Reine Werbemail rendern und verschicken: Fußzeile und Kopfzeilen mit Abmeldelink, direkt vor dem Versand die
- * Widerspruchsliste. Scheitert etwas davor, wurde sicher nichts gesendet (`handover` ist dann „before“).
+ * Reine Werbemail rendern und verschicken: Fußzeile und Kopfzeilen mit Abmeldelink. Die Widerspruchsliste zählt bis zu dem
+ * Moment, in dem diese Mail an der Reihe ist. Scheitert etwas davor, wurde sicher nichts gesendet (`handover` ist „before“).
  */
 export async function sendAdWith(session: SmtpSession, id: string, input: AdTemplateSendInput, ctx: TemplateContext = {}): Promise<AdTemplateSendResult> {
 	let ready: PreparedAd;
@@ -209,12 +209,24 @@ export async function sendAdWith(session: SmtpSession, id: string, input: AdTemp
 		e.handover = "before";
 		throw e;
 	}
-	if ("optout" in ready) {
+	const optedOut = (optout: OptoutOf): AdTemplateSendResult => {
 		ctx.log?.info("Werbung nicht verschickt: Widerspruch", { templateId: id });
-		return { status: "widersprochen", templateId: id, optout: ready.optout };
-	}
+		return { status: "widersprochen", templateId: id, optout };
+	};
+	if ("optout" in ready) return optedOut(ready.optout);
 	const { message, mail } = ready;
-	const timing = await session.send(message);
+	let optout: OptoutOf | null = null;
+	let timing: SendTiming;
+	try {
+		// Über eine gemeinsame Sitzung wartet die Mail auf andere. Deshalb noch einmal prüfen, wenn sie dran ist.
+		timing = await session.send(message, async () => {
+			optout = await readOptout(message.to as string);
+			if (optout) throw new Error("widersprochen");
+		});
+	} catch (error) {
+		if (optout) return optedOut(optout);
+		throw error;
+	}
 	return {
 		status: "versendet",
 		...timing,
@@ -228,7 +240,19 @@ export async function sendAdWith(session: SmtpSession, id: string, input: AdTemp
 	};
 }
 
-type PreparedAd = { optout: Pick<OptoutItem, "at" | "source"> } | { message: MailMessage; mail: RenderedTemplate };
+type OptoutOf = Pick<OptoutItem, "at" | "source">;
+
+async function readOptout(address: string): Promise<OptoutOf | null> {
+	try {
+		return await optoutAt(address);
+	} catch {
+		const e = new SmtpError("unknown", "Widerspruchsliste nicht lesbar", "Die Widerspruchsliste ist gerade nicht lesbar. Deshalb wurde keine Werbung verschickt.");
+		e.handover = "before";
+		throw e;
+	}
+}
+
+type PreparedAd = { optout: OptoutOf } | { message: MailMessage; mail: RenderedTemplate };
 
 async function prepareAd(id: string, input: AdTemplateSendInput, ctx: TemplateContext): Promise<PreparedAd> {
 	const wrong = (message: string) => new SmtpError("template", "Werbung: Aufruf ungültig", message);
@@ -246,13 +270,7 @@ async function prepareAd(id: string, input: AdTemplateSendInput, ctx: TemplateCo
 	}
 	const { mail, headers } = await render(id, input.vars, { ...ctx, extras: input.extras, products: input.products }, token);
 	const message: MailMessage = { to: address, replyTo: input.replyTo, subject: mail.subject, text: mail.text, html: mail.html, attachments: input.attachments, headers };
-	// Zuletzt, damit ein Widerspruch bis kurz vor dem Versand zählt
-	let optout;
-	try {
-		optout = await optoutAt(address);
-	} catch {
-		throw new SmtpError("unknown", "Widerspruchsliste nicht lesbar", "Die Widerspruchsliste ist gerade nicht lesbar. Deshalb wurde keine Werbung verschickt.");
-	}
+	const optout = await readOptout(address);
 	return optout ? { optout } : { message, mail };
 }
 
