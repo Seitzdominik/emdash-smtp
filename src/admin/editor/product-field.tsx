@@ -50,14 +50,20 @@ function parse(value: unknown, template: string): ProductEmails {
 	return v && typeof v === "object" && (v as ProductEmails).v === 1 ? (v as ProductEmails) : { v: 1, template };
 }
 
-/** Leerer Wert, wenn nichts eingetragen ist (spart Daten am Produkt) */
-function compact(v: ProductEmails): ProductEmails | null {
+/** Nur was eingetragen ist, sonst null (spart Daten am Produkt). Ohne Datum: gleicher Inhalt ergibt immer den gleichen Wert. */
+function filled(v: ProductEmails): ProductEmails | null {
 	const zusatz = Object.fromEntries(Object.entries(v.zusatz ?? {}).filter(([, b]) => b && b.length));
 	const hasZusatz = Object.keys(zusatz).length > 0;
 	const hasEigene = Boolean(v.eigene && (v.eigene.aktiv || v.eigene.du || v.eigene.sie));
 	const hasMails = Boolean(v.mails && v.mails.length);
 	if (!hasZusatz && !hasEigene && !hasMails) return null;
-	return { v: 1, template: v.template, ...(hasZusatz ? { zusatz } : {}), ...(hasEigene ? { eigene: v.eigene } : {}), ...(hasMails ? { mails: v.mails } : {}), updatedAt: new Date().toISOString() };
+	return { v: 1, template: v.template, ...(hasZusatz ? { zusatz } : {}), ...(hasEigene ? { eigene: v.eigene } : {}), ...(hasMails ? { mails: v.mails } : {}) };
+}
+
+/** Wert zum Speichern. Das Datum entsteht nur hier, bei einer Änderung, nie beim Zeichnen. */
+function stamped(v: ProductEmails): ProductEmails | null {
+	const next = filled(v);
+	return next && { ...next, updatedAt: new Date().toISOString() };
 }
 
 function strip(issues: BlockIssue[], prefix: string): BlockIssue[] {
@@ -70,7 +76,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 	const [info, setInfo] = React.useState<ProductInfo | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 	const [anrede, setAnrede] = React.useState<Anrede>("du");
-	const [open, setOpen] = React.useState(Boolean(compact(data)));
+	const [open, setOpen] = React.useState(Boolean(filled(data)));
 	const [preview, setPreview] = React.useState<{ html: string; subject: string; preheader: string; templateVersion: string } | null>(null);
 	const [showPreview, setShowPreview] = React.useState(false);
 	const [mitWeiteren, setMitWeiteren] = React.useState(false);
@@ -86,14 +92,14 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 			.catch((e) => setError(e instanceof Error ? e.message : String(e)));
 	}, [template]);
 
-	const update = (next: ProductEmails) => onChange(compact({ ...next, template }));
-	const valueKey = JSON.stringify(compact(data));
+	const update = (next: ProductEmails) => onChange(stamped({ ...next, template }));
+	const valueKey = JSON.stringify(filled(data));
 
 	// Prüfung und Vorschau bei jeder Änderung (verzögert)
 	React.useEffect(() => {
 		if (!info || !open) return;
 		const t = setTimeout(() => {
-			post<{ ok: true; html: string; subject: string; preheader: string; templateVersion: string }>("mails/product-preview", { template, anrede, emails: compact(data), mitWeiteren })
+			post<{ ok: true; html: string; subject: string; preheader: string; templateVersion: string }>("mails/product-preview", { template, anrede, emails: filled(data), mitWeiteren })
 				.then((r) => {
 					if (r.ok) {
 						setPreview(r);
@@ -139,7 +145,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 				<style>{ADMIN_CSS + EDITOR_CSS + UI_CSS}</style>
 				<div className="sm-card">
 					{header}
-					{compact(data) ? <p className="sm-sub">Eigene Texte hinterlegt{data.mails?.length ? ` · ${data.mails.length} eigene ${data.mails.length === 1 ? "Mail" : "Mails"}` : ""}.</p> : <p className="sm-sub">Keine eigenen Texte: Es gilt die normale Bestellbestätigung.</p>}
+					{filled(data) ? <p className="sm-sub">Eigene Texte hinterlegt{data.mails?.length ? ` · ${data.mails.length} eigene ${data.mails.length === 1 ? "Mail" : "Mails"}` : ""}.</p> : <p className="sm-sub">Keine eigenen Texte: Es gilt die normale Bestellbestätigung.</p>}
 				</div>
 			</div>
 		);
@@ -162,7 +168,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 		setBusy(true);
 		setNote(null);
 		try {
-			const r = await post<{ ok: true; to: string }>("mails/product-test", { template, anrede, emails: compact(data), mitWeiteren });
+			const r = await post<{ ok: true; to: string }>("mails/product-test", { template, anrede, emails: filled(data), mitWeiteren });
 			setNote(r.ok ? { tone: "ok", text: `Testmail an ${r.to} gesendet.` } : { tone: "error", text: [r.message ?? r.error, r.detail].filter(Boolean).join(" · ") });
 		} catch (e) {
 			setNote({ tone: "error", text: e instanceof Error ? e.message : String(e) });

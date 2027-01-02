@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2 (2027-01-02)
+
+- **Feld „E-Mails“ am Produkt:** Die Vorschau wird nur noch nach einer Änderung neu geladen. Seit 0.2.2 fragte die offene
+  Karte etwa jede Sekunde neu an. Gespeicherte Daten waren nicht betroffen.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
+
 ## 0.8.1 (2027-01-02)
 
 - **Eigene Mails am Produkt:** Auslöser können eine kleinste Verzögerung angeben (`minTage`). Neue Mails beginnen dann mit
