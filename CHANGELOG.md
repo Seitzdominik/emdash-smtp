@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- **Feld „E-Mails“ am Produkt:** Die Zeile unter der Überschrift nennt jetzt auch die eigenen Mails.
+
 ## 0.8.2 (2027-01-02)
 
 - **Feld „E-Mails“ am Produkt:** Die Vorschau wird nur noch nach einer Änderung neu geladen. Seit 0.2.2 fragte die offene

@@ -119,7 +119,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 		<div className="sm-between">
 			<div>
 				<strong>{label || "E-Mails"}</strong>
-				<p className="sm-sub">Texte für die {info?.mail.titel ?? "Bestellbestätigung"}, wenn dieses Produkt bestellt wird.</p>
+				<p className="sm-sub">Eigene Texte in der {info?.mail.titel ?? "Bestellbestätigung"} und eigene Mails nach dem Kauf.</p>
 			</div>
 			{!open && (
 				<button type="button" className={buttonClass("secondary", "sm")} onClick={() => setOpen(true)}>

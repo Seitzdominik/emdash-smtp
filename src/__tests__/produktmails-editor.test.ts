@@ -91,6 +91,12 @@ describe("Auslöser mit minTage", () => {
 });
 
 describe("Editor", () => {
+	it("die Zeile unter der Überschrift nennt beides, den Namen der Vorlage aus dem Manifest", async () => {
+		registerManifests([{ ...ORDER, titel: "Auftragsbestätigung" }]);
+		await show([]);
+		expect(document.querySelector(".sm-between .sm-sub")!.textContent).toBe("Eigene Texte in der Auftragsbestätigung und eigene Mails nach dem Kauf.");
+	});
+
 	it("„Neue Mail“ beginnt mit 1 Tag und zeigt nie „sofort“", async () => {
 		await show([]);
 		await click(button("Neue Mail"));
