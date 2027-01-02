@@ -57,7 +57,8 @@
     "emdash": "1.8.0",
     "emdash-design-system": "github:Seitzdominik/emdash-design-system#v0.2.1",
     "emdash-firmendaten": "github:Seitzdominik/emdash-firmendaten#v0.2.0",
-    "happy-dom": "^21.0.4"
+    "happy-dom": "^21.0.4",
+    "postcss": "^8.5.35"
   },
   "peerDependenciesMeta": {
     "emdash-design-system": {

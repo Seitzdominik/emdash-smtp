@@ -30,9 +30,8 @@ color:var(--sm-text);font-size:14px;line-height:1.45;max-width:880px;display:fle
 .sm-input{width:100%;min-height:36px;padding:6px 10px;border:1px solid var(--sm-line);border-radius:var(--sm-r);background:var(--sm-bg);color:var(--sm-text);font:inherit}
 .sm-input:focus{outline:2px solid color-mix(in srgb,var(--sm-brand) 45%,transparent);outline-offset:1px;border-color:var(--sm-brand)}
 .sm-input[aria-invalid="true"]{border-color:var(--sm-danger)}
-background:var(--sm-bg);color:var(--sm-text);font:inherit;font-weight:500;cursor:pointer;white-space:nowrap}
 .sm-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--sm-fill);color:var(--sm-sub)}
-.sm-badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.sm-badge::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
 .sm-badge--ok{color:var(--sm-ok);background:color-mix(in srgb,var(--sm-ok) 12%,transparent)}
 .sm-badge--warn{color:var(--sm-warn);background:color-mix(in srgb,var(--sm-warn) 12%,transparent)}
 .sm-badge--error{color:var(--sm-danger);background:color-mix(in srgb,var(--sm-danger) 12%,transparent)}

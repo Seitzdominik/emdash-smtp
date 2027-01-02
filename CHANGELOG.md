@@ -8,6 +8,8 @@
 - Beim Tippen der Tage bleibt das Feld leer, wenn man es leert. Bisher sprang es sofort auf 0.
 - Langer Text steht neben dem Kästchen statt darunter.
 - „Titel“, „Auslöser“ und „Verzögerung in Tagen“ haben denselben Rahmen wie „Betreff“.
+- Die Badges haben wieder ihre Form mit Punkt und Abstand, zum Beispiel „Wartet auf Freigabe“, der Status unter „Geplant“ und
+  „aktiv“ bei den Versionen. Ein Test liest jetzt das fertige CSS und meldet halbe Zeilen.
 - Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.8.0 (2027-01-01)

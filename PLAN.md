@@ -371,6 +371,7 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 
 - [x] `MailTrigger.minTage`: kleinste Verzögerung je Auslöser, nur für die Eingabe; gespeicherte Mails mit weniger bleiben gültig
 - [x] Kästchen mit langem Text (`.sm-check`), Rahmen der Felder in „Eigene Mails“
+- [x] Badges: übrig gebliebene halbe CSS-Zeile gelöscht, `admin-css.test.ts` prüft das fertige CSS mit postcss
 
 ## Bekannt (nicht in diesem Plugin)
 
