@@ -150,6 +150,7 @@ export async function productMailStates(ctx: RouteContext, input: Input) {
 				titel: t.titel,
 				plugin: t.plugin,
 				beschreibung: t.beschreibung ?? "",
+				minTage: t.minTage ?? 0,
 				standard: m.standard,
 				variablen: [
 					{ name: "seite.name", beschreibung: "Name der Website", beispiel: brand.siteName, optional: false, kind: "text" as const },

@@ -61,6 +61,7 @@ export function registerTriggers(list: unknown): RejectedManifest[] {
 		if (!TRIGGER_ID.test(id)) issues.push({ at: "id", message: "ID im Format <plugin>.<name> (Kleinbuchstaben)." });
 		if (typeof tr?.titel !== "string" || !tr.titel.trim()) issues.push({ at: "titel", message: "Titel fehlt." });
 		if (typeof tr?.plugin !== "string" || !tr.plugin) issues.push({ at: "plugin", message: "Plugin fehlt." });
+		if (tr?.minTage !== undefined && (!Number.isInteger(tr.minTage) || tr.minTage < 0 || tr.minTage > 365)) issues.push({ at: "minTage", message: "Kleinste Verzögerung in ganzen Tagen (0 bis 365)." });
 		if (!Array.isArray(tr?.variablen)) issues.push({ at: "variablen", message: "Liste der Variablen fehlt." });
 		else
 			for (const v of tr.variablen)

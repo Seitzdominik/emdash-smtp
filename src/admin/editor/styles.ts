@@ -7,7 +7,6 @@ export const EDITOR_CSS = `
 .sm-pm-toggle:hover{background:var(--sm-fill)}
 .sm-pm-toggle svg{flex:none;color:var(--sm-sub)}
 .sm-pm-edit{display:grid;gap:12px;padding-top:6px;border-top:1px solid var(--sm-line)}
-.sm-pm select,.sm-pm input[type=number]{min-height:36px}
 .sm-field-label{font-weight:500;font-size:13px}
 .sm-input--sm{min-height:30px;padding:3px 8px;font-size:13px;width:auto}
 textarea.sm-input{resize:vertical;min-height:60px}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 (2027-01-02)
+
+- **Eigene Mails am Produkt:** Auslöser können eine kleinste Verzögerung angeben (`minTage`). Neue Mails beginnen dann mit
+  diesem Wert, das Feld nimmt nichts Kleineres an, und „sofort“ steht nirgends mehr. Beim Wechsel des Auslösers wird ein zu
+  kleiner Wert angehoben. Ohne die Angabe bleibt alles wie bisher.
+- Beim Tippen der Tage bleibt das Feld leer, wenn man es leert. Bisher sprang es sofort auf 0.
+- Langer Text steht neben dem Kästchen statt darunter.
+- „Titel“, „Auslöser“ und „Verzögerung in Tagen“ haben denselben Rahmen wie „Betreff“.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
+
 ## 0.8.0 (2027-01-01)
 
 - **Werbung direkt aus anderen Plugins:** `sendTemplate` mit `werbung: true` setzt Hinweis und Abmeldelink in die Fußzeile und

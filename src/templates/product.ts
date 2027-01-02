@@ -87,7 +87,7 @@ export function productMailManifest(trigger: MailTrigger): MailManifest {
 /** Neue Mail mit Standardtext (für den Editor) */
 export function newProductMail(trigger: MailTrigger, id: string): ProductMail {
 	const m = productMailManifest(trigger);
-	return { id, titel: "", ausloeser: trigger.id, tage: 0, aktiv: false, du: m.standard.du, sie: m.standard.sie };
+	return { id, titel: "", ausloeser: trigger.id, tage: trigger.minTage ?? 0, aktiv: false, du: m.standard.du, sie: m.standard.sie };
 }
 
 export function validateProductMail(mail: unknown, at: string, opts: ValidateOptions = {}): Issue[] {

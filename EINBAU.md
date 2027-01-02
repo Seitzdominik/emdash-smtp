@@ -415,6 +415,11 @@ smtpMailer({
 
 `produkt.titel`, `produkt.url`, `seite.*`, `undt.*` kommen von emdash-smtp und dürfen nicht angemeldet werden.
 
+**Kleinste Verzögerung (ab 0.8.1).** Geht „sofort“ bei einem Auslöser nicht, zum Beispiel bei „Länger nicht im Kurs“, gibt
+er `minTage: 1` an (ganze Tage von 0 bis 365, ohne Angabe 0). Der Wert gilt für die Eingabe im Produkt. In Mails von früher kann
+`tage` kleiner sein, und sie bleiben gültig, damit sich das Produkt weiter speichern lässt. Das auslösende Plugin rechnet
+beim Einplanen deshalb selbst mit mindestens `minTage`. Ältere Versionen von emdash-smtp übergehen die Angabe.
+
 **Einplanen und abbrechen** (im auslösenden Plugin, z. B. nach Zahlungseingang):
 
 ```ts

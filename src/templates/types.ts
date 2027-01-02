@@ -236,6 +236,10 @@ export interface MailTrigger {
 	plugin: string;
 	titel: string;
 	beschreibung?: string;
+	/** Kleinste Verzögerung in Tagen (ab 0.8.1, 0 bis 365), für Ereignisse, bei denen „sofort“ nicht geht. Gilt für die
+	 * Eingabe im Produkt. Bei Mails von früher kann `tage` kleiner sein, das auslösende Plugin rechnet dann selbst mit dem
+	 * Mindestwert. */
+	minTage?: number;
 	variablen: readonly MailVariable[];
 }
 

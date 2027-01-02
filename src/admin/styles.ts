@@ -17,6 +17,10 @@ color:var(--sm-text);font-size:14px;line-height:1.45;max-width:880px;display:fle
 .sm-sub{color:var(--sm-sub);font-size:13px}
 .sm-card{background:var(--sm-bg);border:1px solid var(--sm-line);border-radius:var(--sm-r);padding:18px;display:flex;flex-direction:column;gap:14px}
 .sm-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Kästchen mit Text: bleibt nebeneinander, langer Text bricht rechts vom Kästchen um */
+.sm-check{display:flex;gap:8px;align-items:flex-start}
+.sm-check input{flex:none;margin:3px 0 0}
+.sm-check span{min-width:0}
 .sm-between{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .sm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 16px}
 .sm-field{display:flex;flex-direction:column;gap:4px;min-width:0}

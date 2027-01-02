@@ -28,6 +28,8 @@ interface TriggerInfo {
 	titel: string;
 	plugin: string;
 	beschreibung: string;
+	/** Kleinste Verzögerung in Tagen, 0 = „sofort“ ist erlaubt */
+	minTage: number;
 	standard: { du: MailContent; sie?: MailContent };
 	variablen: Variable[];
 }
@@ -48,6 +50,13 @@ export const WERBUNG_HINWEIS =
 function newId() {
 	const bytes = crypto.getRandomValues(new Uint8Array(10));
 	return `pm_${[...bytes].map((b) => (b % 36).toString(36)).join("")}`;
+}
+
+const MAX_TAGE = 365;
+
+/** Verzögerung, wie sie gilt: nie unter dem Mindestwert des Auslösers, auch bei Mails von früher */
+function daysOf(mail: ProductMail, trigger: TriggerInfo | null | undefined): number {
+	return Math.max(mail.tage, trigger?.minTage ?? 0);
 }
 
 function strip(issues: BlockIssue[], prefix: string): BlockIssue[] {
@@ -89,7 +98,7 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 	const add = () => {
 		const t = triggers.find((x) => x.id === (newTrigger || triggers[0]?.id));
 		if (!t) return;
-		const m: ProductMail = { id: newId(), titel: "", ausloeser: t.id, tage: 0, aktiv: false, du: structuredClone(t.standard.du), sie: t.standard.sie ? structuredClone(t.standard.sie) : undefined };
+		const m: ProductMail = { id: newId(), titel: "", ausloeser: t.id, tage: t.minTage, aktiv: false, du: structuredClone(t.standard.du), sie: t.standard.sie ? structuredClone(t.standard.sie) : undefined };
 		onChange([...mails, m]);
 		setOpenId(m.id);
 	};
@@ -108,6 +117,7 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 				const prefix = `mails[${i}].`;
 				const own = strip(props.issues, prefix);
 				const isOpen = openId === m.id;
+				const tage = daysOf(m, t);
 				return (
 					<div key={m.id} className="sm-pm-item">
 						<div className="sm-between">
@@ -115,7 +125,7 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 								<Icon name={isOpen ? "chevronDown" : "chevronRight"} size={16} />
 								<strong>{m.titel || "(ohne Titel)"}</strong>{" "}
 								<span className="sm-sub">
-									{t?.titel ?? m.ausloeser} · {m.tage === 0 ? "sofort" : `nach ${m.tage} ${m.tage === 1 ? "Tag" : "Tagen"}`}
+									{t?.titel ?? m.ausloeser} · {tage === 0 ? "sofort" : `nach ${tage} ${tage === 1 ? "Tag" : "Tagen"}`}
 									{m.aktiv ? "" : " · aus"}
 								</span>
 							</button>
@@ -147,7 +157,7 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 				<p className="sm-sub">Noch kein Auslöser angemeldet. Auslöser kommen von Shop und Kursen (smtpMailer({"{"} triggers {"}"})).</p>
 			) : mails.length < 10 ? (
 				<div className="sm-row">
-					<select value={newTrigger || triggers[0]!.id} onChange={(e) => setNewTrigger(e.target.value)} aria-label="Auslöser der neuen Mail">
+					<select className="sm-input sm-input--sm" value={newTrigger || triggers[0]!.id} onChange={(e) => setNewTrigger(e.target.value)} aria-label="Auslöser der neuen Mail">
 						{triggers.map((t) => (
 							<option key={t.id} value={t.id}>
 								{t.titel}
@@ -160,6 +170,27 @@ export function ProductMails(props: { mails: ProductMail[]; onChange: (mails: Pr
 				</div>
 			) : null}
 		</div>
+	);
+}
+
+/** Tage als Zahl. Beim Tippen bleibt die Eingabe stehen, gespeichert wird immer ein gültiger Wert; beim Verlassen steht er auch im Feld. */
+function DaysInput(props: { value: number; min: number; invalid: boolean; onChange: (tage: number) => void }) {
+	const [draft, setDraft] = React.useState<string | null>(null);
+	return (
+		<input
+			type="number"
+			className="sm-input"
+			min={props.min}
+			max={MAX_TAGE}
+			step={1}
+			value={draft ?? props.value}
+			aria-invalid={props.invalid}
+			onChange={(e) => {
+				setDraft(e.target.value);
+				props.onChange(Math.max(props.min, Math.min(MAX_TAGE, Math.round(Number(e.target.value) || 0))));
+			}}
+			onBlur={() => setDraft(null)}
+		/>
 	);
 }
 
@@ -186,6 +217,7 @@ function MailEditor(props: {
 	const content = mail[anrede] ?? mail.du ?? null;
 	const setContent = (c: MailContent) => onChange({ ...mail, [anrede]: c });
 	const vars = props.trigger?.variablen ?? [];
+	const minTage = props.trigger?.minTage ?? 0;
 	const issueAt = (p: string) => props.issues.some((i) => i.at === `${anrede}.${p}` || i.at === p);
 	const contentIssues = strip(props.issues, `${anrede}.`);
 
@@ -226,11 +258,15 @@ function MailEditor(props: {
 			<div className="sm-grid">
 				<label className="sm-field">
 					<span className="sm-field-label">Titel (intern)</span>
-					<input type="text" value={mail.titel} maxLength={120} aria-invalid={issueAt("titel")} onChange={(e) => onChange({ ...mail, titel: e.target.value })} />
+					<input type="text" className="sm-input" value={mail.titel} maxLength={120} aria-invalid={issueAt("titel")} onChange={(e) => onChange({ ...mail, titel: e.target.value })} />
 				</label>
 				<label className="sm-field">
 					<span className="sm-field-label">Auslöser</span>
-					<select value={mail.ausloeser} onChange={(e) => onChange({ ...mail, ausloeser: e.target.value })}>
+					<select
+						className="sm-input"
+						value={mail.ausloeser}
+						onChange={(e) => onChange({ ...mail, ausloeser: e.target.value, tage: daysOf(mail, props.triggers.find((t) => t.id === e.target.value)) })}
+					>
 						{props.triggers.map((t) => (
 							<option key={t.id} value={t.id}>
 								{t.titel}
@@ -240,12 +276,12 @@ function MailEditor(props: {
 					</select>
 				</label>
 				<label className="sm-field">
-					<span className="sm-field-label">Verzögerung in Tagen (0 = sofort)</span>
-					<input type="number" min={0} max={365} step={1} value={mail.tage} aria-invalid={issueAt("tage")} onChange={(e) => onChange({ ...mail, tage: Math.max(0, Math.min(365, Math.round(Number(e.target.value) || 0))) })} />
+					<span className="sm-field-label">Verzögerung in Tagen {minTage > 0 ? `(mindestens ${minTage})` : "(0 = sofort)"}</span>
+					<DaysInput value={daysOf(mail, props.trigger)} min={minTage} invalid={issueAt("tage")} onChange={(tage) => onChange({ ...mail, tage })} />
 				</label>
 			</div>
 			{props.trigger?.beschreibung && <p className="sm-sub">{props.trigger.beschreibung}</p>}
-			<label className="sm-row">
+			<label className="sm-check">
 				<input type="checkbox" checked={mail.aktiv} onChange={(e) => onChange({ ...mail, aktiv: e.target.checked })} />
 				<span>Aktiv (nach Freigabe wird die Mail bei jedem passenden Ereignis eingeplant)</span>
 			</label>

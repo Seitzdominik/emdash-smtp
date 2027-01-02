@@ -367,6 +367,11 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - [x] Abmeldeseite mit `strict-origin`, Tests gegen EmDash 1.8.0 (statt 0.7.2)
 - Grenze: Die Einwilligung prüft das aufrufende Plugin.
 
+## 0.8.1
+
+- [x] `MailTrigger.minTage`: kleinste Verzögerung je Auslöser, nur für die Eingabe; gespeicherte Mails mit weniger bleiben gültig
+- [x] Kästchen mit langem Text (`.sm-check`), Rahmen der Felder in „Eigene Mails“
+
 ## Bekannt (nicht in diesem Plugin)
 
 - EmDash 1.7.0 und 1.8.0 schreiben selbst die Empfängeradresse ins Log: wenn der Versand scheitert

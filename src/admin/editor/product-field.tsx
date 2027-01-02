@@ -192,7 +192,7 @@ export function ProductEmailsField({ value, onChange, label, options }: FieldPro
 					<BlockList blocks={zusatz} onChange={setZusatz} issues={zIssues} vars={vars} required={[]} types={info.editorTypes as never} />
 
 					<h3>Eigene Bestellbestätigung</h3>
-					<label className="sm-row">
+					<label className="sm-check">
 						<input type="checkbox" checked={Boolean(eigene?.aktiv)} onChange={(e) => toggleOwn(e.target.checked)} />
 						<span>Statt der normalen Bestellbestätigung verschicken, wenn nur dieses Produkt bestellt wird</span>
 					</label>
