@@ -41,6 +41,14 @@ describe("CSS der Admin-Seite", () => {
 		expect(() => rules(".a{color:red\n.b{color:red}")).toThrow();
 	});
 
+	it("„Eigene Mails“ darf schmaler werden als der Inhalt, sonst ragt eine aufgeklappte Mail am Handy aus der Karte", () => {
+		const all = rules(ADMIN_CSS + EDITOR_CSS);
+		for (const c of [".sm-pm", ".sm-pm-item", ".sm-pm-edit"]) {
+			const props = Object.assign({}, ...all.filter((r) => r.selector.split(",").includes(c)).map((r) => r.props));
+			expect(props, c).toMatchObject({ display: "grid", "grid-template-columns": "minmax(0,1fr)" });
+		}
+	});
+
 	it("die Badges haben ihre Grundform, den Punkt und jede Farbe, die der Code benutzt", () => {
 		const all = rules(ADMIN_CSS + EDITOR_CSS + UI_CSS);
 		const find = (selector: string) => all.find((r) => r.selector === selector)?.props;

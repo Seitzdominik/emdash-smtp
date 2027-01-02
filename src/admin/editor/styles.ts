@@ -1,6 +1,8 @@
 /** Zusätzliche Stile der Seite „E-Mails“ (Präfix sm-, Variablen aus ADMIN_CSS) */
 export const EDITOR_CSS = `
 .sm-stack{display:flex;flex-direction:column;gap:12px}
+/* Spalte darf schmaler werden als ihr Inhalt, sonst ragt eine aufgeklappte Mail am Handy aus der Karte */
+.sm-pm,.sm-pm-item,.sm-pm-edit{grid-template-columns:minmax(0,1fr)}
 .sm-pm{display:grid;gap:10px}
 .sm-pm-item{border:1px solid var(--sm-line);border-radius:10px;padding:10px 12px;display:grid;gap:10px}
 .sm-pm-toggle{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -8,7 +10,7 @@ export const EDITOR_CSS = `
 .sm-pm-toggle svg{flex:none;color:var(--sm-sub)}
 .sm-pm-edit{display:grid;gap:12px;padding-top:6px;border-top:1px solid var(--sm-line)}
 .sm-field-label{font-weight:500;font-size:13px}
-.sm-input--sm{min-height:30px;padding:3px 8px;font-size:13px;width:auto}
+.sm-input--sm{min-height:30px;padding:3px 8px;font-size:13px;width:auto;max-width:100%}
 textarea.sm-input{resize:vertical;min-height:60px}
 .sm-editor-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .sm-anrede{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
