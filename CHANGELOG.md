@@ -1,8 +1,9 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.8.3 (2027-01-02)
 
 - **Feld „E-Mails“ am Produkt:** Die Zeile unter der Überschrift nennt jetzt auch die eigenen Mails.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.8.2 (2027-01-02)
 
