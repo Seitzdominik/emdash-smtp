@@ -113,23 +113,40 @@ describe("sendTemplate mit werbung: true", () => {
 	});
 
 	describe("mehrere Mails gleichzeitig über eine Sitzung", () => {
-		const both = async () => {
+		/**
+		 * Die erste Mail läuft allein los. Erst während sie gesendet wird, kommen die anderen dazu. `change` läuft, sobald
+		 * beide gerendert und geprüft sind und in der Sitzung warten. So steht fest, welche Mail die erste ist.
+		 */
+		const firstThenOthers = async (change: () => void) => {
 			const s = session();
-			const one = (to: string) => ad({ to }, { session: s });
-			return Promise.allSettled([one("max@example.org"), one(TO), one("ali@example.org")]);
+			let inQueue = 0;
+			let allInQueue = () => {};
+			const waiting = new Promise<void>((done) => (allInQueue = done));
+			const counting: typeof s = {
+				...s,
+				send: (...args) => {
+					const run = s.send(...args);
+					if (++inQueue === 3) allInQueue();
+					return run;
+				},
+			};
+			const one = (to: string) => ad({ to }, { session: counting });
+			let others: Promise<PromiseSettledResult<unknown>[]> | undefined;
+			onSend = async () => {
+				onSend = null;
+				others = Promise.allSettled([one(TO), one("ali@example.org")]);
+				await waiting;
+				change();
+			};
+			const first = await Promise.allSettled([one("max@example.org")]);
+			return [...first, ...(await others!)];
 		};
 		const to = () => sent.map((m) => m.to[0]);
-		/** Solange die erste Mail läuft, sind die anderen gerendert, geprüft und warten */
-		const othersWait = () => new Promise((r) => setTimeout(r, 50));
 
 		it("zählt ein Widerspruch, bis die Mail an der Reihe ist; die anderen gehen raus", async () => {
 			const hash = await optoutHash(TO);
-			onSend = async () => {
-				await othersWait();
-				optout.rows.set(hash, { at: "2026-12-30T10:00:00.000Z", source: "seite" });
-			};
-			const r = await both();
-			expect(r.map((x) => x.status === "fulfilled" && x.value.status)).toEqual(["versendet", "widersprochen", "versendet"]);
+			const r = await firstThenOthers(() => void optout.rows.set(hash, { at: "2026-12-30T10:00:00.000Z", source: "seite" }));
+			expect(r).toMatchObject(["versendet", "widersprochen", "versendet"].map((status) => ({ status: "fulfilled", value: { status } })));
 			expect(r[1]).toMatchObject({ value: { optout: { at: "2026-12-30T10:00:00.000Z", source: "seite" } } });
 			expect(to()).toEqual(["max@example.org", "ali@example.org"]);
 			expect(r[2]).toMatchObject({ value: { reused: true } });
@@ -137,12 +154,9 @@ describe("sendTemplate mit werbung: true", () => {
 		});
 
 		it("ist die Liste dann nicht mehr lesbar, geht keine weitere raus", async () => {
-			onSend = async () => {
-				await othersWait();
-				setForeignStores({ optout: { get: async () => { throw new Error("D1 weg"); } } } as unknown as QueueStores);
-			};
-			const r = await both();
+			const r = await firstThenOthers(() => setForeignStores({ optout: { get: async () => { throw new Error("D1 weg"); } } } as unknown as QueueStores));
 			expect(to()).toEqual(["max@example.org"]);
+			expect(r).toHaveLength(3);
 			for (const x of r.slice(1)) expect(x).toMatchObject({ status: "rejected", reason: { name: "SmtpError", kind: "unknown", handover: "before" } });
 		});
 	});
