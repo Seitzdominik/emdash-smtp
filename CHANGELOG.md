@@ -13,6 +13,7 @@
 - Am Handy ragt „Eigene Mails“ nicht mehr aus der Karte, wenn eine Mail aufgeklappt ist.
 - Die Liste „Geplant“ passt immer in die Breite: „Erneut versuchen“ und „Abbrechen“ stehen beim Status, lange Texte brechen
   um. Auf schmalen Bildschirmen steht jede Mail als Block untereinander.
+- In der Liste „Platzhalter“ brechen lange Namen und Beispielwerte um, zum Beispiel Links zu Karten.
 - Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.8.0 (2027-01-01)

@@ -59,7 +59,8 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-ph-row{display:flex;align-items:center;gap:2px}
 .sm-ph-row .eda-copy{opacity:.5}
 .sm-ph-row:hover .eda-copy,.sm-ph-row .eda-copy:focus-visible,.sm-ph-row .eda-copy.is-done{opacity:1}
-.sm-ph-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:none;padding:6px;border-radius:6px;font:inherit;color:inherit;cursor:pointer}
+.sm-ph-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;overflow-wrap:anywhere;border:0;background:none;padding:6px;border-radius:6px;font:inherit;color:inherit;cursor:pointer}
+.sm-ph-item .sm-ph{white-space:normal}
 .sm-ph-item:hover,.sm-ph-item:focus-visible{background:var(--sm-fill)}
 .sm-step{display:flex;gap:10px;align-items:flex-start}
 .sm-step-n{flex:0 0 26px;height:26px;border-radius:13px;background:var(--sm-fill);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;margin-top:4px}

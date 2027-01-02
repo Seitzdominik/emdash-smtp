@@ -56,6 +56,11 @@ describe("CSS der Admin-Seite", () => {
 		expect(ADMIN_CSS).toMatch(/@container edamain \(max-width:690px\)\{\.sm-queue,\.sm-queue tbody\{display:block\}/);
 	});
 
+	it("Liste „Platzhalter“: lange Links brechen um, statt unter den Kopier-Button zu laufen", () => {
+		expect(rules(EDITOR_CSS).find((r) => r.selector === ".sm-ph-item")?.props).toMatchObject({ "overflow-wrap": "anywhere", "min-width": "0" });
+		expect(rules(EDITOR_CSS).find((r) => r.selector === ".sm-ph-item .sm-ph")?.props).toMatchObject({ "white-space": "normal" });
+	});
+
 	it("die Badges haben ihre Grundform, den Punkt und jede Farbe, die der Code benutzt", () => {
 		const all = rules(ADMIN_CSS + EDITOR_CSS + UI_CSS);
 		const find = (selector: string) => all.find((r) => r.selector === selector)?.props;
