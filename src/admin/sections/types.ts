@@ -8,7 +8,8 @@ export interface SectionProps {
 	go: (r: Route) => void;
 	isAdmin: boolean;
 	dash: DashboardState;
-	reloadDash: () => Promise<void>;
+	/** `quiet`: nur die Zahlen auffrischen. Klappt das nicht, bleibt die Seite stehen (offene Entwürfe im Editor). */
+	reloadDash: (opts?: { quiet?: boolean }) => Promise<void>;
 	/** Satz unter der Überschrift des Bereichs */
 	intro: string;
 }

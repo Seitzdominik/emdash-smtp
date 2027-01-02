@@ -36,15 +36,15 @@ export function MailApp({ start }: { start: Section }) {
 	const [dash, setDash] = React.useState<DashboardState | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 
-	const reloadDash = React.useCallback(async () => {
+	const reloadDash = React.useCallback(async ({ quiet = false } = {}) => {
 		try {
 			const r = await post<DashboardState>("mails/dashboard");
 			if (r.ok) {
 				setDash(r);
 				setError(null);
-			} else setError(r.message ?? r.error);
+			} else if (!quiet) setError(r.message ?? r.error);
 		} catch (e) {
-			setError(errorText(e));
+			if (!quiet) setError(errorText(e));
 		}
 	}, []);
 
@@ -92,7 +92,8 @@ export function MailApp({ start }: { start: Section }) {
 		label: n.label,
 		icon: n.icon,
 		bottom: n.bottom,
-		badge: n.id === "geplant" ? dash.queue.fehlgeschlagen + dash.queue.pruefen || undefined : undefined,
+		...(n.id === "geplant" ? { badge: dash.queue.fehlgeschlagen + dash.queue.pruefen || undefined } : {}),
+		...(n.id === "mails" && dash.vorschlaege.length ? { badge: dash.vorschlaege.length, badgeTone: "warn" as const, badgeLabel: dash.vorschlaege.length === 1 ? "1 KI-Vorschlag wartet" : `${dash.vorschlaege.length} KI-Vorschläge warten` } : {}),
 	}));
 	const toOverview = (id: Section, { discarded }: NavigateInfo) => {
 		if (id === current.section) {

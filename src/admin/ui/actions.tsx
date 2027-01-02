@@ -28,6 +28,8 @@ export interface ActionRowProps {
 	href?: string;
 	/** Zusatz für Screenreader, wohin die Zeile führt, z. B. „Bestellung öffnen“ */
 	actionLabel?: string;
+	/** `actionLabel` auch sichtbar vor dem Pfeil zeigen, z. B. „Ansehen“ */
+	actionVisible?: boolean;
 }
 
 /** Sortierung „rot vor gelb“: Fehler, Warnung, Hinweis, in Ordnung (stabil innerhalb eines Tons) */
@@ -48,9 +50,17 @@ export function ActionRow(props: ActionRowProps) {
 			<span className="eda-arow__text">
 				<span className="eda-arow__title">{props.title}</span>
 				{props.meta && <span className="eda-arow__meta">{props.meta}</span>}
-				{props.actionLabel && clickable && <span className="eda-sr"> – {props.actionLabel}</span>}
+				{props.actionLabel && clickable && !props.actionVisible && <span className="eda-sr"> – {props.actionLabel}</span>}
 			</span>
-			{clickable && <Icon name="chevronRight" size={16} className="eda-arow__go" />}
+			{clickable &&
+				(props.actionVisible && props.actionLabel ? (
+					<span className="eda-arow__cta">
+						{props.actionLabel}
+						<Icon name="chevronRight" size={16} className="eda-arow__go" />
+					</span>
+				) : (
+					<Icon name="chevronRight" size={16} className="eda-arow__go" />
+				))}
 		</>
 	);
 	const cls = `eda-arow eda-arow--${props.tone}`;

@@ -9,7 +9,7 @@ import { fakeCtx } from "./helpers";
 
 const fake = fakeCtx({ role: 50 });
 const token = fakeCtx({ token: true }).ctx.request;
-const DASHBOARD = { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, stats: null, werbung: null, lastTest: null, settings: { anrede: "du" } };
+const DASHBOARD = { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, vorschlaege: [], stats: null, werbung: null, lastTest: null, settings: { anrede: "du" } };
 vi.mock("emdash-secrets", () => ({ readEnv: async () => undefined }));
 vi.mock("emdash/plugin-utils", () => ({ apiFetch: async () => ({}), parseApiResponse: async () => ({}) }));
 vi.mock("../admin/api", async (orig) => {

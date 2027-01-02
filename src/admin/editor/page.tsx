@@ -6,6 +6,8 @@
 import * as React from "react";
 import type { MailEditorState } from "../../mails";
 import { recipientLabel, type Anrede, type Block, type MailContent } from "../../templates/types";
+import { gleich } from "../../templates/gleich";
+import { Address } from "../address";
 import { dateTime, errorText, post, seconds, type Failure as ApiFailure } from "../api";
 import { artIcon } from "../sections/mails";
 import { rootCrumb, type SectionProps } from "../sections/types";
@@ -31,11 +33,7 @@ interface Preview {
 	bytes: number;
 }
 
-function same(a: unknown, b: unknown): boolean {
-	return JSON.stringify(a) === JSON.stringify(b);
-}
-
-export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: string; anrede: Anrede }) {
+export function Editor({ id, anrede, go, dash, reloadDash, isAdmin }: SectionProps & { id: string; anrede: Anrede }) {
 	const guard = useGuard();
 	const [confirmDialog, ask] = useConfirm();
 	const [state, setState] = React.useState<MailEditorState | null>(null);
@@ -74,7 +72,14 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 			.catch((e) => setError(errorText(e)));
 	}, [id, anrede]);
 
-	const dirty = Boolean(state && draft && !same(draft, state.content));
+	const dirty = Boolean(state && draft && !gleich(draft, state.content));
+
+	// Nach Übernehmen, Verwerfen oder einem neuen Vorschlag stimmt die Zahl in der Navigation nicht mehr
+	const waiting = state?.canEdit ? Boolean(state.vorschlag) : null;
+	React.useEffect(() => {
+		if (waiting !== null && waiting !== dash.vorschlaege.some((v) => v.id === id && v.anrede === anrede)) void reloadDash({ quiet: true });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [waiting, id, anrede, reloadDash]);
 
 	// Vorschau mit kurzer Verzögerung nach jeder Änderung
 	React.useEffect(() => {
@@ -343,7 +348,7 @@ export function Editor({ id, anrede, go, dash, isAdmin }: SectionProps & { id: s
 
 				<BlockList blocks={draft.bloecke} onChange={(bloecke: Block[]) => setDraft({ ...draft, bloecke })} issues={issues} vars={vars} required={state.bausteine} types={state.editorTypes as never} />
 
-				{!same(draft, state.standard) && !state.custom && <p className="sm-sub">Beim Speichern entsteht eine eigene Fassung. Der Standardtext bleibt erhalten und lässt sich jederzeit zurückholen.</p>}
+				{!gleich(draft, state.standard) && !state.custom && <p className="sm-sub">Beim Speichern entsteht eine eigene Fassung. Der Standardtext bleibt erhalten und lässt sich jederzeit zurückholen.</p>}
 
 				<div ref={versionsRef} style={{ scrollMarginTop: 120 }}>
 					<Versions state={state} busy={busy !== null} onLoad={loadVersion} onRestore={restore} />
@@ -400,7 +405,7 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 			{state.versions.length === 0 ? (
 				<p className="sm-sub">Noch keine Änderungen. Jede Speicherung legt eine Version an (die letzten 50 bleiben).</p>
 			) : (
-				<ul className="sm-log">
+				<ul className="sm-log sm-versions">
 					{state.versions.map((v) => (
 						<li key={v.version} className="sm-version">
 							<span>
@@ -409,8 +414,14 @@ function Versions({ state, busy, onLoad, onRestore }: { state: MailEditorState; 
 								<br />
 								<span className="sm-sub">
 									{dateTime(v.at)}
-									{v.by ? ` · ${v.ki ? "KI über das Konto " : ""}${v.by}` : v.ki ? " · KI" : ""}
-									{v.uebernommenVon ? ` · übernommen von ${v.uebernommenVon}` : ""}
+									{v.by ? ` · ${v.ki ? "KI über das Konto " : ""}` : v.ki ? " · KI" : ""}
+									{v.by && <Address to={v.by} />}
+									{v.uebernommenVon && (
+										<>
+											{" · übernommen von "}
+											<Address to={v.uebernommenVon} />
+										</>
+									)}
 								</span>
 							</span>
 							<span>

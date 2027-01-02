@@ -15,7 +15,7 @@ export interface StatusItem {
 	title: string;
 	text?: React.ReactNode;
 	/** Wohin die Zeile führt; die ganze Zeile ist dann klickbar (ab 0.5.0 ohne eigenen Button) */
-	action?: { label: string; onClick?: () => void; href?: string };
+	action?: { label: string; onClick?: () => void; href?: string; /** Beschriftung auch sichtbar zeigen */ visible?: boolean };
 }
 
 /** Statusliste, ab 0.5.0 aus Klickzeilen (ActionRow): rot vor gelb, die ganze Zeile führt zur Lösung */
@@ -24,7 +24,7 @@ export function StatusList({ items, progress, empty }: { items: StatusItem[]; pr
 		<ActionList
 			progress={progress}
 			empty={empty}
-			items={sortByTone(items).map((s) => ({ tone: s.tone, toneLabel: s.toneLabel, title: s.title, meta: s.text, onClick: s.action?.onClick, href: s.action?.href, actionLabel: s.action?.label }))}
+			items={sortByTone(items).map((s) => ({ tone: s.tone, toneLabel: s.toneLabel, title: s.title, meta: s.text, onClick: s.action?.onClick, href: s.action?.href, actionLabel: s.action?.label, actionVisible: s.action?.visible }))}
 		/>
 	);
 }

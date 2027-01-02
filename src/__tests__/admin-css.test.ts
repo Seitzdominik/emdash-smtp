@@ -56,6 +56,18 @@ describe("CSS der Admin-Seite", () => {
 		expect(ADMIN_CSS).toMatch(/@container edamain \(max-width:690px\)\{\.sm-queue,\.sm-queue tbody\{display:block\}/);
 	});
 
+	it("Karte „Versionen“: lange Adressen brechen um, statt unter die Buttons zu laufen; in schmalen Karten eine Spalte", () => {
+		const all = rules(EDITOR_CSS);
+		expect(all.find((r) => r.selector === ".sm-log .sm-version")?.props["grid-template-columns"]).toBe("minmax(0,1fr) minmax(0,1.2fr)");
+		expect(all.find((r) => r.selector === ".sm-version>span")?.props).toMatchObject({ "overflow-wrap": "anywhere", "min-width": "0" });
+		expect(EDITOR_CSS).toMatch(/@container smversions \(max-width:440px\)\{\.sm-log \.sm-version\{grid-template-columns:minmax\(0,1fr\)/);
+	});
+
+	it("„Zu erledigen“ in der schmalen Seitenspalte: „Ansehen“ rutscht unter den Text", () => {
+		expect(UI_CSS).toMatch(/\.eda-alist\{container:edaalist\/inline-size\}/);
+		expect(UI_CSS).toMatch(/@container edaalist \(max-width:300px\)\{\.eda-arow__cta\{grid-column:2\/-1/);
+	});
+
 	it("Liste „Platzhalter“: lange Links brechen um, statt unter den Kopier-Button zu laufen", () => {
 		expect(rules(EDITOR_CSS).find((r) => r.selector === ".sm-ph-item")?.props).toMatchObject({ "overflow-wrap": "anywhere", "min-width": "0" });
 		expect(rules(EDITOR_CSS).find((r) => r.selector === ".sm-ph-item .sm-ph")?.props).toMatchObject({ "white-space": "normal" });

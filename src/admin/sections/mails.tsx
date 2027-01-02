@@ -93,7 +93,7 @@ export function filterMails<T extends Pick<Mail, "titel" | "beschreibung" | "id"
 	);
 }
 
-export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gruppe?: string }) {
+export function MailListSection({ go, dash, reloadDash, intro, gruppe }: SectionProps & { gruppe?: string }) {
 	const [data, setData] = React.useState<MailsList | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 	const spec = React.useMemo<ListSpec>(() => ({ filters: mailFilters(data?.mails ?? []) }), [data]);
@@ -130,6 +130,14 @@ export function MailListSection({ go, dash, intro, gruppe }: SectionProps & { gr
 			.then((r) => (r.ok ? setData(r) : setError(r.message ?? r.error)))
 			.catch((e) => setError(errorText(e)));
 	}, []);
+
+	// Kam inzwischen ein Vorschlag der KI dazu oder ist einer erledigt, stimmt die Zahl in der Navigation nicht mehr
+	React.useEffect(() => {
+		if (!data) return;
+		const waiting = data.mails.reduce((n, m) => n + Number(Boolean(m.status.du.vorschlag)) + Number(Boolean(m.status.sie?.vorschlag)), 0);
+		if (waiting !== dash.vorschlaege.length) void reloadDash({ quiet: true });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [data, reloadDash]);
 
 	// Aus dem Pfad im Editor („Vorlagen › Shop“): zur Gruppe springen
 	React.useEffect(() => {

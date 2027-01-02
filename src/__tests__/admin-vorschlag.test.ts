@@ -9,19 +9,20 @@ import { ORDER } from "./fixtures";
 import { fakeCtx } from "./helpers";
 
 let fake = fakeCtx({ role: 50 });
+let dashKaputt = false;
 const token = fakeCtx({ token: true }).ctx.request;
-const DASHBOARD = { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, stats: null, werbung: null, lastTest: null, settings: { anrede: "du" } };
+const DASHBOARD = { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, vorschlaege: [], stats: null, werbung: null, lastTest: null, settings: { anrede: "du" } };
 vi.mock("emdash-secrets", () => ({ readEnv: async () => undefined }));
 vi.mock("emdash/plugin-utils", () => ({ apiFetch: async () => ({}), parseApiResponse: async () => ({}) }));
 vi.mock("../admin/api", async (orig) => {
-	const answer = async (route: string, body: unknown = null) => (route === "mails/dashboard" ? DASHBOARD : run(route, body));
+	const answer = async (route: string, body: unknown = null) => (route === "mails/dashboard" ? dashKaputt ? { ok: false, error: "TEST", message: "nicht lesbar" } : { ...DASHBOARD, vorschlaege: await wartendeVorschlaege({ ...fake.ctx } as never) } : run(route, body));
 	return { ...(await orig<object>()), post: answer, get: answer };
 });
 
 import { MailApp } from "../admin/app";
 import { proposalRow, proposalTime } from "../admin/editor/proposal";
 import { mailFilters, openForm } from "../admin/sections/mails";
-import { editorRoute, mailGet, mailPreview, mailSave, mailsList, proposalAccept, proposalDiscard, proposalPreview } from "../mails";
+import { editorRoute, mailGet, mailPreview, mailSave, mailsList, proposalAccept, proposalDiscard, proposalPreview, wartendeVorschlaege } from "../mails";
 import { registerManifests } from "../templates/registry";
 
 const ROUTES: Record<string, (ctx: never) => Promise<unknown>> = {
@@ -51,6 +52,7 @@ const close = async () => {
 };
 beforeEach(() => {
 	fake = fakeCtx({ role: 50 });
+	dashKaputt = false;
 	registerManifests([ORDER]);
 });
 afterEach(close);
@@ -217,4 +219,52 @@ it("Zeilen, Zeit, Filter und die Fassung beim Öffnen", () => {
 	expect(mailFilters([{ herkunft, status: { du: { custom: false, vorschlag: true } } }]).map((x) => x.key)).toEqual(["herkunft", "angepasst", "vorschlag"]);
 	const m = (du: boolean, sie: boolean) => ({ formen: ["du", "sie"], status: { du: { vorschlag: du }, sie: { vorschlag: sie } } }) as never;
 	expect([openForm(m(false, false), "du"), openForm(m(false, true), "du"), openForm(m(true, true), "sie"), openForm(m(true, false), "sie")]).toEqual(["du", "sie", "sie", "du"]);
+});
+
+it("wartende Vorschläge: Zahl an „Vorlagen“, Eintrag im Dashboard öffnet genau diese Mail; nach der Entscheidung sind beide weg", async () => {
+	const badge = () => document.querySelector(".eda-nav .eda-badge--warn");
+	const zeilen = () => [...document.querySelectorAll<HTMLButtonElement>(".eda-arow")].filter((z) => z.textContent!.includes("KI-Vorschlag"));
+	await open("");
+	expect(badge()).toBeNull();
+	expect(zeilen()).toEqual([]);
+	await close();
+
+	await save(FREMD, true, "sie");
+	await open("");
+	expect(badge()!.textContent).toBe("1");
+	expect(badge()!.getAttribute("aria-label")).toBe("1 KI-Vorschlag wartet");
+	expect(badge()!.closest("button")!.textContent).toContain("Vorlagen");
+	expect(zeilen()).toHaveLength(1);
+	expect(zeilen()[0]!.querySelector(".eda-arow__title")!.textContent).toBe("KI-Vorschlag wartet");
+	expect(zeilen()[0]!.querySelector(".eda-arow__meta")!.textContent).toBe("Bestellbestätigung (Sie) · 1 fremder Link, 1 fremdes Bild, 1 Bankverbindung");
+	expect(zeilen()[0]!.querySelector(".eda-arow__cta")!.textContent).toBe("Ansehen");
+
+	await act(async () => zeilen()[0]!.click());
+	await act(async () => {});
+	expect(window.location.hash).toBe(`#mail=${ORDER.id}&anrede=sie`);
+	expect(karte()).not.toBeNull();
+	await klick("Verwerfen");
+	expect(karte()).toBeNull();
+	expect(badge()).toBeNull();
+});
+
+it("kommt ein Vorschlag dazu, während der Admin offen ist, zählt die Navigation ihn beim Öffnen der Liste", async () => {
+	await open("bereich=geplant");
+	await save(FREMD, true);
+	await save(FREMD, true, "sie");
+	expect(document.querySelector(".eda-badge--warn")).toBeNull();
+	const vorlagen = [...document.querySelectorAll<HTMLButtonElement>(".eda-nav button")].find((b) => b.textContent!.includes("Vorlagen"))!;
+	await act(async () => vorlagen.click());
+	await act(async () => {});
+	expect(document.querySelector(".eda-badge--warn")!.getAttribute("aria-label")).toBe("2 KI-Vorschläge warten");
+});
+
+it("lässt sich die Zahl nach der Entscheidung nicht auffrischen, bleibt der Editor stehen", async () => {
+	await save(FREMD, true);
+	await open(EDITOR);
+	dashKaputt = true;
+	await klick("Verwerfen");
+	expect(document.querySelector("[role=status].sm-notice")!.textContent).toContain("Vorschlag verworfen");
+	expect(document.querySelector("iframe, .sm-preview")).not.toBeNull();
+	expect(document.body.textContent).not.toContain("nicht lesbar");
 });

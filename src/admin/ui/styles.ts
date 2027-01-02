@@ -43,6 +43,8 @@ margin:-24px -24px 20px;padding:30px 24px 14px;background:var(--eda-elev);border
 .eda-nav svg{flex:none}
 .eda-nav .eda-badge{margin-left:auto}
 .eda-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;font-size:11px;font-weight:700;line-height:18px;text-align:center;background:var(--eda-danger);color:var(--eda-bg)}
+/* Das Orange von EmDash ist hell wie dunkel zu hell für weiße Schrift */
+.eda-badge--warn{background:var(--color-kumo-warning,#f59e0b);color:#1c1200}
 .eda-main{display:flex;flex-direction:column;gap:16px;min-width:0;container:edamain/inline-size}
 .eda-pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .eda-pagehead h2{font-size:18px;font-weight:700;margin:0}
@@ -223,6 +225,11 @@ a.eda-arow:hover,button.eda-arow:hover{background:var(--eda-elev)}
 .eda-arow__title{font-weight:600}
 .eda-arow__meta{font-size:13px;color:var(--eda-sub)}
 .eda-arow__go{color:var(--eda-sub)}
+.eda-arow__cta{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+/* Schmale Seitenspalte: „Ansehen“ unter den Text, sonst bleibt für lange Titel kein Platz */
+.eda-alist{container:edaalist/inline-size}
+.eda-arow__text{overflow-wrap:anywhere}
+@container edaalist (max-width:300px){.eda-arow__cta{grid-column:2/-1;justify-self:start;margin-top:-8px}}
 a.eda-arow:hover .eda-arow__go,button.eda-arow:hover .eda-arow__go{color:var(--eda-text)}
 .eda-progress{display:flex;flex-direction:column;gap:6px}
 .eda-progress__label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--eda-sub)}

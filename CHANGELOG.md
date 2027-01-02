@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.4 (2027-01-02)
+
+- **Vorschlag der KI ist leichter zu sehen:** Wartet einer, steht an „Vorlagen“ eine Zahl in Orange und im Dashboard unter
+  „Zu erledigen“ der Eintrag „KI-Vorschlag wartet“ mit Mail, Anrede und Grund. „Ansehen“ öffnet genau diese Mail. Das kostet
+  eine Abfrage je Aufruf der Seite „E-Mails“ und eine weitere, wenn etwas wartet.
+- **Änderungen richtig gezählt:** Versionen und Protokoll nannten alle Bausteine als geändert, wenn ein KI-Programm deren
+  Angaben nur in anderer Reihenfolge schrieb. Ältere Einträge behalten ihren Text.
+- Speichert ein Mensch denselben Inhalt wie im Vorschlag, gilt der Vorschlag jetzt immer als erledigt.
+- In der Karte „Versionen“ laufen lange E-Mail-Adressen nicht mehr unter die Buttons.
+- Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
+
 ## 0.8.3 (2027-01-02)
 
 - **Feld „E-Mails“ am Produkt:** Die Zeile unter der Überschrift nennt jetzt auch die eigenen Mails.

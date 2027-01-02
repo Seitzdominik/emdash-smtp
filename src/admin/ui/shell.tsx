@@ -23,6 +23,10 @@ export interface NavItem<T extends string = string> {
 	icon: IconName;
 	/** Zahl am Eintrag, z. B. fehlgeschlagene Mails */
 	badge?: number;
+	/** Orange statt Rot: Da wartet etwas, es ist aber nichts fehlgeschlagen */
+	badgeTone?: "warn";
+	/** Was die Zahl bedeutet, als Tooltip und für Screenreader, z. B. „1 KI-Vorschlag wartet“. Standard: „1 offen“ */
+	badgeLabel?: string;
 	/** Unter der Trennlinie (selten gebraucht) */
 	bottom?: boolean;
 }
@@ -182,7 +186,7 @@ export function AdminShell<T extends string>(props: { items: NavItem<T>[]; activ
 			<Icon name={t.icon} />
 			<span>{t.label}</span>
 			{t.badge ? (
-				<span className="eda-badge" aria-label={`${t.badge} offen`}>
+				<span className={t.badgeTone ? `eda-badge eda-badge--${t.badgeTone}` : "eda-badge"} aria-label={t.badgeLabel ?? `${t.badge} offen`} title={t.badgeLabel}>
 					{t.badge}
 				</span>
 			) : null}

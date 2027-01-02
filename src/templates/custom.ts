@@ -6,6 +6,7 @@
  * - Versionen: Speicher „versions“, je Mail und Anrede die letzten 50 (Nummer, Person, Zeit, geänderte Teile).
  *   „Auf Standard zurücksetzen“ und „Wiederherstellen“ legen jeweils eine neue Version an.
  */
+import { alsText } from "./gleich";
 import type { Anrede, Block, MailContent, MailManifest } from "./types";
 
 export const MAIL_SETTING_PREFIX = "mail:";
@@ -58,22 +59,20 @@ export function standardContent(manifest: MailManifest, anrede: Anrede): MailCon
 
 // ------------------------------------------------------------------ Änderungen beschreiben
 
-const json = (x: unknown) => JSON.stringify(x);
-
 /** Welche Teile sich geändert haben, als kurze deutsche Liste (ohne Inhalte) */
 export function describeChanges(before: MailContent, after: MailContent): string[] {
 	const out: string[] = [];
 	if (before.betreff !== after.betreff) out.push("Betreff");
 	if (before.vorschau !== after.vorschau) out.push("Vorschautext");
-	const a = before.bloecke.map(json);
-	const b = after.bloecke.map(json);
+	const a = before.bloecke.map(alsText);
+	const b = after.bloecke.map(alsText);
 	const added = b.filter((x) => !a.includes(x)).length;
 	const removed = a.filter((x) => !b.includes(x)).length;
 	const edited = Math.min(added, removed);
 	if (edited) out.push(`${edited} Baustein${edited === 1 ? "" : "e"} geändert`);
 	if (added - edited) out.push(`${added - edited} Baustein${added - edited === 1 ? "" : "e"} neu`);
 	if (removed - edited) out.push(`${removed - edited} Baustein${removed - edited === 1 ? "" : "e"} entfernt`);
-	if (!added && !removed && json(a) !== json(b)) out.push("Reihenfolge");
+	if (!added && !removed && a.join("\n") !== b.join("\n")) out.push("Reihenfolge");
 	return out;
 }
 

@@ -48,6 +48,11 @@ export function dashboardStatus(dash: Pick<DashboardState, "isAdmin" | "setup" |
 	return out;
 }
 
+/** Vorschläge der KI, die auf einen Menschen warten, mit Mail, Anrede und Grund (ab 0.8.4) */
+export function proposalRules(vorschlaege: DashboardState["vorschlaege"]): { title: string; text: string; mail: { id: string; anrede: "du" | "sie" } }[] {
+	return vorschlaege.map((v) => ({ title: "KI-Vorschlag wartet", text: `${v.titel} (${v.anrede === "sie" ? "Sie" : "Du"}) · ${v.grund || "geänderter Inhalt"}`, mail: { id: v.id, anrede: v.anrede } }));
+}
+
 /** Eigene Fassung, die die Prüfung nicht (mehr) besteht: beim Versand geht der Standardtext raus (ab 0.5.6) */
 export interface TemplateProblem {
 	id: string;

@@ -71,7 +71,10 @@ textarea.sm-input{resize:vertical;min-height:60px}
 .sm-textver{margin:0;max-height:640px;overflow:auto;white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--sm-fill);padding:12px;border-radius:var(--sm-r)}
 .sm-details summary{cursor:pointer;font-weight:500}
 .sm-details[open] summary{margin-bottom:8px}
-.sm-version{grid-template-columns:150px 1fr !important}
+.sm-versions{container:smversions/inline-size}
+.sm-log .sm-version{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.sm-version>span{min-width:0;overflow-wrap:anywhere}
+@container smversions (max-width:440px){.sm-log .sm-version{grid-template-columns:minmax(0,1fr);gap:6px}}
 .sm-version .sm-badge{margin-left:6px}
 .sm-vorschlag-kopf,.sm-vorschlag li{display:flex;gap:12px;align-items:flex-start}
 .sm-vorschlag svg{flex:none}

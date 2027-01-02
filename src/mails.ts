@@ -42,7 +42,7 @@ import { SYSTEM_PLUGIN } from "./templates/system";
 import { EDITOR_BLOCK_TYPES, type Anrede, type MailContent, type MailManifest, type MailVariable } from "./templates/types";
 import { bausteinAufbau } from "./templates/aufbau";
 import { completeMedia, validateContent, type Issue } from "./templates/validate";
-import { offenerVorschlag, offeneVorschlaege, vorschlagLoeschen, vorschlagSpeichern, zaehlen } from "./vorschlag";
+import { alleVorschlaege, offenerVorschlag, vorschlagLoeschen, vorschlagSpeichern, zaehlen } from "./vorschlag";
 
 export function versionStore(ctx: PluginContext): VersionStore {
 	return (ctx.storage as unknown as { versions: VersionStore }).versions;
@@ -105,13 +105,13 @@ function statusOf(manifest: MailManifest, o: MailOverride | undefined, undtKeys:
 export async function mailsList(ctx: RouteContext) {
 	const brand = await brandFor(ctx);
 	const settings = asTemplateSettings(await ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS));
-	const wartet = await offeneVorschlaege(ctx);
+	const vorschlaege = await alleVorschlaege(ctx);
 	const mails = [];
 	for (const m of listManifests()) {
 		if (m.id === SAMPLE_ID) continue;
 		const { overrides } = await loadOverrides(ctx, m.id);
 		/** `vorschlag`: Eine KI-Fassung wartet auf einen Menschen (ab 0.7.0) */
-		const status = (a: Anrede) => ({ ...statusOf(m, overrides[a], brand.undtKeys), vorschlag: wartet(m.id, a, overrides[a]?.content ?? standardContent(m, a)) });
+		const status = (a: Anrede) => ({ ...statusOf(m, overrides[a], brand.undtKeys), vorschlag: vorschlaege.offen(m.id, a, overrides[a]?.content ?? standardContent(m, a)) !== null });
 		mails.push({
 			id: m.id,
 			plugin: m.plugin,
@@ -130,6 +130,36 @@ export async function mailsList(ctx: RouteContext) {
 }
 
 export type MailsList = Awaited<ReturnType<typeof mailsList>>;
+
+/** Ein Vorschlag der KI, der auf einen Menschen wartet, für Dashboard und Navigation. Ohne die Ziele selbst. */
+export interface WartenderVorschlag {
+	id: string;
+	titel: string;
+	anrede: Anrede;
+	/** „1 fremder Link“; leer, wenn alles Fremde inzwischen auch in der geltenden Mail steht */
+	grund: string;
+}
+
+/**
+ * Alle wartenden Vorschläge, die diese Person entscheiden darf (ab 0.8.4). Eine Abfrage, wenn nichts wartet. Sonst eine
+ * weitere für alle eigenen Fassungen zusammen, nicht eine je Mail.
+ */
+export async function wartendeVorschlaege(ctx: RouteContext): Promise<WartenderVorschlag[]> {
+	const vorschlaege = await alleVorschlaege(ctx);
+	if (!vorschlaege.anzahl) return [];
+	const [brand, eigene] = await Promise.all([brandFor(ctx), ctx.kv.list(kvMailKey(""))]);
+	const fassungen = new Map(eigene.map(({ key, value }) => [key, asOverrides(value)]));
+	const out: WartenderVorschlag[] = [];
+	for (const m of listManifests()) {
+		if (m.id === SAMPLE_ID || !canEditMail(ctx, m)) continue;
+		for (const anrede of m.standard.sie ? (["du", "sie"] as const) : (["du"] as const)) {
+			const o = fassungen.get(kvMailKey(m.id))?.[anrede];
+			const v = vorschlaege.offen(m.id, anrede, o?.content ?? standardContent(m, anrede));
+			if (v) out.push({ id: m.id, titel: m.titel, anrede, grund: zaehlen(neuesFremde(geltend(m, o, anrede, brand.undtKeys), v.content, m, brand)) });
+		}
+	}
+	return out;
+}
 
 export function catalogEntry(v: MailVariable): { name: string; beschreibung: string; beispiel: unknown; optional: boolean; kind: "text" | "bool" | "textlist" | "items"; secret?: true; felder?: { name: string; beschreibung: string; beispiel: unknown }[] } {
 	const kind = v.felder ? "items" : Array.isArray(v.beispiel) ? "textlist" : typeof v.beispiel === "boolean" ? "bool" : "text";

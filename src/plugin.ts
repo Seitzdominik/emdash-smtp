@@ -32,7 +32,7 @@ import { editorOnly, optoutChange, optoutState, productMailApprove, productMailP
 import { runQueue, type RunDeps } from "./queue/run";
 import { storesOf } from "./queue/store";
 import { loadBrand } from "./templates/brand";
-import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest, proposalAccept, proposalDiscard, proposalPreview } from "./mails";
+import { editorRoute, mailGet, mailPreview, mailReset, mailRestore, mailSave, mailsList, mailTest, mailVersion, productInfo, productPreview, productTest, proposalAccept, proposalDiscard, proposalPreview, wartendeVorschlaege } from "./mails";
 import { previewTemplate, sendTemplateWith } from "./templates/api";
 import { asTemplateSettings, getManifest, getTrigger, KV_TEMPLATE_SETTINGS, listManifests, registerManifests, registerTriggers, rejectedManifests } from "./templates/registry";
 import { LAYOUT_VERSION } from "./templates/render";
@@ -154,7 +154,7 @@ export async function dashboardState(ctx: PluginContext) {
 	const { stored } = await loadStored(ctx);
 	const storage = ctx.storage as unknown as Record<string, unknown>;
 	const s = storesOf(storage);
-	const [resolved, key, geplant, fehlgeschlagen, pruefen, widersprochen, stats, settings] = await Promise.all([
+	const [resolved, key, geplant, fehlgeschlagen, pruefen, widersprochen, stats, settings, vorschlaege] = await Promise.all([
 		resolveConfig(stored, env),
 		env("EMDASH_ENCRYPTION_KEY"),
 		s.queue.count({ status: "geplant" }),
@@ -166,6 +166,10 @@ export async function dashboardState(ctx: PluginContext) {
 			return null;
 		}),
 		ctx.kv.get<unknown>(KV_TEMPLATE_SETTINGS).then(asTemplateSettings),
+		wartendeVorschlaege(ctx as never).catch((e) => {
+			ctx.log.warn("Vorschläge der KI nicht lesbar", { error: e instanceof Error ? e.name : "Error" });
+			return [];
+		}),
 	]);
 	const lastTest = admin ? ((await recent(logStore(ctx), 100)).find((e) => e.action === "test_ok" || e.action === "test_failed") ?? null) : null;
 	return {
@@ -182,6 +186,8 @@ export async function dashboardState(ctx: PluginContext) {
 			passwordOldKey: admin ? await passwordOnOldKey(stored, env) : null,
 		},
 		queue: { geplant, fehlgeschlagen, pruefen, widersprochen },
+		/** Vorschläge der KI, die auf einen Menschen warten (ab 0.8.4) */
+		vorschlaege,
 		stats: stats && statsView(stats),
 		settings: { anrede: settings.anrede, logo: settings.logo, background: settings.background, systemMails: settings.systemMails },
 		werbung: admin ? await werbungState(ctx) : null,

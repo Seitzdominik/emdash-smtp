@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
 const ANSWERS: Record<string, unknown> = {
-	"mails/dashboard": { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, stats: null, werbung: null, lastTest: null },
+	"mails/dashboard": { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, vorschlaege: [], stats: null, werbung: null, lastTest: null },
 	"mails/list": { ok: true, isAdmin: true, anrede: "du", rejected: [], mails: [] },
 	"admin/state": {
 		ok: true, revision: 1, encryptionReady: true, presets: [], microsoftNote: "", testLimitPerHour: 10, log: [], werbung: null,

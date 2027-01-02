@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const calls: string[] = [];
 const MAIL = { id: "commerce.order", titel: "Bestellbestätigung", beschreibung: "", empfaenger: "kunde", art: null, herkunft: { key: "commerce", label: "Shop", order: 1 }, untergruppe: null, formen: ["du"], status: { du: { custom: false, outdated: false, problem: null } } };
 const ANSWERS: Record<string, unknown> = {
-	"mails/dashboard": { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, stats: null, werbung: null, lastTest: null },
+	"mails/dashboard": { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, vorschlaege: [], stats: null, werbung: null, lastTest: null },
 	"mails/list": { ok: true, isAdmin: true, anrede: "du", rejected: [], mails: [MAIL] },
 };
 vi.mock("../admin/api", async (orig) => {

@@ -16,6 +16,7 @@
  * Ob eine Produktmail „Werbung“ oder „Info zum Produkt“ ist, steht nicht im Feld (das dürfen Redakteur:innen
  * ändern), sondern als Freigabe eines Admins in emdash-smtp (siehe queue/approval.ts).
  */
+import { alsText } from "./gleich";
 import { getTrigger } from "./registry";
 import type { Anrede, Block, MailContent, MailManifest, MailTrigger, MailVariable } from "./types";
 import { validateBlocks, validateContent, type Issue, type ValidateOptions } from "./validate";
@@ -113,9 +114,7 @@ export function validateProductMail(mail: unknown, at: string, opts: ValidateOpt
 
 /** Inhalt der Mail für die Freigabe: Prüfsumme über Texte (Du und Sie), unabhängig von Titel, Verzögerung, aktiv */
 export async function productMailHash(mail: Pick<ProductMail, "du" | "sie">): Promise<string> {
-	const canonical = (v: unknown): unknown =>
-		Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v;
-	const bytes = new TextEncoder().encode(JSON.stringify(canonical({ du: mail.du ?? null, sie: mail.sie ?? null })));
+	const bytes = new TextEncoder().encode(alsText({ du: mail.du ?? null, sie: mail.sie ?? null }));
 	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 	return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

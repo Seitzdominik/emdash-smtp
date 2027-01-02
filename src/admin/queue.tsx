@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import type { QueueStatus } from "../queue/store";
+import { Address } from "./address";
 import { EMAIL_RE, errorText, post } from "./api";
 import { rootCrumb, sendStatus, type SectionProps } from "./sections/types";
 import { Button, Card, LabeledField, ListEmpty, ListToolbar, PageHeader, SectionHead, useConfirm, useListHash, type ListSpec } from "./ui";
@@ -177,19 +178,6 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 				)}
 			</Card>
 			{data?.isAdmin && <OptoutCard />}
-		</>
-	);
-}
-
-/** Adresse, die bei Platzmangel zuerst vor dem @ umbricht */
-function Address({ to }: { to?: string | null }) {
-	const at = to?.lastIndexOf("@") ?? -1;
-	if (!to || at < 1) return <>{to}</>;
-	return (
-		<>
-			{to.slice(0, at)}
-			<wbr />
-			{to.slice(at)}
 		</>
 	);
 }

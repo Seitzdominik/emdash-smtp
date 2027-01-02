@@ -1,8 +1,9 @@
 /** „Vorschlag der KI“ (0.7.0): Fremdes und Kontodaten einer KI gelten erst nach dem Klick eines Menschen. */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ohneFremdeBilder } from "../mails";
 import { MCP_TOOLS } from "../mcp";
 import { createPlugin } from "../plugin";
+import { describeChanges } from "../templates/custom";
 import { registerManifests } from "../templates/registry";
 import type { Block, MailContent } from "../templates/types";
 import { ORDER } from "./fixtures";
@@ -136,6 +137,109 @@ describe("Speichern durch die KI", () => {
 			expect(x.vorschlag).toMatchObject({ content: mit(button()), neu: [{ ziel: FREMD }] });
 			expect(JSON.stringify(x)).not.toContain("admin@example.com");
 		}
+	});
+});
+
+/** Dieselben Angaben, auf jeder Ebene in umgekehrter Reihenfolge */
+const gedreht = <T,>(v: T): T => (Array.isArray(v) ? v.map(gedreht) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, gedreht(x)])) : v) as T;
+
+describe("Reihenfolge der Angaben im Baustein (0.8.4)", () => {
+	it("die KI ergänzt einen Button: nur dieser zählt als Änderung", async () => {
+		const { mensch, ki } = pair();
+		await save(ki, gedreht(mit(button())));
+		const s = await get(mensch);
+		expect(JSON.stringify(s.vorschlag.content.bloecke[0])).not.toBe(JSON.stringify(base.bloecke[0]));
+		const r = await call("mails/proposal-accept", mensch, { kennung: s.vorschlag.kennung, revision: s.revision });
+		expect(r.versions[0].changes).toEqual(["1 Baustein neu"]);
+		expect(mensch.logs.at(-1)!.message).toMatch(/übernommen: 1 Baustein neu$/);
+	});
+
+	it("speichert ein Mensch denselben Inhalt selbst, ist der Vorschlag erledigt", async () => {
+		const { mensch, ki } = pair();
+		await save(ki, gedreht(mit(button())));
+		expect((await save(mensch, mit(button()))).vorschlag).toBeNull();
+		expect(mensch.kv.has(KV)).toBe(false);
+	});
+
+	it("schickt die KI denselben Vorschlag noch einmal, bleibt die Kennung, und das Protokoll nennt ihn nur einmal", async () => {
+		const { mensch, ki } = pair();
+		await save(ki, mit(button()));
+		const vorher = (await get(mensch)).vorschlag.kennung;
+		await save(ki, gedreht(mit(button())));
+		expect((await get(mensch)).vorschlag.kennung).toBe(vorher);
+		expect(mensch.logs.filter((l) => l.action === "mail_proposed")).toHaveLength(1);
+	});
+
+	it("nur anders sortiert gespeichert ist keine Änderung", async () => {
+		const { mensch } = pair();
+		await save(mensch, mit(text("Bis bald")));
+		expect(await save(mensch, gedreht(mit(text("Bis bald"))))).toMatchObject({ ok: false, error: "UNCHANGED" });
+	});
+
+	it("die Reihenfolge der Bausteine zählt weiter", () => {
+		const a = mit(text("Eins"), text("Zwei"));
+		const b = mit(text("Zwei"), text("Eins"));
+		expect(describeChanges(a, gedreht(a))).toEqual([]);
+		expect(describeChanges(a, b)).toEqual(["Reihenfolge"]);
+		expect(describeChanges(a, mit(text("Eins"), text("Drei")))).toEqual(["1 Baustein geändert"]);
+	});
+});
+
+describe("Wartende Vorschläge im Dashboard (0.8.4)", () => {
+	const wartend = async (f: Fake) => (await call("mails/dashboard", f)).vorschlaege;
+
+	it("Mail, Anrede und Grund, ohne die Ziele selbst", async () => {
+		const { mensch, ki } = pair();
+		await save(ki, mit(button(), text(`Konto: ${IBAN}`)));
+		await save(ki, mit(button()), { anrede: "sie" });
+		const v = await wartend(mensch);
+		expect(v).toEqual([
+			{ id: ORDER.id, titel: ORDER.titel, anrede: "du", grund: "1 fremder Link, 1 Bankverbindung" },
+			{ id: ORDER.id, titel: ORDER.titel, anrede: "sie", grund: "1 fremder Link" },
+		]);
+		expect(JSON.stringify(v)).not.toMatch(/example|DE89/);
+	});
+
+	it("erledigte zählen nicht, auch wenn der Eintrag noch liegt; ohne Neues bleibt der Grund leer", async () => {
+		const { mensch, ki } = pair();
+		await save(ki, { ...mit(button()), betreff: "Von der KI" });
+		await save(mensch, mit(button()));
+		expect(await wartend(mensch)).toMatchObject([{ grund: "" }]);
+		const rest = mensch.kv.get(KV);
+		await save(mensch, gedreht({ ...mit(button()), betreff: "Von der KI" }));
+		mensch.kv.set(KV, rest as never);
+		expect(await wartend(mensch)).toEqual([]);
+	});
+
+	it("eine Abfrage, wenn nichts wartet; sonst eine weitere für alle Fassungen zusammen", async () => {
+		const { mensch, ki } = pair();
+		const list = vi.spyOn(mensch.ctx.kv, "list");
+		const gelesen = vi.spyOn(mensch.ctx.kv, "getVersioned");
+		await wartend(mensch);
+		expect(list.mock.calls).toEqual([["vorschlag:"]]);
+		await save(ki, mit(button()));
+		await save(ki, mit(button()), { anrede: "sie" });
+		list.mockClear();
+		gelesen.mockClear();
+		expect(await wartend(mensch)).toHaveLength(2);
+		expect(list.mock.calls).toEqual([["vorschlag:"], ["settings:mail:"]]);
+		expect(gelesen.mock.calls.filter(([k]) => k.startsWith("settings:mail:") || k.startsWith("vorschlag:"))).toEqual([]);
+	});
+
+	it("nur, was die Person entscheiden darf", async () => {
+		const auth = { ...ORDER, id: "emdash.test", plugin: "emdash" };
+		registerManifests([ORDER, auth]);
+		const admin = pair(50);
+		await save(admin.ki, mit(button()), { id: auth.id });
+		expect(await wartend(admin.mensch)).toMatchObject([{ id: auth.id }]);
+		const redaktion = { ...admin.mensch, ctx: { ...admin.mensch.ctx, user: { ...admin.mensch.ctx.user, role: 40 } } } as Fake;
+		expect(await wartend(redaktion)).toEqual([]);
+	});
+
+	it("sind die Vorschläge nicht lesbar, lädt das Dashboard trotzdem", async () => {
+		const { mensch } = pair();
+		vi.spyOn(mensch.ctx.kv, "list").mockRejectedValue(new Error("D1 weg"));
+		expect(await call("mails/dashboard", mensch)).toMatchObject({ ok: true, vorschlaege: [] });
 	});
 });
 

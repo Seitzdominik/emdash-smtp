@@ -35,7 +35,7 @@ vi.mock("emdash/plugin-utils", () => ({
 import { Editor } from "../admin/editor/page";
 import { ProductEmailsField } from "../admin/editor/product-field";
 
-const DASHBOARD = { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, stats: null, werbung: null, lastTest: null, settings: { anrede: "du" } };
+const DASHBOARD = { ok: true, isAdmin: true, setup: { ready: true, source: "secrets", problem: null, encryptionReady: true, key: null, passwordOldKey: false }, queue: { geplant: 0, fehlgeschlagen: 0, pruefen: 0, widersprochen: 0 }, vorschlaege: [], stats: null, werbung: null, lastTest: null, settings: { anrede: "du" } };
 const KAUF: MailTrigger = { id: "commerce.purchase", plugin: "commerce", titel: "Nach dem Kauf", variablen: [] };
 const ALT = "2026-12-01T10:00:00.000Z";
 const text = (t: string) => ({ type: "text" as const, content: [{ text: t }] });

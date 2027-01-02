@@ -7,6 +7,7 @@
  * - Übernehmen und Verwerfen (mails.ts) gehen nur im Browser und nur mit der Kennung, die dort angezeigt wird.
  */
 import type { PluginContext } from "emdash";
+import { gleich } from "./templates/gleich";
 import type { Fremd, FremdArt } from "./templates/fremd";
 import type { Anrede, MailContent } from "./templates/types";
 
@@ -30,8 +31,6 @@ function asVorschlag(value: unknown): Vorschlag | null {
 	return v && typeof v === "object" && typeof v.kennung === "string" && v.kennung && v.content && typeof v.content === "object" ? (v as Vorschlag) : null;
 }
 
-const gleich = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 /**
  * Der offene Vorschlag, sonst null. Gleicht er schon der geltenden Fassung, ist er erledigt (z. B. übernommen, aber nicht
  * mehr gelöscht) und wird hier aufgeräumt.
@@ -46,12 +45,15 @@ export async function offenerVorschlag(ctx: PluginContext, id: string, anrede: A
 	return null;
 }
 
-/** Alle offenen Vorschläge für die Liste, mit einer Abfrage */
-export async function offeneVorschlaege(ctx: PluginContext): Promise<(id: string, anrede: Anrede, geltend: MailContent) => boolean> {
+/** Alle gespeicherten Vorschläge, mit einer Abfrage. `offen` gibt den Vorschlag zurück, wenn er noch nicht erledigt ist. */
+export async function alleVorschlaege(ctx: PluginContext): Promise<{ anzahl: number; offen(id: string, anrede: Anrede, geltend: MailContent): Vorschlag | null }> {
 	const alle = new Map((await ctx.kv.list(PREFIX)).map(({ key, value }) => [key, asVorschlag(value)]));
-	return (id, anrede, geltend) => {
-		const v = alle.get(kvKey(id, anrede));
-		return Boolean(v && !gleich(v.content, geltend));
+	return {
+		anzahl: alle.size,
+		offen(id, anrede, geltend) {
+			const v = alle.get(kvKey(id, anrede));
+			return v && !gleich(v.content, geltend) ? v : null;
+		},
 	};
 }
 
