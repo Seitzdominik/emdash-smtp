@@ -373,6 +373,7 @@ Mails pro Produkt, die zeitgesteuert verschickt werden.
 - [x] Kästchen mit langem Text (`.sm-check`), Rahmen der Felder in „Eigene Mails“
 - [x] Badges: übrig gebliebene halbe CSS-Zeile gelöscht, `admin-css.test.ts` prüft das fertige CSS mit postcss
 - [x] „Eigene Mails“ am Handy: aufgeklappte Mail bleibt in der Karte (375 und 320 px geprüft)
+- [x] Liste „Geplant“: Button beim Status, feste Spalten, schmal als Blöcke untereinander, kein seitliches Schieben
 
 ## Bekannt (nicht in diesem Plugin)
 

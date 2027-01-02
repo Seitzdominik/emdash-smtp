@@ -39,6 +39,24 @@ color:var(--sm-text);font-size:14px;line-height:1.45;max-width:880px;display:fle
 .sm-table{width:100%;border-collapse:collapse;font-size:14px}
 .sm-table th{text-align:left;font-weight:600;color:var(--sm-sub);font-size:12px;padding:6px 10px;border-bottom:1px solid var(--sm-line)}
 .sm-table td{padding:8px 10px;border-bottom:1px solid var(--sm-line);vertical-align:top}
+/* Liste „Geplant“: feste Spalten, lange Texte brechen um, der Button steht beim Status. Wird es eng, steht jede Mail als
+   Block untereinander, damit nichts abgeschnitten ist und man nicht seitlich schieben muss */
+.sm-queue{table-layout:fixed}
+.sm-queue td{overflow-wrap:anywhere}
+.sm-queue th:first-child{width:174px}
+.sm-queue th:last-child{width:88px}
+.sm-queue td:last-child{overflow-wrap:normal}
+.sm-queue-act{margin-top:8px}
+@container edamain (max-width:690px){.sm-queue,.sm-queue tbody{display:block}
+.sm-queue thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sm-queue tr{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--sm-line)}
+.sm-queue tbody tr:first-child{padding-top:0}
+.sm-queue tbody tr:last-child{padding-bottom:0;border-bottom:0}
+.sm-queue td{padding:0;border:0}
+.sm-queue td:nth-child(2){font-weight:500}
+.sm-queue td .sm-sub{font-weight:400}
+.sm-queue td:nth-child(n+3){color:var(--sm-sub);font-size:13px}
+.sm-queue-act{margin:6px 0 4px}}
 .sm-badge--info{color:var(--sm-brand);background:color-mix(in srgb,var(--sm-brand) 12%,transparent)}
 .sm-notice{padding:10px 12px;border-radius:var(--sm-r);background:var(--sm-fill);font-size:13px;display:flex;flex-direction:column;gap:4px}
 .sm-notice--ok{background:color-mix(in srgb,var(--sm-ok) 11%,transparent)}

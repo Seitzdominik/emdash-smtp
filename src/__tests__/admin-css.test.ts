@@ -49,6 +49,13 @@ describe("CSS der Admin-Seite", () => {
 		}
 	});
 
+	it("Liste „Geplant“: feste Spalten mit Umbruch, damit „Erneut versuchen“ nicht abgeschnitten wird", () => {
+		const all = rules(ADMIN_CSS);
+		expect(all.find((r) => r.selector === ".sm-queue")?.props).toMatchObject({ "table-layout": "fixed" });
+		expect(all.find((r) => r.selector === ".sm-queue td")?.props).toMatchObject({ "overflow-wrap": "anywhere" });
+		expect(ADMIN_CSS).toMatch(/@container edamain \(max-width:690px\)\{\.sm-queue,\.sm-queue tbody\{display:block\}/);
+	});
+
 	it("die Badges haben ihre Grundform, den Punkt und jede Farbe, die der Code benutzt", () => {
 		const all = rules(ADMIN_CSS + EDITOR_CSS + UI_CSS);
 		const find = (selector: string) => all.find((r) => r.selector === selector)?.props;

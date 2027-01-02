@@ -11,6 +11,8 @@
 - Die Badges haben wieder ihre Form mit Punkt und Abstand, zum Beispiel „Wartet auf Freigabe“, der Status unter „Geplant“ und
   „aktiv“ bei den Versionen. Ein Test liest jetzt das fertige CSS und meldet halbe Zeilen.
 - Am Handy ragt „Eigene Mails“ nicht mehr aus der Karte, wenn eine Mail aufgeklappt ist.
+- Die Liste „Geplant“ passt immer in die Breite: „Erneut versuchen“ und „Abbrechen“ stehen beim Status, lange Texte brechen
+  um. Auf schmalen Bildschirmen steht jede Mail als Block untereinander.
 - Die Werkzeuge sind unverändert. Der KI-Zugriff muss nach dem Update nicht neu bestätigt werden.
 
 ## 0.8.0 (2027-01-01)

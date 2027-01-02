@@ -121,46 +121,48 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 				{data && items.length === 0 && (status ? <ListEmpty text={`Keine Mails mit Status „${STATUS_LABEL[status]}“.`} action={{ label: "Filter zurücksetzen", icon: "close", onClick: () => setList({ ...list, filters: {} }) }} /> : <p className="sm-sub">Noch keine Mails geplant.</p>)}
 				{items.length > 0 && (
 					<div className="sm-table-wrap">
-						<table className="sm-table">
-							<thead>
-								<tr>
-									<th>Status</th>
-									<th>Mail</th>
-									<th>Produkt</th>
-									{data?.isAdmin && <th>An</th>}
-									<th>Zeitpunkt</th>
-									<th />
+						{/* Rollen ausdrücklich: Schmal stehen die Zellen untereinander (CSS), ohne Rollen wäre es dann keine Tabelle mehr */}
+						<table role="table" className="sm-table sm-queue">
+							<thead role="rowgroup">
+								<tr role="row">
+									<th role="columnheader">Status</th>
+									<th role="columnheader">Mail</th>
+									<th role="columnheader">Produkt</th>
+									{data?.isAdmin && <th role="columnheader">An</th>}
+									<th role="columnheader">Zeitpunkt</th>
 								</tr>
 							</thead>
-							<tbody>
+							<tbody role="rowgroup">
 								{items.map((i) => (
-									<tr key={i.key}>
-										<td>
+									<tr role="row" key={i.key}>
+										<td role="cell">
 											<span className={`sm-badge sm-badge--${STATUS_TONE[i.status] ?? "muted"}`}>{STATUS_LABEL[i.status]}</span>
 											{i.art === "werbung" && <span className="sm-sub"> · Werbung</span>}
+											{i.status === "geplant" && (
+												<div className="sm-queue-act">
+													<Button size="sm" onClick={() => cancel(i)}>
+														Abbrechen
+													</Button>
+												</div>
+											)}
+											{i.retryable && (
+												<div className="sm-queue-act">
+													<Button size="sm" icon="refresh" title="Nach einer Korrektur der Einrichtung: wird beim nächsten Lauf (alle 5 Minuten) neu geprüft" onClick={() => retry(i)}>
+														Erneut versuchen
+													</Button>
+												</div>
+											)}
 										</td>
-										<td>
+										<td role="cell">
 											{i.titel || i.mailId}
 											{i.note && <div className="sm-sub">{i.note}</div>}
 											{i.error && <div className="sm-sub">Code: {i.error}</div>}
 											{i.attempts > 1 && <div className="sm-sub">{i.attempts} Versuche</div>}
 										</td>
-										<td>{i.produkt || i.productId}</td>
-										{data?.isAdmin && <td>{i.addressDeleted ? <span className="sm-sub">gelöscht</span> : i.to}</td>}
-										<td title={i.status === "geplant" || i.status === "sendet" ? "geplant für" : i.status === "versendet" ? "versendet am" : "bearbeitet am"}>
+										<td role="cell">{i.produkt || i.productId}</td>
+										{data?.isAdmin && <td role="cell">{i.addressDeleted ? <span className="sm-sub">gelöscht</span> : <Address to={i.to} />}</td>}
+										<td role="cell" title={i.status === "geplant" || i.status === "sendet" ? "geplant für" : i.status === "versendet" ? "versendet am" : "bearbeitet am"}>
 											{i.status === "versendet" ? fmt(i.sentAt) : i.status === "geplant" || i.status === "sendet" ? fmt(i.sendAt) : fmt(i.updatedAt)}
-										</td>
-										<td>
-											{i.status === "geplant" && (
-												<Button size="sm" onClick={() => cancel(i)}>
-													Abbrechen
-												</Button>
-											)}
-											{i.retryable && (
-												<Button size="sm" icon="refresh" title="Nach einer Korrektur der Einrichtung: wird beim nächsten Lauf (alle 5 Minuten) neu geprüft" onClick={() => retry(i)}>
-													Erneut versuchen
-												</Button>
-											)}
 										</td>
 									</tr>
 								))}
@@ -175,6 +177,19 @@ export function QueueSection({ go, dash, reloadDash, intro }: SectionProps) {
 				)}
 			</Card>
 			{data?.isAdmin && <OptoutCard />}
+		</>
+	);
+}
+
+/** Adresse, die bei Platzmangel zuerst vor dem @ umbricht */
+function Address({ to }: { to?: string | null }) {
+	const at = to?.lastIndexOf("@") ?? -1;
+	if (!to || at < 1) return <>{to}</>;
+	return (
+		<>
+			{to.slice(0, at)}
+			<wbr />
+			{to.slice(at)}
 		</>
 	);
 }
